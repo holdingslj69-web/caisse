@@ -1,0 +1,136 @@
+/* =====================================================================
+   Thème pastel — bords arrondis, couleurs douces, contrastes lisibles
+   (chargé en dernier : il habille l'écran de caisse et l'espace gérant)
+   ===================================================================== */
+html, body { background: var(--creme); color: var(--encre); -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { font-weight: 700; letter-spacing: -.015em; }
+
+/* Boutons */
+.btn { border-radius: var(--r-sm); border: 1px solid var(--ligne); background: var(--papier); box-shadow: 0 1px 2px rgba(43,45,51,.04); transition: transform .08s, background .15s; }
+.btn:active { transform: scale(.97); }
+.btn.primary { background: var(--vert); border-color: var(--vert); color: #fff; box-shadow: 0 4px 12px rgba(62,124,104,.25); }
+.btn.danger { background: var(--rose); border-color: #f3c9d4; color: #a3283b; }
+.btn.ghost { color: var(--vert); }
+.btn:disabled { opacity: .4; box-shadow: none; }
+.puce { border-radius: 999px; border-color: var(--ligne); background: var(--papier); }
+.puce.actif { background: var(--menthe); color: var(--vert); border-color: #b9dccd; font-weight: 600; }
+input, select, textarea { border-radius: var(--r-sm); border-color: var(--ligne); background: #fff; }
+input:focus, select:focus, textarea:focus { outline: 3px solid #cfe7dd; border-color: var(--vert-2); }
+
+/* Barre du haut : claire */
+.topbar { background: rgba(255,255,255,.92); color: var(--encre); border-bottom: 1px solid var(--ligne); backdrop-filter: saturate(1.4) blur(10px); -webkit-backdrop-filter: saturate(1.4) blur(10px); }
+.brand small { color: var(--gris); opacity: 1; }
+.logo { background: var(--menthe); color: var(--vert); border-radius: 18px; }
+.logo.sm { background: var(--menthe); color: var(--vert); border-radius: 11px; }
+.btn-top { background: var(--creme); color: var(--encre); border-radius: var(--r-sm); }
+.btn-top.moi { background: var(--menthe); color: var(--vert); }
+.btn-caisse { background: var(--menthe); color: var(--vert); border-radius: var(--r-sm); }
+
+/* Cartes, modales, messages */
+.carte-msg, .bloc, .liste-arts, .liste-cats, .pe-salles, .pe-props, .pe-centre { border-radius: 22px; border-color: var(--ligne); box-shadow: var(--ombre); }
+.modale-fond { background: rgba(43, 45, 51, .28); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.modale { border-radius: 26px; padding: 1.5rem; box-shadow: 0 24px 70px rgba(43,45,51,.18); }
+#toast { border-radius: 999px; background: #2b2d33; padding: .75rem 1.3rem; }
+#toast.err { background: var(--err); }
+.bandeau { background: var(--beurre); border-color: #f1e2a8; border-radius: var(--r-sm); }
+
+/* ---------------------------------------------------------------- Écran de caisse */
+.tuile-perso { border-radius: 22px; box-shadow: var(--ombre); border-color: transparent; }
+.pastille { box-shadow: 0 4px 10px rgba(0,0,0,.08); }
+.points i { border-color: var(--vert-2); }
+.points i.plein { background: var(--vert-2); }
+.pave button { border-radius: 18px; border-color: var(--ligne); box-shadow: 0 1px 2px rgba(43,45,51,.05); }
+.pave button:active { background: var(--menthe); }
+
+/* Plan de salle */
+.onglet { border-radius: 999px; background: var(--papier); border-color: var(--ligne); }
+.onglet.actif { background: var(--menthe); color: var(--vert); border-color: #b9dccd; }
+.compteur { background: var(--terre); }
+.zone-plan, .pe-zone { background: #efeae1; border-radius: 24px; }
+.plan { background-color: #fbf9f5; border-radius: 18px; background-image: radial-gradient(circle, #e8e1d4 1px, transparent 1px); }
+.t { border: 2px solid #e2dbcd; border-radius: 18px; background: #fff; box-shadow: 0 2px 6px rgba(43,45,51,.06); }
+.t.etat-occupee { background: var(--peche); border-color: #efa889; }
+.t.etat-occupee .m { color: #c4582f; }
+.t.etat-addition { background: var(--lavande); border-color: #b9a6e8; }
+.t.etat-addition .m { color: var(--violet); }
+.t .serv { background: var(--vert-2); }
+.t .att { background: var(--ambre); border-radius: 7px; }
+.legende .l-occupee { background: var(--peche); border-color: #efa889; } .legende .l-addition { background: var(--lavande); border-color: #b9a6e8; }
+.legende i { border-radius: 5px; }
+.decor { border-radius: 14px; }
+.decor-comptoir { background: #e6d5c3; color: #6a4f37; }
+.decor-mur { background: #cfc8bc; }
+.decor-zone { border-color: #d9d0bf; background: rgba(255,255,255,.4); border-radius: 18px; }
+.decor-plante { background: #c6e5cf; }
+.decor-porte { border-bottom-color: #efa889; }
+.cmd-comptoir { border-radius: var(--r); border: 2px solid #b9dccd; background: var(--menthe); }
+.cmd-comptoir.etat-addition { border-color: #b9a6e8; background: var(--lavande); }
+.resume-salle { border-radius: var(--r); box-shadow: var(--ombre); border-color: transparent; }
+
+/* Prise de commande */
+.note { background: var(--papier); border-right: 1px solid var(--ligne); }
+.note-titre { border-radius: var(--r-sm); border: 1px solid var(--ligne); background: var(--creme); }
+.tete-suite { background: var(--creme); color: var(--gris); border-radius: 0; }
+.tete-suite span { color: var(--encre); }
+.ligne { border-bottom-color: #f2eee7; }
+.ligne:active { background: var(--menthe); }
+.ligne i { color: var(--ok); }
+.ligne.attente { background: var(--beurre); color: var(--encre); }
+.ligne .lib small.offert { color: #c4582f; }
+.reclamer, .btn.reclamer { background: var(--beurre); color: #8a5d0c; border-color: #ecd68f; }
+.btn.addition-faite { background: var(--lavande); border-color: #cbbcef; color: var(--violet); }
+.suite { border-radius: 999px; border-color: var(--ligne); background: var(--papier); }
+.suite.actif { background: var(--beurre); border-color: #ecd68f; color: #8a5d0c; }
+.suite.place.actif { background: var(--ciel); border-color: #bcd2ef; color: var(--bleu); }
+em.pl { background: var(--ciel); color: var(--bleu); border-radius: 6px; }
+.cat { border: 1px solid color-mix(in srgb, var(--c, #999) 35%, white); border-bottom-width: 1px; border-radius: 999px;
+  background: color-mix(in srgb, var(--c, #999) 12%, white); color: var(--encre); padding: .6rem 1.1rem; }
+.cat.actif { background: color-mix(in srgb, var(--c, #999) 32%, white); border-color: color-mix(in srgb, var(--c, #999) 60%, white); color: var(--encre); box-shadow: 0 3px 10px color-mix(in srgb, var(--c, #999) 25%, transparent); }
+.grille-articles { gap: .6rem; grid-auto-rows: 92px; }
+.article { border: 1px solid color-mix(in srgb, var(--c) 22%, white); border-left: 1px solid color-mix(in srgb, var(--c) 22%, white); border-radius: 18px;
+  background: color-mix(in srgb, var(--c) 9%, white); box-shadow: 0 1px 3px rgba(43,45,51,.05); }
+.article small { color: color-mix(in srgb, var(--c) 55%, #444); font-weight: 600; }
+.article:active { background: color-mix(in srgb, var(--c) 22%, white); }
+.total strong { color: var(--encre); }
+.bascule-tel { border-radius: 22px 22px 0 0; box-shadow: 0 -6px 20px rgba(43,45,51,.06); }
+.bascule-tel button.actif { color: var(--vert); box-shadow: inset 0 3px 0 var(--vert-2); }
+
+/* Encaissement */
+.mode { border-radius: var(--r-sm); border-color: var(--ligne); }
+.mode.actif { background: var(--menthe); color: var(--vert); border-color: #b9dccd; }
+.enc-reste { border-top: 2px solid var(--ligne); }
+.enc-reste strong { color: #c4582f; }
+.enc-reste.ok strong { color: var(--ok); }
+.saisie { border-radius: var(--r-sm); background: var(--creme); border: 0; padding: .4rem .8rem; }
+.menu-actions button { border-radius: var(--r); border-color: var(--ligne); }
+.menu-actions button:active { background: var(--menthe); }
+.sel-ligne { border-radius: var(--r); border-color: var(--ligne); }
+.sel-ligne.choisie { border-color: #b9dccd; background: var(--menthe); }
+.dest { border-radius: var(--r-sm); border-color: var(--ligne); }
+.dest.occupee { background: var(--peche); border-color: #efa889; }
+.pave-couverts button { border-radius: 16px; }
+.pave-couverts button.suggere { border-color: var(--vert-2); background: var(--menthe); }
+.ticket-ligne { border-radius: var(--r-sm); }
+.ticket-ligne.avoir { background: var(--rose); }
+.ticket-papier { border-radius: 10px; }
+
+/* ---------------------------------------------------------------- Espace gérant */
+.tabbar { background: rgba(255,255,255,.92); border-bottom-color: var(--ligne); }
+.tabbar button { border-radius: 999px; }
+.tabbar button.actif { background: var(--menthe); color: var(--vert); }
+.cat-g { border-radius: var(--r-sm); }
+.cat-g.actif { background: var(--menthe); }
+.ajout-rapide { background: var(--creme); border-radius: var(--r); }
+.chiffres div { background: var(--papier); border-radius: var(--r); box-shadow: var(--ombre); }
+.chiffres div:nth-child(6n+1) { background: var(--menthe); } .chiffres div:nth-child(6n+2) { background: var(--ciel); }
+.chiffres div:nth-child(6n+3) { background: var(--peche); } .chiffres div:nth-child(6n+4) { background: var(--lavande); }
+.chiffres div:nth-child(6n+5) { background: var(--beurre); } .chiffres div:nth-child(6n+6) { background: var(--rose); }
+.barre i { background: linear-gradient(180deg, #8cc4ae, #5e9c86); border-radius: 8px 8px 3px 3px; }
+.tableau.cliquable tbody tr:hover { background: var(--menthe); }
+.tableau tr.avoir td { color: #a3283b; }
+.interrupteur input:checked + span { background: var(--vert-2); }
+.code-appairage { color: var(--vert); background: var(--menthe); border-radius: var(--r); padding: .5rem; }
+.pe-el.sel { outline-color: var(--bleu); }
+.poignee { background: var(--bleu); }
+.grille-equipe { grid-template-columns: repeat(auto-fit, minmax(150px, 190px)); justify-content: center; }
+.pastille { background: color-mix(in srgb, var(--c) 22%, white); color: color-mix(in srgb, var(--c) 80%, black); box-shadow: none; font-weight: 700; }
