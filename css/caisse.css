@@ -182,3 +182,6 @@ body.terminal input { user-select: text; -webkit-user-select: text; }
 .ticket-ligne { display: grid; grid-template-columns: 4rem 3.5rem 1fr 1fr auto auto; gap: .5rem; align-items: center; text-align: left; padding: .6rem; border: 1px solid var(--ligne); background: #fff; border-radius: 10px; font: inherit; cursor: pointer; }
 .ticket-ligne.avoir { background: #fdf0ee; }
 .ticket-ligne small { color: var(--err); }
+.suites.places { padding-top: .4rem; }
+.suite.place.actif { background: #3b6ea8; border-color: #3b6ea8; }
+em.pl { font-style: normal; font-size: .72rem; font-weight: 700; background: #3b6ea8; color: #fff; border-radius: 5px; padding: 1px 5px; margin-right: .35rem; vertical-align: 1px; }

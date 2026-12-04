@@ -488,6 +488,7 @@ async function vueReglages() {
     <label>Bas de la note<textarea name="pied_ticket" rows="2" maxlength="200" ${brut(dis)}>${p.pied_ticket ?? 'Prix nets, service compris. Merci et à bientôt !'}</textarea></label>
     <div class="row"><label>Fin de la journée comptable<select name="heure_bascule" ${brut(dis)}>${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(h => html`<option value="${h}" ${brut((p.heure_bascule ?? 5) === h ? 'selected' : '')}>${h} h du matin</option>`)}</select></label>
       <label class="check"><input type="checkbox" name="note_auto" ${brut(p.note_auto !== false ? 'checked' : '')} ${brut(dis)}> Imprimer la note d'office à partir de 25 € TTC</label></div>
+    <label class="check"><input type="checkbox" name="numeros_places" ${brut(p.numeros_places ? 'checked' : '')} ${brut(dis)}> Numéros de place (« seat numbers ») : chaque article est attribué à une place (P1, P2…), visible en cuisine et pour encaisser place par place</label>
     ${G.admin ? brut('<div class="actions gauche"><button class="btn primary">Enregistrer</button></div>') : ''}
   </form>
 
@@ -518,7 +519,7 @@ async function vueReglages() {
     e.preventDefault(); const f = e.target;
     const v = Object.fromEntries(['enseigne', 'raison_sociale', 'forme_capital', 'rcs', 'adresse', 'code_postal_ville', 'telephone', 'siret', 'naf', 'pied_ticket'].map(k => [k, f[k].value.trim()]));
     v.siret = v.siret.replace(/\s/g, ''); v.tva_intra = f.tva_intra.value.replace(/\s/g, '').toUpperCase();
-    v.heure_bascule = Number(f.heure_bascule.value); v.note_auto = f.note_auto.checked; v.updated_at = new Date().toISOString();
+    v.heure_bascule = Number(f.heure_bascule.value); v.note_auto = f.note_auto.checked; v.numeros_places = f.numeros_places.checked; v.updated_at = new Date().toISOString();
     await enregistrerParams(v);
   };
   document.getElementById('f-imp').onsubmit = async e => {

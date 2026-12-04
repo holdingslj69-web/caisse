@@ -16,6 +16,8 @@ const S = {
   attente: [],         // articles tapés pas encore enregistrés
   categorie: null,
   suite: 0,            // suite en cours de saisie (0 = direct)
+  place: 0,            // numéro de place en cours (0 = pour la table), si l'option est activée
+  placesEnPlus: 0,
   ongletTel: 'carte',  // sur téléphone : carte ou note
   salle: localStorage.getItem('caisse-salle'),
   vue: 'chargement',
@@ -24,6 +26,15 @@ const estTel = () => window.matchMedia('(max-width: 760px)').matches;
 const params = () => S.init?.parametres || {};
 const imprimantes = () => params().imprimantes || {};
 const SUITES = [0, 1, 2, 3, 4];
+const avecPlaces = () => !!params().numeros_places;
+const nomPlace = n => (Number(n) ? `P${n}` : 'Table');
+function nbPlaces(c = S.cmd) {
+  const utilisees = Math.max(0, ...(c?.lignes || []).map(l => Number(l.place) || 0), ...S.attente.map(a => a.place || 0));
+  return Math.max(1, Number(c?.couverts) || 0, utilisees) + S.placesEnPlus;
+}
+function choixPlaces(actuelle, attr = 'data-place') {
+  return html`<div class="choix-remise">${[0, ...Array.from({ length: nbPlaces() }, (_, i) => i + 1)].map(p => html`<button class="puce ${p === actuelle ? 'actif' : ''}" ${brut(attr)}="${p}">${nomPlace(p)}</button>`)}</div>`;
+}
 
 // ------------------------------------------------------------------ Appels serveur avec gestion de session
 async function appel(nom, args = {}) {
@@ -217,9 +228,9 @@ function blocLignes(c) {
         ${enAttente ? html`<button class="btn petit reclamer" data-a="reclamer" data-s="${s}">Réclamer</button>` : ''}</div>
       ${lignes.map(l => l.type === 'ligne'
         ? html`<button class="ligne ${l.envoye ? 'envoyee' : ''}" data-a="ligne" data-id="${l.id}">
-          <span class="q">${l.quantite}</span><span class="lib">${l.libelle}${brut(l.options?.length ? `<small>${esc(libOptions(l.options))}</small>` : '')}${brut(l.note ? `<small>› ${esc(l.note)}</small>` : '')}${brut(Number(l.remise) === 100 ? '<small class="offert">Offert</small>' : Number(l.remise) ? `<small class="offert">Remise ${nb2(l.remise).replace(',00', '')} %</small>` : '')}</span>
+          <span class="q">${l.quantite}</span><span class="lib">${brut(avecPlaces() && l.place ? `<em class="pl">P${l.place}</em>` : '')}${l.libelle}${brut(l.options?.length ? `<small>${esc(libOptions(l.options))}</small>` : '')}${brut(l.note ? `<small>› ${esc(l.note)}</small>` : '')}${brut(Number(l.remise) === 100 ? '<small class="offert">Offert</small>' : Number(l.remise) ? `<small class="offert">Remise ${nb2(l.remise).replace(',00', '')} %</small>` : '')}</span>
           <span class="m">${nb2(l.montant)}</span>${brut(l.envoye ? `<i title="Envoyé">${l.reclame || s <= 1 ? '✓' : '⏸'}</i>` : '<i></i>')}</button>`
-        : html`<button class="ligne attente" data-a="attente" data-i="${l.i}"><span class="q">${l.quantite}</span><span class="lib">${l.libelle}${brut(l.options?.length ? `<small>${esc(libOptions(l.options))}</small>` : '')}${brut(l.note ? `<small>› ${esc(l.note)}</small>` : '')}</span><span class="m">${nb2(l.montant)}</span><i>…</i></button>`)}
+        : html`<button class="ligne attente" data-a="attente" data-i="${l.i}"><span class="q">${l.quantite}</span><span class="lib">${brut(avecPlaces() && l.place ? `<em class="pl">P${l.place}</em>` : '')}${l.libelle}${brut(l.options?.length ? `<small>${esc(libOptions(l.options))}</small>` : '')}${brut(l.note ? `<small>› ${esc(l.note)}</small>` : '')}</span><span class="m">${nb2(l.montant)}</span><i>…</i></button>`)}
     </div>`;
   }).join('');
 }
@@ -251,6 +262,8 @@ function vueCommande() {
     </section>
     <section class="carte">
       <div class="suites"><span>Envoi :</span>${SUITES.map(s => html`<button class="suite ${s === S.suite ? 'actif' : ''}" data-a="suite" data-s="${s}">${nomSuite(s)}</button>`)}</div>
+      ${avecPlaces() ? html`<div class="suites places"><span>Place :</span>${[0, ...Array.from({ length: nbPlaces(c) }, (_, i) => i + 1)].map(p => html`<button class="suite place ${p === S.place ? 'actif' : ''}" data-a="place" data-p="${p}">${nomPlace(p)}</button>`)}
+        <button class="suite place" data-a="place-plus" title="Ajouter une place">＋</button></div>` : ''}
       <div class="cats">${S.init.categories.map(k => html`<button class="cat ${k.id === S.categorie ? 'actif' : ''}" style="--c:${k.couleur}" data-a="cat" data-id="${k.id}">${k.nom}</button>`)}
         ${sansCat ? html`<button class="cat ${!S.categorie ? 'actif' : ''}" data-a="cat" data-id="">Divers</button>` : ''}</div>
       <div class="grille-articles">${arts.map(a => html`<button class="article" style="--c:${a.couleur || S.init.categories.find(k => k.id === a.categorie)?.couleur || '#2f6f4f'}" data-a="art" data-id="${a.id}">
@@ -325,7 +338,7 @@ async function venteComptoir() {
 }
 
 function afficherCommande(c) {
-  S.cmd = c; S.attente = []; S.vue = 'commande'; S.ongletTel = 'carte';
+  S.cmd = c; S.attente = []; S.vue = 'commande'; S.ongletTel = 'carte'; S.place = 0; S.placesEnPlus = 0;
   if (!S.commandes.some(x => x.id === c.id)) S.commandes.push(c);
   rendre();
 }
@@ -343,9 +356,9 @@ function ajouterArticle(id) {
   if (!a) return;
   const groupes = (a.options || []).map(g => S.init.options.find(o => o.id === g)).filter(Boolean);
   if (groupes.length) return choisirOptions(a, groupes);
-  const deja = S.attente.find(x => x.article === id && !x.note && !x.options?.length && x.suite === S.suite);
+  const deja = S.attente.find(x => x.article === id && !x.note && !x.options?.length && x.suite === S.suite && x.place === S.place);
   if (deja) deja.quantite++;
-  else S.attente.push({ article: id, nom: a.nom, prix: Number(a.prix), destination: a.destination, quantite: 1, note: '', suite: S.suite, options: [] });
+  else S.attente.push({ article: id, nom: a.nom, prix: Number(a.prix), destination: a.destination, quantite: 1, note: '', suite: S.suite, place: avecPlaces() ? S.place : 0, options: [] });
   if (navigator.vibrate) navigator.vibrate(10);
   rendre();
   clearTimeout(minuteurAttente);
@@ -355,7 +368,7 @@ function ajouterArticle(id) {
 function choisirOptions(a, groupes) {
   const sel = Object.fromEntries(groupes.map(g => [g.id, []]));
   let q = 1;
-  const m = modale(html`<h2>${a.nom}</h2><p class="muted">${nb2(a.prix)} € · ${nomSuite(S.suite)}</p>
+  const m = modale(html`<h2>${a.nom}</h2><p class="muted">${nb2(a.prix)} € · ${nomSuite(S.suite)}${avecPlaces() ? ' · ' + nomPlace(S.place) : ''}</p>
     ${groupes.map(g => html`<div class="groupe-opt" data-g="${g.id}">
       <h3>${g.nom} <small>${g.min ? (g.max > 1 ? `obligatoire, jusqu'à ${g.max}` : 'obligatoire') : g.max > 1 ? `jusqu'à ${g.max}` : 'facultatif'}</small></h3>
       <div class="choix-opt">${g.choix.map(ch => html`<button class="puce" data-g="${g.id}" data-c="${ch.nom}">${ch.nom}${Number(ch.prix) ? ` +${nb2(ch.prix)} €` : ''}</button>`)}</div>
@@ -383,7 +396,7 @@ function choisirOptions(a, groupes) {
       const manque = groupes.find(g => sel[g.id].length < g.min);
       if (manque) { m.querySelector('#opt-err').textContent = `Choisis : ${manque.nom.toLowerCase()}.`; return; }
       const options = groupes.flatMap(g => sel[g.id].map(n => ({ groupe: g.id, nom: n, prix: Number(g.choix.find(c => c.nom === n)?.prix || 0) })));
-      S.attente.push({ article: a.id, nom: a.nom, prix: prixUnitaire(), destination: a.destination, quantite: q, note: m.querySelector('#note').value.trim(), suite: S.suite, options });
+      S.attente.push({ article: a.id, nom: a.nom, prix: prixUnitaire(), destination: a.destination, quantite: q, note: m.querySelector('#note').value.trim(), suite: S.suite, place: avecPlaces() ? S.place : 0, options });
       m.fermer(); rendre();
       clearTimeout(minuteurAttente); minuteurAttente = setTimeout(vider, 600);
     }
@@ -397,7 +410,7 @@ function vider() {
     if (!S.attente.length || !S.cmd) return;
     const lot = S.attente; S.attente = [];
     try {
-      const c = await appel('caisse_ajouter', { p_commande: S.cmd.id, p_lignes: lot.map(a => ({ article: a.article, quantite: a.quantite, note: a.note, suite: a.suite,
+      const c = await appel('caisse_ajouter', { p_commande: S.cmd.id, p_lignes: lot.map(a => ({ article: a.article, quantite: a.quantite, note: a.note, suite: a.suite, place: a.place || 0,
         options: a.options.map(o => ({ groupe: o.groupe, nom: o.nom })) })) });
       S.cmd = c; const i = S.commandes.findIndex(x => x.id === c.id); if (i >= 0) S.commandes[i] = c;
     } catch (e) {
@@ -415,26 +428,28 @@ function choixSuites(actuelle) {
 function editerAttente(i) {
   const a = S.attente[i];
   clearTimeout(minuteurAttente);
-  let q = a.quantite, suite = a.suite;
+  let q = a.quantite, suite = a.suite, place = a.place || 0;
   const m = modale(html`<h2>${a.nom}</h2>${a.options.length ? html`<p class="muted">${libOptions(a.options)}</p>` : ''}
     <div class="qte"><button class="rond" data-q="-1">−</button><strong id="q">${q}</strong><button class="rond" data-q="1">+</button></div>
-    <h3>Envoi</h3>${choixSuites(suite)}
+    <h3>Envoi</h3>${choixSuites(suite)}${avecPlaces() ? html`<h3>Place</h3>${choixPlaces(place)}` : ''}
     <label>Note pour la cuisine / le bar<input id="note" maxlength="60" value="${a.note}" placeholder="ex. saignant, sans oignons"></label>
     <div class="actions"><button class="btn danger" data-suppr>Retirer</button><button class="btn primary" data-ok>OK</button></div>`);
   m.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.q) { q = Math.max(1, q + Number(b.dataset.q)); m.querySelector('#q').textContent = q; }
     if (b.dataset.suite != null) { suite = Number(b.dataset.suite); m.querySelectorAll('[data-suite]').forEach(x => x.classList.toggle('actif', x === b)); }
+    if (b.dataset.place != null) { place = Number(b.dataset.place); m.querySelectorAll('[data-place]').forEach(x => x.classList.toggle('actif', x === b)); }
     if (b.hasAttribute('data-suppr')) { S.attente.splice(i, 1); m.fermer(); rendre(); }
-    if (b.hasAttribute('data-ok')) { Object.assign(a, { quantite: q, suite, note: m.querySelector('#note').value.trim() }); m.fermer(); rendre(); minuteurAttente = setTimeout(vider, 400); }
+    if (b.hasAttribute('data-ok')) { Object.assign(a, { quantite: q, suite, place, note: m.querySelector('#note').value.trim() }); m.fermer(); rendre(); minuteurAttente = setTimeout(vider, 400); }
   });
 }
 
 function editerLigne(id) {
   const l = S.cmd.lignes.find(x => x.id === id); if (!l) return;
-  let q = l.quantite, remise = Number(l.remise), suite = l.suite;
+  let q = l.quantite, remise = Number(l.remise), suite = l.suite, place = Number(l.place) || 0;
   const m = modale(html`<h2>${l.libelle}</h2><p class="muted">${nb2(l.prix)} € l'unité${l.options?.length ? ' · ' + libOptions(l.options) : ''}${l.envoye ? ' · déjà envoyé' : ''}</p>
     ${l.envoye ? '' : html`<div class="qte"><button class="rond" data-q="-1">−</button><strong id="q">${q}</strong><button class="rond" data-q="1">+</button></div><h3>Envoi</h3>${choixSuites(suite)}`}
+    ${avecPlaces() ? html`<h3>Place</h3>${choixPlaces(place)}` : ''}
     <h3>Prix</h3><div class="choix-remise">${[0, 10, 20, 50, 100].map(r => html`<button class="puce ${r === remise ? 'actif' : ''}" data-r="${r}">${r === 0 ? 'Prix normal' : r === 100 ? 'Offert' : '−' + r + ' %'}</button>`)}</div>
     <label>Note${l.envoye ? ' (déjà partie en cuisine)' : ''}<input id="note" maxlength="60" value="${l.note}"></label>
     <div class="actions"><button class="btn danger" data-annuler>${l.envoye ? 'Annuler (envoyé)' : 'Supprimer'}</button><button class="btn primary" data-ok>Valider</button></div>`);
@@ -442,9 +457,14 @@ function editerLigne(id) {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.q) { q = Math.max(1, q + Number(b.dataset.q)); m.querySelector('#q').textContent = q; }
     if (b.dataset.suite != null) { suite = Number(b.dataset.suite); m.querySelectorAll('[data-suite]').forEach(x => x.classList.toggle('actif', x === b)); }
+    if (b.dataset.place != null) { place = Number(b.dataset.place); m.querySelectorAll('[data-place]').forEach(x => x.classList.toggle('actif', x === b)); }
     if (b.dataset.r != null) { remise = Number(b.dataset.r); m.querySelectorAll('[data-r]').forEach(x => x.classList.toggle('actif', x === b)); }
     if (b.hasAttribute('data-ok')) {
-      try { majCommande(await appel('caisse_ligne_modifier', { p_ligne: l.id, p_quantite: q, p_remise: remise, p_note: m.querySelector('#note').value.trim(), p_suite: suite })); m.fermer(); }
+      try {
+        let c = await appel('caisse_ligne_modifier', { p_ligne: l.id, p_quantite: q, p_remise: remise, p_note: m.querySelector('#note').value.trim(), p_suite: suite });
+        if (avecPlaces() && place !== (Number(l.place) || 0)) c = await appel('caisse_ligne_place', { p_ligne: l.id, p_place: place });
+        majCommande(c); m.fermer();
+      }
       catch (err) { toast(err.message, 'err'); }
     }
     if (b.hasAttribute('data-annuler')) { m.fermer(); annulerLigne(l); }
@@ -478,6 +498,7 @@ function menuPlus() {
   const c = S.cmd;
   const m = modale(html`<h2>${c.table ? 'Table ' + c.table : c.libelle || 'Comptoir'}</h2><div class="menu-actions">
     <button data-x="payer-articles" ${brut(c.lignes.length ? '' : 'disabled')}>💳 Payer une partie (par articles)</button>
+    ${avecPlaces() ? html`<button data-x="payer-place" ${brut(c.lignes.some(l => l.place) ? '' : 'disabled')}>🪑 Payer par place</button>` : ''}
     <button data-x="transferer" ${brut(c.lignes.length ? '' : 'disabled')}>↔️ Transférer vers une autre table</button>
     <button data-x="infos">🪑 Couverts, table, nom</button>
     <button data-x="abandonner" ${brut(c.lignes.length ? 'disabled' : '')}>🗑 Supprimer la commande vide</button>
@@ -487,6 +508,7 @@ function menuPlus() {
     m.fermer();
     try { await vider(); } catch { return; }
     if (b.dataset.x === 'payer-articles') choisirArticles('Payer une partie', 'Encaisser la sélection').then(sel => sel && encaisser(sel));
+    if (b.dataset.x === 'payer-place') choisirArticles('Payer par place', 'Encaisser la sélection', { parPlace: true }).then(sel => sel && encaisser(sel));
     if (b.dataset.x === 'transferer') transferer();
     if (b.dataset.x === 'infos') infosCommande();
     if (b.dataset.x === 'abandonner') {
@@ -496,13 +518,15 @@ function menuPlus() {
 }
 
 // Sélection d'articles (avec quantités) pour payer ou transférer une partie de la note
-function choisirArticles(titre, bouton, { toutParDefaut = false } = {}) {
+function choisirArticles(titre, bouton, { toutParDefaut = false, parPlace = false } = {}) {
   return new Promise(resolve => {
     const lignes = S.cmd.lignes;
     const q = Object.fromEntries(lignes.map(l => [l.id, toutParDefaut ? l.quantite : 0]));
-    const m = modale(html`<h2>${titre}</h2><p class="muted">Touche les articles concernés.</p>
+    const places = [...new Set(lignes.map(l => Number(l.place) || 0))].filter(Boolean).sort((a, b) => a - b);
+    const m = modale(html`<h2>${titre}</h2><p class="muted">${parPlace ? 'Choisis une place (les articles « Table » sont à répartir à la main).' : 'Touche les articles concernés.'}</p>
+      ${avecPlaces() && places.length ? html`<div class="choix-remise">${places.map(p => html`<button class="puce" data-selplace="${p}">Place ${p}</button>`)}</div>` : ''}
       <div class="selection">${lignes.map(l => html`<div class="sel-ligne" data-id="${l.id}">
-        <button class="sel-nom" data-tout="${l.id}"><span>${l.libelle}${brut(l.options?.length ? `<small>${esc(libOptions(l.options))}</small>` : '')}</span><small>${nb2(l.prix * (1 - l.remise / 100))} €/u</small></button>
+        <button class="sel-nom" data-tout="${l.id}"><span>${brut(avecPlaces() && l.place ? `<em class="pl">P${l.place}</em>` : '')}${l.libelle}${brut(l.options?.length ? `<small>${esc(libOptions(l.options))}</small>` : '')}</span><small>${nb2(l.prix * (1 - l.remise / 100))} €/u</small></button>
         <div class="sel-q">${l.quantite > 1 ? html`<button class="rond petit" data-m="${l.id}">−</button>` : ''}<strong data-qv="${l.id}">0</strong>/${l.quantite}${l.quantite > 1 ? html`<button class="rond petit" data-p="${l.id}">+</button>` : ''}</div>
       </div>`)}</div>
       <div class="actions"><button class="btn" data-tous>Tout</button><button class="btn" data-fermer>Annuler</button><button class="btn primary grand" data-ok>${bouton} · <span id="st">0,00</span> €</button></div>`, { large: true, onClose: () => resolve(null) });
@@ -522,6 +546,11 @@ function choisirArticles(titre, bouton, { toutParDefaut = false } = {}) {
       if (b.dataset.m) { q[b.dataset.m] = Math.max(0, q[b.dataset.m] - 1); maj(); }
       if (b.dataset.p) { q[b.dataset.p] = Math.min(l(b.dataset.p).quantite, q[b.dataset.p] + 1); maj(); }
       if (b.hasAttribute('data-tous')) { lignes.forEach(x => { q[x.id] = x.quantite; }); maj(); }
+      if (b.dataset.selplace) {
+        const p = Number(b.dataset.selplace);
+        lignes.forEach(x => { q[x.id] = (Number(x.place) || 0) === p ? x.quantite : 0; });
+        m.querySelectorAll('[data-selplace]').forEach(x => x.classList.toggle('actif', x === b)); maj();
+      }
       if (b.hasAttribute('data-ok')) {
         const sel = lignes.filter(x => q[x.id] > 0).map(x => ({ id: x.id, quantite: q[x.id], montant: arrondi(x.prix * q[x.id] * (1 - x.remise / 100)) }));
         if (!sel.length) return toast('Choisis au moins un article.', 'err');
@@ -790,6 +819,8 @@ app.addEventListener('click', async e => {
   if (a === 'ouvrir-cmd') afficherCommande(S.commandes.find(c => c.id === id));
   if (a === 'cat') { choisirCategorie(id || null); rendre(); }
   if (a === 'suite') { S.suite = Number(b.dataset.s); rendre(); }
+  if (a === 'place') { S.place = Number(b.dataset.p); rendre(); }
+  if (a === 'place-plus') { S.placesEnPlus++; S.place = nbPlaces(); rendre(); }
   if (a === 'art') ajouterArticle(id);
   if (a === 'attente') editerAttente(Number(b.dataset.i));
   if (a === 'ligne') editerLigne(id);

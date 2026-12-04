@@ -94,7 +94,7 @@ export function docBon(dest, bon) {
     d.push(sep());
     if (suites.length > 1 || s > 0) d.push(texte(bon.reclame ? nomSuite(s).toUpperCase() : s > 1 ? `${nomSuite(s).toUpperCase()} - EN ATTENTE` : nomSuite(s).toUpperCase(), { gras: true }));
     for (const l of lignes) {
-      d.push(texte(`${l.quantite} x ${l.libelle}`, { gras: true, grand: true }));
+      d.push(texte(`${l.place ? 'P' + l.place + ' ' : ''}${l.quantite} x ${l.libelle}`, { gras: true, grand: true }));
       if (l.options) d.push(texte('   + ' + l.options, { gras: true }));
       if (l.note) d.push(texte('   > ' + l.note, { gras: true }));
     }
@@ -108,12 +108,19 @@ export function docAddition(c, p) {
     texte('Ne constitue pas une note - document non fiscal', { align: 'center' }),
     texte(`${c.table ? 'Table ' + c.table : c.libelle || 'Comptoir'}${c.couverts ? ' - ' + c.couverts + ' couverts' : ''} - ${dateHeure(new Date())}`), sep()];
   for (const l of c.lignes) {
-    d.push(cols(`${l.quantite} x ${l.libelle}`, nb2(l.montant)));
+    d.push(cols(`${l.place ? 'P' + l.place + ' ' : ''}${l.quantite} x ${l.libelle}`, nb2(l.montant)));
     const opts = (l.options || []).map(o => o.nom).join(', ');
     if (opts) d.push(texte('    ' + opts));
     if (Number(l.remise)) d.push(texte(Number(l.remise) === 100 ? '    offert' : `    remise ${nb2(l.remise).replace(',00', '')} %`));
   }
   d.push(sep());
+  const places = [...new Set(c.lignes.map(l => Number(l.place) || 0))].filter(Boolean).sort((a, b) => a - b);
+  if (places.length) {
+    for (const p of places) d.push(cols(`Place ${p}`, nb2(c.lignes.filter(l => Number(l.place) === p).reduce((t, l) => t + Number(l.montant), 0))));
+    const partage = c.lignes.filter(l => !Number(l.place)).reduce((t, l) => t + Number(l.montant), 0);
+    if (partage) d.push(cols('Pour la table', nb2(partage)));
+    d.push(sep());
+  }
   if (Number(c.regle)) d.push(cols('Déjà réglé', nb2(c.regle)));
   d.push(cols('RESTE À PAYER', nb2(c.total) + ' €', { gras: true, grand: true }));
   return d;
@@ -122,7 +129,7 @@ export function docAddition(c, p) {
 export function docAnnulation(dest, a) {
   return [texte('*** ANNULATION ***', { align: 'center', gras: true, grand: true }),
     texte(`${a.table ? 'Table ' + a.table : 'Comptoir'} - ${heure(new Date())} - ${a.serveur}`), sep(),
-    texte(`${a.quantite} x ${a.libelle}`, { gras: true, grand: true }),
+    texte(`${a.place ? 'P' + a.place + ' ' : ''}${a.quantite} x ${a.libelle}`, { gras: true, grand: true }),
     ...((a.options || []).length ? [texte('   + ' + a.options.map(o => o.nom).join(', '), { gras: true })] : [])];
 }
 
