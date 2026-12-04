@@ -104,7 +104,7 @@ export function docBon(dest, bon) {
 
 // Addition provisoire : ne vaut pas note (le ticket fiscal est édité à l'encaissement)
 export function docAddition(c, p) {
-  const d = [texte(p.enseigne || 'Le Bistrot', { align: 'center', gras: true, grand: true }), texte('ADDITION PROVISOIRE', { align: 'center', gras: true }),
+  const d = [texte(p.enseigne || 'Le Bistrot', { align: 'center', gras: true, grand: true }), texte(c.partielle ? 'ADDITION SÉPARÉE (PROVISOIRE)' : 'ADDITION PROVISOIRE', { align: 'center', gras: true }),
     texte('Ne constitue pas une note - document non fiscal', { align: 'center' }),
     texte(`${c.table ? 'Table ' + c.table : c.libelle || 'Comptoir'}${c.couverts ? ' - ' + c.couverts + ' couverts' : ''} - ${dateHeure(new Date())}`), sep()];
   for (const l of c.lignes) {
@@ -122,7 +122,7 @@ export function docAddition(c, p) {
     d.push(sep());
   }
   if (Number(c.regle)) d.push(cols('Déjà réglé', nb2(c.regle)));
-  d.push(cols('RESTE À PAYER', nb2(c.total) + ' €', { gras: true, grand: true }));
+  d.push(cols(c.partielle ? 'TOTAL' : 'RESTE À PAYER', nb2(c.total) + ' €', { gras: true, grand: true }));
   return d;
 }
 

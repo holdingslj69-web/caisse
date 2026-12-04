@@ -134,3 +134,11 @@ em.pl { background: var(--ciel); color: var(--bleu); border-radius: 6px; }
 .poignee { background: var(--bleu); }
 .grille-equipe { grid-template-columns: repeat(auto-fit, minmax(150px, 190px)); justify-content: center; }
 .pastille { background: color-mix(in srgb, var(--c) 22%, white); color: color-mix(in srgb, var(--c) 80%, black); box-shadow: none; font-weight: 700; }
+/* Déplacer une table par appui long */
+.t { -webkit-touch-callout: none; }
+.t.source { opacity: .35; }
+.t.cible { outline: 4px solid var(--vert-2); outline-offset: 3px; transform: scale(1.05); }
+.t.fantome { z-index: 200; pointer-events: none; transform: scale(1.08); box-shadow: 0 14px 34px rgba(43,45,51,.25); transition: none; }
+body.glisse-en-cours, body.glisse-en-cours * { cursor: grabbing !important; }
+.astuce { font-size: .78rem; color: var(--gris); background: var(--papier); border-radius: var(--r-sm); padding: .55rem .7rem; margin: 0; line-height: 1.35; }
+.diviser-libre input, .diviser input { width: 92px; padding: .45rem .6rem; border-radius: 999px; text-align: center; }

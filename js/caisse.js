@@ -183,6 +183,7 @@ function vueSalle() {
         <h3 class="sous-titre">Sans table · ${sansTable.length}</h3>
         <div class="liste-comptoir">${sansTable.map(c => html`<button class="cmd-comptoir etat-${etatCommande(c)}" data-a="ouvrir-cmd" data-id="${c.id}">
           <strong>${c.libelle || 'Comptoir'}</strong><span>${eur(c.total)}</span><small>${minutes(c.ouverte_le)} · ${c.serveur}</small></button>`)}</div>
+        <p class="astuce">Astuce : reste appuyé sur une table occupée puis fais-la glisser sur une autre pour la déplacer ou réunir les deux.</p>
         <div class="resume-salle"><span>${occupees} table${occupees > 1 ? 's' : ''} occupée${occupees > 1 ? 's' : ''}</span>
           <strong>${eur(S.commandes.reduce((s, c) => s + Number(c.total), 0))}</strong><small>en cours</small></div>
       </aside>
@@ -452,6 +453,9 @@ function editerLigne(id) {
     ${avecPlaces() ? html`<h3>Place</h3>${choixPlaces(place)}` : ''}
     <h3>Prix</h3><div class="choix-remise">${[0, 10, 20, 50, 100].map(r => html`<button class="puce ${r === remise ? 'actif' : ''}" data-r="${r}">${r === 0 ? 'Prix normal' : r === 100 ? 'Offert' : '−' + r + ' %'}</button>`)}</div>
     <label>Note${l.envoye ? ' (déjà partie en cuisine)' : ''}<input id="note" maxlength="60" value="${l.note}"></label>
+    ${/\(1\/\d+\)$/.test(l.libelle) ? '' : html`<h3>Partager cet article</h3><div class="choix-remise diviser-libre">${[2, 3, 4].map(n => html`<button class="puce" data-div="${n}">÷ ${n}</button>`)}
+      <input type="number" id="nb-div" min="2" max="30" inputmode="numeric" placeholder="Nombre"><button class="puce" data-div-libre>Diviser</button></div>
+      <p class="muted small">${l.quantite > 1 ? 'Une seule unité est divisée. ' : ''}Chaque part devient une ligne que chacun peut payer séparément.</p>`}
     <div class="actions"><button class="btn danger" data-annuler>${l.envoye ? 'Annuler (envoyé)' : 'Supprimer'}</button><button class="btn primary" data-ok>Valider</button></div>`);
   m.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -468,6 +472,12 @@ function editerLigne(id) {
       catch (err) { toast(err.message, 'err'); }
     }
     if (b.hasAttribute('data-annuler')) { m.fermer(); annulerLigne(l); }
+    if (b.dataset.div || b.hasAttribute('data-div-libre')) {
+      const n = Number(b.dataset.div || m.querySelector('#nb-div').value);
+      if (!(n >= 2 && n <= 30)) return toast('Indique un nombre de parts entre 2 et 30.', 'err');
+      try { majCommande(await appel('caisse_ligne_diviser', { p_ligne: l.id, p_parts: n })); m.fermer(); toast(`${l.libelle} divisé en ${n}`); }
+      catch (err) { toast(err.message, 'err'); }
+    }
   });
 }
 
@@ -499,6 +509,7 @@ function menuPlus() {
   const m = modale(html`<h2>${c.table ? 'Table ' + c.table : c.libelle || 'Comptoir'}</h2><div class="menu-actions">
     <button data-x="payer-articles" ${brut(c.lignes.length ? '' : 'disabled')}>💳 Payer une partie (par articles)</button>
     ${avecPlaces() ? html`<button data-x="payer-place" ${brut(c.lignes.some(l => l.place) ? '' : 'disabled')}>🪑 Payer par place</button>` : ''}
+    <button data-x="addition-separee" ${brut(c.lignes.length ? '' : 'disabled')}>🧾 Imprimer une addition séparée</button>
     <button data-x="transferer" ${brut(c.lignes.length ? '' : 'disabled')}>↔️ Transférer vers une autre table</button>
     <button data-x="infos">🪑 Couverts, table, nom</button>
     <button data-x="abandonner" ${brut(c.lignes.length ? 'disabled' : '')}>🗑 Supprimer la commande vide</button>
@@ -510,6 +521,7 @@ function menuPlus() {
     if (b.dataset.x === 'payer-articles') choisirArticles('Payer une partie', 'Encaisser la sélection').then(sel => sel && encaisser(sel));
     if (b.dataset.x === 'payer-place') choisirArticles('Payer par place', 'Encaisser la sélection', { parPlace: true }).then(sel => sel && encaisser(sel));
     if (b.dataset.x === 'transferer') transferer();
+    if (b.dataset.x === 'addition-separee') choisirArticles('Addition séparée', 'Imprimer').then(sel => sel && additionSeparee(sel));
     if (b.dataset.x === 'infos') infosCommande();
     if (b.dataset.x === 'abandonner') {
       try { await appel('caisse_commande_abandonner', { p_commande: c.id }); S.cmd = null; S.vue = 'salle'; rafraichir(); } catch (err) { toast(err.message, 'err'); }
@@ -644,6 +656,17 @@ async function addition() {
   } catch (e) { toast(e.message, 'err'); }
 }
 
+async function additionSeparee(sel) {
+  try {
+    const c = await appel('caisse_addition_partielle', { p_commande: S.cmd.id, p_lignes: sel.map(({ id, quantite }) => ({ id, quantite })) });
+    majCommande(c);
+    const lignes = sel.map(x => { const l = S.cmd.lignes.find(y => y.id === x.id); return { ...l, quantite: x.quantite, montant: x.montant }; });
+    const doc = docAddition({ ...c, lignes, total: arrondi(sel.reduce((t, x) => t + x.montant, 0)), regle: 0, partielle: true }, params());
+    const r = await imprimer('ticket', doc, imprimantes());
+    if (!r.ok) toast(r.message, 'err'); else if (!r.navigateur) toast('Addition séparée imprimée');
+  } catch (e) { toast(e.message, 'err'); }
+}
+
 function problemeImpression(erreurs) {
   const m = modale(html`<h2>Impression impossible</h2>${erreurs.map(x => html`<p class="erreur">${x.message}</p>`)}
     <p class="muted">La commande est bien enregistrée. Préviens la cuisine / le bar ou réessaie.</p>
@@ -674,7 +697,8 @@ async function encaisser(selection = null) {
       <div class="enc-gauche">
         <h2>${c.table ? 'Table ' + c.table : c.libelle || 'Comptoir'}${selection ? ' · partie' : ''}</h2>
         <div class="enc-total"><span>${selection ? 'Sélection' : 'Total'}</span><strong>${eur(total)}</strong></div>
-        <div class="diviser"><span>Diviser :</span>${[2, 3, 4, 5, 6].map(n => html`<button class="puce ${parts === n ? 'actif' : ''}" data-parts="${n}">÷${n}</button>`)}</div>
+        <div class="diviser"><span>Diviser :</span>${[2, 3, 4].map(n => html`<button class="puce ${parts === n ? 'actif' : ''}" data-parts="${n}">÷${n}</button>`)}
+          <input type="number" id="nb-parts" min="2" max="50" inputmode="numeric" placeholder="Nombre" value="${parts > 4 ? parts : ''}"><button class="puce ${parts > 4 ? 'actif' : ''}" data-parts-libre>OK</button></div>
         ${parts && r > 0 ? html`<p class="muted">Part ${prochaine}/${parts} · ${eur(montantPart())}</p>` : ''}
         <div class="enc-regs">${regs.map((x, i) => html`<div class="reg"><span>${MODES[x.mode]}</span><strong>${eur(x.montant)}</strong><button class="lien" data-suppr="${i}">retirer</button></div>`)}</div>
         <div class="enc-reste ${r <= 0 ? 'ok' : ''}"><span>${r < 0 ? 'À rendre' : 'Reste à payer'}</span><strong>${eur(Math.abs(r))}</strong></div>
@@ -701,6 +725,11 @@ async function encaisser(selection = null) {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.mode) { mode = b.dataset.mode; dessiner(); }
     if (b.dataset.parts) { parts = parts === Number(b.dataset.parts) ? 0 : Number(b.dataset.parts); saisie = ''; dessiner(); }
+    if (b.hasAttribute('data-parts-libre')) {
+      const n = Number(zone.querySelector('#nb-parts').value);
+      if (!(n >= 2 && n <= 50)) return toast('Indique un nombre de parts entre 2 et 50.', 'err');
+      parts = n; saisie = ''; dessiner();
+    }
     if (b.dataset.k) {
       const k = b.dataset.k;
       if (k === '⌫') saisie = saisie.slice(0, -1);
@@ -806,9 +835,72 @@ async function rapportX() {
   } catch (e) { toast(e.message, 'err'); }
 }
 
+// ------------------------------------------------------------------ Appui long + glisser : déplacer ou réunir des tables
+let glisse = null, ignorerClic = false;
+app.addEventListener('pointerdown', e => {
+  const t = e.target.closest('.t'); if (!t || S.vue !== 'salle') return;
+  const c = S.commandes.find(x => x.table_id === t.dataset.id); if (!c) return;
+  glisse = { t, c, x0: e.clientX, y0: e.clientY, actif: false };
+  glisse.minuteur = setTimeout(() => {
+    if (!glisse) return;
+    glisse.actif = true;
+    if (navigator.vibrate) navigator.vibrate(30);
+    const r = t.getBoundingClientRect();
+    const fantome = t.cloneNode(true);
+    fantome.className = t.className + ' fantome';
+    Object.assign(fantome.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, fontSize: getComputedStyle(t).fontSize });
+    document.body.appendChild(fantome);
+    glisse.fantome = fantome; glisse.dx = glisse.x0 - r.left; glisse.dy = glisse.y0 - r.top;
+    t.classList.add('source'); document.body.classList.add('glisse-en-cours');
+  }, 450);
+});
+app.addEventListener('pointermove', e => {
+  if (!glisse) return;
+  if (!glisse.actif) { if (Math.hypot(e.clientX - glisse.x0, e.clientY - glisse.y0) > 10) finGlisse(); return; }
+  Object.assign(glisse.fantome.style, { left: `${e.clientX - glisse.dx}px`, top: `${e.clientY - glisse.dy}px` });
+  const cible = document.elementFromPoint(e.clientX, e.clientY)?.closest('.t');
+  app.querySelectorAll('.t.cible').forEach(x => x !== cible && x.classList.remove('cible'));
+  if (cible && cible !== glisse.t) cible.classList.add('cible');
+});
+document.addEventListener('touchmove', e => { if (glisse?.actif) e.preventDefault(); }, { passive: false });
+app.addEventListener('contextmenu', e => { if (e.target.closest('.t')) e.preventDefault(); });
+app.addEventListener('pointerup', e => {
+  if (!glisse) return;
+  if (!glisse.actif) return finGlisse();
+  const cible = document.elementFromPoint(e.clientX, e.clientY)?.closest('.t');
+  const { c, t } = glisse;
+  finGlisse();
+  ignorerClic = true; setTimeout(() => { ignorerClic = false; }, 400);
+  if (cible && cible !== t) deplacerTable(c, S.init.tables.find(x => x.id === cible.dataset.id));
+});
+app.addEventListener('pointercancel', () => finGlisse());
+function finGlisse() {
+  if (!glisse) return;
+  clearTimeout(glisse.minuteur);
+  glisse.fantome?.remove(); glisse.t.classList.remove('source');
+  app.querySelectorAll('.t.cible').forEach(x => x.classList.remove('cible'));
+  document.body.classList.remove('glisse-en-cours');
+  glisse = null;
+}
+
+async function deplacerTable(c, dest) {
+  if (!dest) return;
+  const occupee = S.commandes.find(x => x.table_id === dest.id);
+  const ok = await new Promise(resolve => {
+    const m = modale(html`<h2>${occupee ? 'Réunir les tables ?' : 'Déplacer la table ?'}</h2>
+      <p>${occupee ? `Tous les articles de la table ${c.table} (${eur(c.total)}) passent sur la table ${dest.nom}, qui a déjà une commande.` : `La commande de la table ${c.table} (${eur(c.total)}) passe sur la table ${dest.nom}.`}</p>
+      <div class="actions"><button class="btn" data-fermer>Annuler</button><button class="btn primary" data-ok>${occupee ? 'Réunir' : 'Déplacer'}</button></div>`, { onClose: () => resolve(false) });
+    m.querySelector('[data-ok]').onclick = () => { resolve(true); m.closest('.modale-fond').remove(); };
+  });
+  if (!ok) return;
+  try { await appel('caisse_transferer', { p_commande: c.id, p_lignes: null, p_table: dest.id, p_libelle: null }); toast(`Table ${c.table} → table ${dest.nom} ✓`); rafraichir(); }
+  catch (e) { toast(e.message, 'err'); }
+}
+
 // ------------------------------------------------------------------ Événements
 app.addEventListener('click', async e => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
+  if (ignorerClic && b.dataset.a === 'table') return;
   const a = b.dataset.a, id = b.dataset.id;
   if (a === 'recharger') location.reload();
   if (a === 'perso') { const emp = S.init.equipe.find(x => x.id === id); if (emp.code_defini) pavePin(emp); else toast(`${emp.prenom} doit d'abord créer son code dans Schedule (onglet Compte).`, 'err'); }
