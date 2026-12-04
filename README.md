@@ -2,6 +2,15 @@
 
 Logiciel de caisse maison du Bistrot, sur le modèle de L'Addition : appli web installable (PWA), 100 % gratuite, reliée à Schedule (même équipe, mêmes codes).
 
+## Nouveautés v2 (façon L'Addition)
+- **Plan de salle** : salles multiples (Salle, Terrasse, Mezzanine…), tables rondes, carrées ou rectangulaires placées à la souris, comptoir, murs, zones, plantes, portes. Sur la caisse : couleur selon l'état (libre, occupée, addition imprimée), montant, temps écoulé, serveur, suite en attente.
+- **Suites** (Direct, Suite 1, 2, 3…) avec suite par défaut par catégorie, bons de cuisine regroupés par suite et bouton **Réclamer**.
+- **Options** : cuisson, accompagnements, suppléments payants, choix obligatoires.
+- **Division de la note** : paiement d'une partie des articles (ticket séparé) ou en parts égales.
+- **Transfert** de toute la table ou de quelques articles vers une autre table.
+- **Addition provisoire** (document non fiscal, tracé dans le journal).
+- **Back-office sur ordinateur uniquement** ; sur iPad et téléphone, l'espace gérant n'affiche que les **chiffres clés** (CA, en cours, couverts, ticket moyen, ventes par heure, top ventes, serveurs).
+
 ## Deux écrans
 - **`caisse.html` — la caisse** (iPad maître + téléphones de prise de commande) : choix du serveur et code personnel (celui de la pointeuse Schedule), plan de salle (salles, terrasse), vente comptoir, carte par catégories, quantités, notes cuisine, remises et offerts, envoi des bons en cuisine et au bar, encaissement multi-moyens (espèces avec rendu monnaie, CB, titres-restaurant, chèque), note imprimée d'office à partir de 25 €, tickets du jour, duplicatas, annulation par avoir (responsables), ouverture du tiroir, rapport X. Verrouillage automatique de l'iPad après 5 minutes.
 - **`index.html` — l'espace gérant** : carte (catégories, articles, prix, TVA, envoi cuisine/bar, mise en vente — tout se modifie en un geste), tables, ventes (CA, TVA, règlements, meilleures ventes, par serveur), export comptable CSV, clôtures Z, journal des événements, vérification d'intégrité, archive fiscale, mentions de l'établissement, imprimantes, appareils autorisés.
@@ -15,7 +24,7 @@ Logiciel de caisse maison du Bistrot, sur le modèle de L'Addition : appli web i
 - Depuis la loi de finances pour 2026, l'attestation individuelle de l'éditeur est de nouveau admise : pour une caisse développée en interne, c'est l'exploitant (éditeur de son propre logiciel) qui la rédige.
 
 ## Installation (gratuite)
-1. **Base** : dans Supabase (projet de Schedule) › SQL Editor, exécuter `supabase/caisse_v1.sql`. Schedule doit être à jour (v15).
+1. **Base** : dans Supabase (projet de Schedule) › SQL Editor, exécuter `supabase/caisse_v1.sql` puis `supabase/caisse_v2.sql`. Schedule doit être à jour (v15).
 2. **Fichiers** : GitHub Pages (ce dépôt). Paramètres dans `js/config.js`.
 3. **Espace gérant** : se connecter avec le compte de Schedule, remplir Réglages (mentions légales), créer la carte et les tables.
 4. **iPad maître** : Réglages › Appareils › « Utiliser cet appareil comme caisse ». **Téléphones** : « Autoriser un autre appareil (code) », puis taper le code sur le téléphone. Installer ensuite l'appli sur l'écran d'accueil.

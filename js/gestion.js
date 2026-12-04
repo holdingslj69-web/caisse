@@ -4,6 +4,7 @@ import { CONFIG } from './config.js';
 import { sb, rpc, traduire, eur, nb2, arrondi, dateHeure, dateCourte, isoJour, esc, html, brut, toast, modale, confirmer, demander,
   telecharger, MODES, TVA, DESTINATIONS, enregistrerSW } from './outils.js';
 import { imprimer, docTicket, docRapport, versHtml } from './impression.js';
+import { editeurPlan } from './plan-editeur.js';
 
 const vue = document.getElementById('vue');
 const G = { onglet: 'carte', cats: [], arts: [], tables: [], params: null, catSel: null, periode: 'jour', debut: null, fin: null };
@@ -46,26 +47,38 @@ async function ouvrir() {
   G.admin = niveau !== 'manager';
   G.niveau = niveau;
   await charger();
+  if (estTactile()) return vueChiffres();
   afficher();
 }
 
+// Le back-office complet est réservé à l'ordinateur ; sur iPad et téléphone, seulement les chiffres clés
+function estTactile() {
+  const ua = navigator.userAgent;
+  return /iPhone|iPad|iPod|Android|Mobile/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+}
+
 async function charger() {
-  const [cats, arts, tables, params] = await Promise.all([
+  const [cats, arts, tables, params, salles, decors, options] = await Promise.all([
     sb.from('caisse_categories').select('*').order('ordre').order('nom').then(check),
     sb.from('caisse_articles').select('*').order('ordre').order('nom').then(check),
-    sb.from('caisse_tables').select('*').order('salle').order('ordre').order('nom').then(check),
+    sb.from('caisse_tables').select('*').order('ordre').order('nom').then(check),
     sb.from('caisse_parametres').select('*').maybeSingle().then(check),
+    sb.from('caisse_salles').select('*').order('ordre').order('nom').then(check),
+    sb.from('caisse_decors').select('*').then(check),
+    sb.from('caisse_options').select('*').order('ordre').order('nom').then(check),
   ]);
-  Object.assign(G, { cats, arts, tables, params: params || {} });
+  Object.assign(G, { cats, arts, tables, params: params || {}, salles, decors, options });
   if (!G.catSel || !cats.some(c => c.id === G.catSel)) G.catSel = cats[0]?.id || null;
   document.getElementById('etab').textContent = G.params.enseigne || 'Le Bistrot';
 }
 
 // ------------------------------------------------------------------ Navigation
-const ONGLETS = [['carte', 'Carte', '🍽'], ['tables', 'Tables', '🪑'], ['ventes', 'Ventes', '📊'], ['journal', 'Journal', '🗒'], ['reglages', 'Réglages', '⚙️']];
+const ONGLETS = [['carte', 'Carte', '🍽'], ['plan', 'Plan de salle', '🪑'], ['ventes', 'Ventes', '📊'], ['journal', 'Journal', '🗒'], ['reglages', 'Réglages', '⚙️']];
 function afficher() {
   document.getElementById('tabs').innerHTML = ONGLETS.map(([k, l, i]) => `<button class="${k === G.onglet ? 'actif' : ''}" data-onglet="${k}"><span>${i}</span>${l}</button>`).join('');
-  ({ carte: vueCarte, tables: vueTables, ventes: vueVentes, journal: vueJournal, reglages: vueReglages })[G.onglet]();
+  // l'éditeur de plan pose ses propres gestionnaires : on les retire en changeant d'onglet
+  vue.onclick = vue.onchange = vue.onpointerdown = vue.onpointermove = vue.onpointerup = null;
+  ({ carte: vueCarte, plan: () => editeurPlan(vue, G, { recharger: charger }), ventes: vueVentes, journal: vueJournal, reglages: vueReglages })[G.onglet]();
 }
 document.getElementById('tabs').addEventListener('click', e => {
   const b = e.target.closest('[data-onglet]'); if (!b) return;
@@ -85,7 +98,7 @@ function vueCarte() {
       ${G.cats.map(c => html`<button class="cat-g ${c.id === G.catSel ? 'actif' : ''} ${c.actif ? '' : 'archive'}" data-cat="${c.id}" style="--c:${c.couleur}">
         <i></i><span>${c.nom}</span><small>${G.arts.filter(a => a.categorie_id === c.id && a.actif).length}</small></button>`)}
       ${orphelins ? html`<button class="cat-g ${!G.catSel ? 'actif' : ''}" data-cat=""><i></i><span>Sans catégorie</span></button>` : ''}
-      ${G.admin ? brut('<button class="btn ghost" data-a="nouvelle-cat">＋ Catégorie</button>') : ''}
+      ${G.admin ? brut('<button class="btn ghost" data-a="nouvelle-cat">＋ Catégorie</button><button class="btn" data-a="options">Options (cuisson, suppléments…)</button>') : ''}
     </aside>
     <section class="liste-arts">
       <div class="tete-section">
@@ -102,7 +115,7 @@ function vueCarte() {
       <table class="tableau articles">
         <thead><tr><th>Article</th><th>Prix TTC</th><th>TVA</th><th>Envoi</th><th>En vente</th><th></th></tr></thead>
         <tbody>${arts.map(a => html`<tr class="${a.actif ? '' : 'archive'}" data-art="${a.id}">
-          <td><input data-champ="nom" value="${a.nom}" maxlength="40" ${brut(G.admin ? '' : 'disabled')}></td>
+          <td><input data-champ="nom" value="${a.nom}" maxlength="40" ${brut(G.admin ? '' : 'disabled')}>${(a.options || []).length ? html`<small class="opts">${a.options.map(id => G.options.find(o => o.id === id)?.nom).filter(Boolean).join(' · ')}</small>` : ''}</td>
           <td><input data-champ="prix" value="${nb2(a.prix)}" inputmode="decimal" class="prix" ${brut(G.admin ? '' : 'disabled')}></td>
           <td><select data-champ="tva" ${brut(G.admin ? '' : 'disabled')}>${TVA.map(t => html`<option value="${t}" ${brut(Number(a.tva) === t ? 'selected' : '')}>${String(t).replace('.', ',')} %</option>`)}</select></td>
           <td><select data-champ="destination" ${brut(G.admin ? '' : 'disabled')}>${Object.entries(DESTINATIONS).map(([k, v]) => html`<option value="${k}" ${brut(a.destination === k ? 'selected' : '')}>${v}</option>`)}</select></td>
@@ -139,20 +152,19 @@ vue.addEventListener('change', e => {
     const c = e.target.dataset.champ;
     majArticle(tr.dataset.art, c, c === 'actif' ? e.target.checked : e.target.value);
   }
-  const trt = e.target.closest('[data-tab]');
-  if (trt && e.target.dataset.champ) majTable(trt.dataset.tab, e.target.dataset.champ, e.target.type === 'checkbox' ? e.target.checked : e.target.value);
 });
 
 async function editerCategorie(c) {
   const m = modale(html`<form><h2>${c ? 'Modifier la catégorie' : 'Nouvelle catégorie'}</h2>
     <label>Nom<input name="nom" value="${c?.nom || ''}" maxlength="30" required placeholder="ex. Entrées, Vins, Softs"></label>
     <label>Couleur<input name="couleur" type="color" value="${c?.couleur || '#2f6f4f'}"></label>
+    <label>Envoi en cuisine par défaut<select name="suite">${[0, 1, 2, 3, 4].map(n => html`<option value="${n}" ${brut((c?.suite ?? 0) === n ? 'selected' : '')}>${n ? 'Suite ' + n + (n === 1 ? ' (ex. entrées)' : n === 2 ? ' (ex. plats)' : n === 3 ? ' (ex. desserts)' : '') : 'Direct (boissons, cafés…)'}</option>`)}</select></label>
     ${c ? html`<label class="check"><input type="checkbox" name="actif" ${brut(c.actif ? 'checked' : '')}> Visible sur la caisse</label>` : ''}
     <div class="actions"><button type="button" class="btn" data-fermer>Annuler</button><button class="btn primary">Enregistrer</button></div></form>`);
   m.querySelector('form').onsubmit = async e => {
     e.preventDefault();
     const f = e.target;
-    const v = { nom: f.nom.value.trim(), couleur: f.couleur.value };
+    const v = { nom: f.nom.value.trim(), couleur: f.couleur.value, suite: Number(f.suite.value) };
     if (c) v.actif = f.actif.checked; else v.ordre = G.cats.length;
     try {
       const [r] = check(c ? await sb.from('caisse_categories').update(v).eq('id', c.id).select() : await sb.from('caisse_categories').insert(v).select());
@@ -166,18 +178,22 @@ async function optionsArticle(a) {
     <label>Catégorie<select name="cat"><option value="">Sans catégorie</option>${G.cats.map(c => html`<option value="${c.id}" ${brut(c.id === a.categorie_id ? 'selected' : '')}>${c.nom}</option>`)}</select></label>
     <label>Couleur du bouton (sinon celle de la catégorie)<input name="couleur" type="color" value="${a.couleur || G.cats.find(c => c.id === a.categorie_id)?.couleur || '#2f6f4f'}"></label>
     <label class="check"><input type="checkbox" name="sansCouleur" ${brut(a.couleur ? '' : 'checked')}> Utiliser la couleur de la catégorie</label>
+    <h3>Options proposées à la commande</h3>
+    ${G.options.length ? html`<div class="liste-check">${G.options.map(o => html`<label class="check"><input type="checkbox" name="opt" value="${o.id}" ${brut((a.options || []).includes(o.id) ? 'checked' : '')}> ${o.nom} <small class="muted">${o.choix.map(c => c.nom).join(', ')}</small></label>`)}</div>`
+      : brut('<p class="muted small">Aucune option : crée-les avec le bouton « Options » sous les catégories (cuisson, accompagnements, suppléments…).</p>')}
     <label>Référence Brigade (facultatif)<input name="ref" value="${a.ref_externe || ''}" maxlength="60"></label>
     <div class="actions"><button type="button" class="btn" data-dupliquer>Dupliquer</button><button type="button" class="btn" data-fermer>Annuler</button><button class="btn primary">Enregistrer</button></div></form>`);
   m.querySelector('form').onsubmit = async e => {
     e.preventDefault(); const f = e.target;
     try {
-      check(await sb.from('caisse_articles').update({ categorie_id: f.cat.value || null, couleur: f.sansCouleur.checked ? null : f.couleur.value, ref_externe: f.ref.value.trim() || null }).eq('id', a.id));
+      const options = [...f.querySelectorAll('[name=opt]:checked')].map(x => x.value);
+      check(await sb.from('caisse_articles').update({ categorie_id: f.cat.value || null, couleur: f.sansCouleur.checked ? null : f.couleur.value, ref_externe: f.ref.value.trim() || null, options }).eq('id', a.id));
       m.fermer(); await charger(); vueCarte();
     } catch (ex) { toast(ex.message, 'err'); }
   };
   m.querySelector('[data-dupliquer]').onclick = async () => {
     try {
-      check(await sb.from('caisse_articles').insert({ categorie_id: a.categorie_id, nom: (a.nom + ' (copie)').slice(0, 40), prix: a.prix, tva: a.tva, destination: a.destination, couleur: a.couleur, ordre: a.ordre + 1 }));
+      check(await sb.from('caisse_articles').insert({ categorie_id: a.categorie_id, nom: (a.nom + ' (copie)').slice(0, 40), prix: a.prix, tva: a.tva, destination: a.destination, couleur: a.couleur, ordre: a.ordre + 1, options: a.options || [] }));
       m.fermer(); await charger(); vueCarte();
     } catch (ex) { toast(ex.message, 'err'); }
   };
@@ -191,45 +207,100 @@ async function monterArticle(id) {
   catch (e) { toast(e.message, 'err'); }
 }
 
-// ------------------------------------------------------------------ Tables
-function vueTables() {
-  vue.innerHTML = html`${brut(lectureSeule())}<section class="bloc">
-    <div class="tete-section"><h2>Tables</h2>${G.admin ? brut('<button class="btn primary" data-a="creer-tables">＋ Créer des tables</button>') : ''}</div>
-    <table class="tableau"><thead><tr><th>Salle</th><th>Table</th><th>Places</th><th>Active</th></tr></thead>
-    <tbody>${G.tables.map(t => html`<tr data-tab="${t.id}" class="${t.actif ? '' : 'archive'}">
-      <td><input data-champ="salle" value="${t.salle}" maxlength="20" ${brut(G.admin ? '' : 'disabled')}></td>
-      <td><input data-champ="nom" value="${t.nom}" maxlength="12" ${brut(G.admin ? '' : 'disabled')}></td>
-      <td><input data-champ="places" type="number" min="1" max="40" value="${t.places}" ${brut(G.admin ? '' : 'disabled')}></td>
-      <td><label class="interrupteur"><input type="checkbox" data-champ="actif" ${brut(t.actif ? 'checked' : '')} ${brut(G.admin ? '' : 'disabled')}><span></span></label></td></tr>`)}</tbody></table>
-    ${G.tables.length ? '' : brut('<p class="muted">Aucune table. Crée par exemple les tables 1 à 15 de la salle et T1 à T6 de la terrasse.</p>')}
-  </section>`;
-}
-
-async function majTable(id, champ, valeur) {
-  const v = champ === 'places' ? Math.max(1, Math.min(40, Number(valeur) || 2)) : champ === 'actif' ? valeur : String(valeur).trim();
-  if (v === '') return vueTables();
-  try { check(await sb.from('caisse_tables').update({ [champ]: v }).eq('id', id)); await charger(); toast('Enregistré ✓'); }
-  catch (e) { toast(e.message, 'err'); }
-  vueTables();
-}
-
-function creerTables() {
-  const m = modale(html`<form><h2>Créer des tables</h2>
-    <label>Salle<input name="salle" value="Salle" maxlength="20" required placeholder="Salle, Terrasse, Bar…"></label>
-    <div class="row"><label>Préfixe<input name="prefixe" maxlength="4" placeholder="ex. T"></label>
-      <label>De<input name="de" type="number" value="1" min="1" required></label><label>À<input name="a" type="number" value="10" min="1" required></label>
-      <label>Places<input name="places" type="number" value="2" min="1" max="40" required></label></div>
-    <div class="actions"><button type="button" class="btn" data-fermer>Annuler</button><button class="btn primary">Créer</button></div></form>`);
-  m.querySelector('form').onsubmit = async e => {
-    e.preventDefault(); const f = e.target;
-    const de = Number(f.de.value), a = Number(f.a.value);
-    if (a < de || a - de > 80) return toast('Plage invalide (80 tables maximum d\'un coup).', 'err');
-    const existants = new Set(G.tables.filter(t => t.salle === f.salle.value.trim()).map(t => t.nom));
-    const lignes = [];
-    for (let i = de; i <= a; i++) { const nom = `${f.prefixe.value.trim()}${i}`; if (!existants.has(nom)) lignes.push({ salle: f.salle.value.trim(), nom, places: Number(f.places.value), ordre: i }); }
-    try { if (lignes.length) check(await sb.from('caisse_tables').insert(lignes)); m.fermer(); await charger(); vueTables(); toast(`${lignes.length} table(s) créée(s)`); }
-    catch (ex) { toast(ex.message, 'err'); }
+// ------------------------------------------------------------------ Options (cuisson, accompagnements, suppléments)
+function gererOptions() {
+  const m = modale('<div id="opts"></div>', { large: true });
+  const zone = m.querySelector('#opts');
+  const dessiner = () => {
+    zone.innerHTML = html`<h2>Options</h2><p class="muted small">Proposées au serveur quand il touche l'article (ex. Cuisson : bleu, saignant, à point). Un supplément s'ajoute au prix.</p>
+      <table class="tableau compact"><tbody>${G.options.map(o => html`<tr><td><strong>${o.nom}</strong><br><small class="muted">${o.choix.map(c => c.nom + (Number(c.prix) ? ` (+${nb2(c.prix)} €)` : '')).join(', ')}</small></td>
+        <td>${o.min ? 'obligatoire' : 'facultatif'}${o.max > 1 ? ` · ${o.max} max` : ''}</td>
+        <td>${G.arts.filter(a => (a.options || []).includes(o.id)).length} article(s)</td>
+        <td class="fleches"><button class="btn petit" data-edit="${o.id}">Modifier</button></td></tr>`)}</tbody></table>
+      ${G.options.length ? '' : brut('<p class="muted">Aucune option pour l\'instant.</p>')}
+      <div class="actions"><button class="btn" data-fermer>Fermer</button><button class="btn primary" data-edit="">＋ Nouvelle option</button></div>`;
   };
+  zone.addEventListener('click', e => { const b = e.target.closest('[data-edit]'); if (b) editerOption(G.options.find(o => o.id === b.dataset.edit), dessiner); });
+  dessiner();
+}
+
+function editerOption(o, apres) {
+  let choix = o ? o.choix.map(c => ({ ...c })) : [{ nom: '', prix: 0 }];
+  const etat = { nom: o?.nom || '', oblig: !!o?.min, max: o?.max || 1 };
+  const m = modale('<form id="f-opt"></form>');
+  const f = m.querySelector('form');
+  const dessiner = () => {
+    f.innerHTML = html`<h2>${o ? 'Modifier l\'option' : 'Nouvelle option'}</h2>
+      <label>Nom<input name="nom" value="${etat.nom}" maxlength="30" required placeholder="ex. Cuisson, Accompagnement, Suppléments"></label>
+      <div class="row"><label class="check"><input type="checkbox" name="oblig" ${brut(etat.oblig ? 'checked' : '')}> Choix obligatoire</label>
+        <label>Nombre de choix maximum<input name="max" type="number" min="1" max="10" value="${etat.max}"></label></div>
+      <h3>Choix</h3>
+      ${choix.map((c, i) => html`<div class="choix-ligne"><label>Libellé<input data-i="${i}" data-k="nom" value="${c.nom}" maxlength="30" required></label>
+        <label>Supplément €<input data-i="${i}" data-k="prix" value="${nb2(c.prix)}" inputmode="decimal" class="prix"></label>
+        <button type="button" class="icone" data-retirer="${i}" title="Retirer">✕</button></div>`)}
+      <button type="button" class="btn petit" data-ajout-choix>＋ Ajouter un choix</button>
+      <div class="actions">${o ? brut('<button type="button" class="btn danger" data-suppr>Supprimer</button>') : ''}<button type="button" class="btn" data-fermer>Annuler</button><button class="btn primary">Enregistrer</button></div>`;
+  };
+  const lire = () => (Object.assign(etat, { nom: f.nom.value, oblig: f.oblig.checked, max: f.max.value }), f.querySelectorAll('[data-i]')).forEach(inp => { choix[inp.dataset.i][inp.dataset.k] = inp.dataset.k === 'prix' ? Number(String(inp.value).replace(',', '.')) || 0 : inp.value.trim(); });
+  f.addEventListener('click', async e => {
+    if (e.target.closest('[data-ajout-choix]')) { lire(); choix.push({ nom: '', prix: 0 }); dessiner(); }
+    const r = e.target.closest('[data-retirer]'); if (r) { lire(); choix.splice(Number(r.dataset.retirer), 1); dessiner(); }
+    if (e.target.closest('[data-suppr]')) {
+      if (!(await confirmer(`Supprimer l'option « ${o.nom} » ? Elle sera retirée des articles.`, { ok: 'Supprimer', danger: true }))) return;
+      try {
+        for (const a of G.arts.filter(x => (x.options || []).includes(o.id))) check(await sb.from('caisse_articles').update({ options: a.options.filter(id => id !== o.id) }).eq('id', a.id));
+        check(await sb.from('caisse_options').delete().eq('id', o.id)); m.fermer(); await charger(); apres();
+      } catch (ex) { toast(ex.message, 'err'); }
+    }
+  });
+  f.onsubmit = async e => {
+    e.preventDefault(); lire();
+    const propres = choix.filter(c => c.nom).map(c => ({ nom: c.nom, prix: arrondi(Math.max(0, c.prix)) }));
+    if (!propres.length) return toast('Ajoute au moins un choix.', 'err');
+    const v = { nom: f.nom.value.trim(), choix: propres, min: f.oblig.checked ? 1 : 0, max: Math.max(1, Math.min(10, Number(f.max.value) || 1)) };
+    try {
+      check(o ? await sb.from('caisse_options').update(v).eq('id', o.id) : await sb.from('caisse_options').insert({ ...v, ordre: G.options.length }));
+      m.fermer(); await charger(); apres(); toast('Enregistré ✓');
+    } catch (ex) { toast(ex.message, 'err'); }
+  };
+  dessiner();
+}
+
+// ------------------------------------------------------------------ Chiffres clés (iPad / téléphone du gérant)
+let minuteurChiffres;
+async function vueChiffres() {
+  document.getElementById('tabs').hidden = true;
+  let c;
+  try { c = await rpc('caisse_chiffres_cles'); } catch (e) { vue.innerHTML = html`<p class="erreur">${e.message}</p>`; return; }
+  const a = c.aujourdhui, s = c.semaine_derniere;
+  const evol = (x, y) => { if (!Number(y)) return ''; const p = Math.round(((x - y) / Math.abs(y)) * 100); return html`<em class="${p >= 0 ? 'hausse' : 'baisse'}">${p >= 0 ? '▲' : '▼'} ${Math.abs(p)} %</em>`; };
+  const tm = x => (x.nb_ventes ? x.total_ttc / x.nb_ventes : 0);
+  const maxH = Math.max(1, ...c.par_heure.map(h => Number(h.ttc)));
+  vue.innerHTML = html`<div class="chiffres-cles">
+    <div class="tete-section"><div><h2>Chiffres clés</h2><p class="muted small">${dateCourte(c.jour)} · comparé au même jour la semaine dernière</p></div>
+      <div class="actions gauche"><button class="btn" data-a="rafraichir-chiffres">Actualiser</button><a class="btn primary" href="caisse.html">Ouvrir la caisse</a></div></div>
+    <div class="chiffres grands">
+      <div><small>CA TTC du jour</small><strong>${eur(a.total_ttc)}</strong>${evol(a.total_ttc, s.total_ttc)}</div>
+      <div><small>En cours (non encaissé)</small><strong>${eur(c.en_cours.montant)}</strong><span class="muted small">${c.en_cours.tables} commande(s) · ${c.en_cours.couverts} cvt</span></div>
+      <div><small>Couverts</small><strong>${a.couverts}</strong>${evol(a.couverts, s.couverts)}</div>
+      <div><small>Ticket moyen</small><strong>${eur(tm(a))}</strong>${evol(tm(a), tm(s))}</div>
+      <div><small>CA HT du jour</small><strong>${eur(a.total_ht)}</strong></div>
+      <div><small>Mois en cours TTC</small><strong>${eur(c.mois.total_ttc)}</strong>${evol(c.mois.total_ttc, c.mois_dernier.total_ttc)}</div>
+    </div>
+    <div class="deux-col">
+      <section class="bloc"><h3>Ventes par heure</h3>
+        <div class="barres">${c.par_heure.map(h => html`<div class="barre"><i style="height:${Math.round((h.ttc / maxH) * 100)}%"></i><small>${h.heure}h</small></div>`)}</div>
+        ${c.par_heure.length ? '' : brut('<p class="muted">Pas encore de vente aujourd\'hui.</p>')}</section>
+      <section class="bloc"><h3>Règlements</h3><table class="tableau compact"><tbody>${Object.entries(a.reglements).map(([m, v]) => html`<tr><td>${MODES[m] || m}</td><td>${eur(v)}</td></tr>`)}</tbody></table></section>
+    </div>
+    <div class="deux-col">
+      <section class="bloc"><h3>Top ventes du jour</h3><table class="tableau compact"><tbody>${c.top.map(t => html`<tr><td>${t.libelle}</td><td>${t.quantite}</td><td>${eur(t.ttc)}</td></tr>`)}</tbody></table></section>
+      <section class="bloc"><h3>Par serveur</h3><table class="tableau compact"><tbody>${c.par_serveur.map(x => html`<tr><td>${x.serveur}</td><td>${x.nb} ticket${x.nb > 1 ? 's' : ''}</td><td>${eur(x.ttc)}</td></tr>`)}</tbody></table></section>
+    </div>
+    <p class="muted small">La gestion complète (carte, plan de salle, ventes détaillées, réglages) se fait depuis un ordinateur. <button class="lien" data-a="deconnexion">Se déconnecter</button></p>
+  </div>`;
+  clearTimeout(minuteurChiffres);
+  minuteurChiffres = setTimeout(() => { if (document.visibilityState === 'visible') vueChiffres(); }, 60000);
 }
 
 // ------------------------------------------------------------------ Ventes, clôtures, intégrité
@@ -512,7 +583,8 @@ vue.addEventListener('click', async e => {
   if (a === 'modifier-cat') editerCategorie(G.cats.find(c => c.id === G.catSel));
   if (a === 'monter') monterArticle(tr.dataset.art);
   if (a === 'plus-art') optionsArticle(G.arts.find(x => x.id === tr.dataset.art));
-  if (a === 'creer-tables') creerTables();
+  if (a === 'options') gererOptions();
+  if (a === 'rafraichir-chiffres') vueChiffres();
   if (a === 'periode-libre') { G.debut = document.getElementById('d1').value; G.fin = document.getElementById('d2').value; vueVentes(); }
   if (a === 'export-csv') exporterCsv();
   if (a === 'imprimer-rapport') {

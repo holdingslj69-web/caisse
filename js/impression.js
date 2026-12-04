@@ -63,6 +63,7 @@ export function docTicket(t, p) {
   d.push(sep());
   for (const l of t.lignes) {
     d.push(cols(`${l.quantite} x ${l.libelle}`, nb2(l.montant)));
+    if (l.options) d.push(texte(`    ${l.options}`));
     if (Math.abs(l.quantite) > 1 || Number(l.remise)) d.push(texte(`    ${nb2(l.prix)} €/u${Number(l.remise) === 100 ? ' - offert' : Number(l.remise) ? ` - remise ${nb2(l.remise).replace(',00', '')} %` : ''}`));
   }
   d.push(sep(), cols('TOTAL TTC', nb2(t.total_ttc) + ' €', { gras: true, grand: true }), vide());
@@ -79,21 +80,50 @@ export function docTicket(t, p) {
   return d;
 }
 
+export const nomSuite = n => (Number(n) ? `Suite ${n}` : 'Direct');
+
+// Bon de fabrication : regroupé par suite ; les suites suivantes partent « en attente » jusqu'à la réclame
 export function docBon(dest, bon) {
-  const d = [texte(dest === 'bar' ? 'BAR' : 'CUISINE', { align: 'center', gras: true, grand: true }),
-    texte(`${bon.table ? 'Table ' + bon.table : 'Comptoir'}${bon.couverts ? ' - ' + bon.couverts + ' cvts' : ''}`, { gras: true, grand: true }),
-    texte(`${heure(bon.heure)} - ${bon.serveur}`), sep()];
-  for (const l of bon.lignes) {
-    d.push(texte(`${l.quantite} x ${l.libelle}`, { gras: true, grand: true }));
-    if (l.note) d.push(texte('   > ' + l.note, { gras: true }));
+  const d = [texte(dest === 'bar' ? 'BAR' : 'CUISINE', { align: 'center', gras: true, grand: true })];
+  if (bon.reclame) d.push(texte(`*** RÉCLAME ${nomSuite(bon.reclame).toUpperCase()} ***`, { align: 'center', gras: true, grand: true }));
+  d.push(texte(`${bon.table ? 'Table ' + bon.table : 'Comptoir'}${bon.couverts ? ' - ' + bon.couverts + ' cvts' : ''}`, { gras: true, grand: true }),
+    texte(`${heure(bon.heure)} - ${bon.serveur}`));
+  const suites = [...new Set(bon.lignes.map(l => Number(l.suite) || 0))].sort();
+  for (const s of suites) {
+    const lignes = bon.lignes.filter(l => (Number(l.suite) || 0) === s);
+    d.push(sep());
+    if (suites.length > 1 || s > 0) d.push(texte(bon.reclame ? nomSuite(s).toUpperCase() : s > 1 ? `${nomSuite(s).toUpperCase()} - EN ATTENTE` : nomSuite(s).toUpperCase(), { gras: true }));
+    for (const l of lignes) {
+      d.push(texte(`${l.quantite} x ${l.libelle}`, { gras: true, grand: true }));
+      if (l.options) d.push(texte('   + ' + l.options, { gras: true }));
+      if (l.note) d.push(texte('   > ' + l.note, { gras: true }));
+    }
   }
+  return d;
+}
+
+// Addition provisoire : ne vaut pas note (le ticket fiscal est édité à l'encaissement)
+export function docAddition(c, p) {
+  const d = [texte(p.enseigne || 'Le Bistrot', { align: 'center', gras: true, grand: true }), texte('ADDITION PROVISOIRE', { align: 'center', gras: true }),
+    texte('Ne constitue pas une note - document non fiscal', { align: 'center' }),
+    texte(`${c.table ? 'Table ' + c.table : c.libelle || 'Comptoir'}${c.couverts ? ' - ' + c.couverts + ' couverts' : ''} - ${dateHeure(new Date())}`), sep()];
+  for (const l of c.lignes) {
+    d.push(cols(`${l.quantite} x ${l.libelle}`, nb2(l.montant)));
+    const opts = (l.options || []).map(o => o.nom).join(', ');
+    if (opts) d.push(texte('    ' + opts));
+    if (Number(l.remise)) d.push(texte(Number(l.remise) === 100 ? '    offert' : `    remise ${nb2(l.remise).replace(',00', '')} %`));
+  }
+  d.push(sep());
+  if (Number(c.regle)) d.push(cols('Déjà réglé', nb2(c.regle)));
+  d.push(cols('RESTE À PAYER', nb2(c.total) + ' €', { gras: true, grand: true }));
   return d;
 }
 
 export function docAnnulation(dest, a) {
   return [texte('*** ANNULATION ***', { align: 'center', gras: true, grand: true }),
     texte(`${a.table ? 'Table ' + a.table : 'Comptoir'} - ${heure(new Date())} - ${a.serveur}`), sep(),
-    texte(`${a.quantite} x ${a.libelle}`, { gras: true, grand: true })];
+    texte(`${a.quantite} x ${a.libelle}`, { gras: true, grand: true }),
+    ...((a.options || []).length ? [texte('   + ' + a.options.map(o => o.nom).join(', '), { gras: true })] : [])];
 }
 
 export function docRapport(titre, r, p) {
