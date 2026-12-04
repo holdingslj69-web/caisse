@@ -278,7 +278,8 @@ async function vueChiffres() {
   const maxH = Math.max(1, ...c.par_heure.map(h => Number(h.ttc)));
   vue.innerHTML = html`<div class="chiffres-cles">
     <div class="tete-section"><div><h2>Chiffres clés</h2><p class="muted small">${dateCourte(c.jour)} · comparé au même jour la semaine dernière</p></div>
-      <div class="actions gauche"><button class="btn" data-a="rafraichir-chiffres">Actualiser</button><a class="btn primary" href="caisse.html">Ouvrir la caisse</a></div></div>
+      <div class="actions gauche"><button class="btn" data-a="rafraichir-chiffres">Actualiser</button>
+        ${G.admin ? brut('<button class="btn" data-a="cet-appareil">Utiliser cet appareil comme caisse</button>') : ''}<a class="btn primary" href="caisse.html">Ouvrir la caisse</a></div></div>
     <div class="chiffres grands">
       <div><small>CA TTC du jour</small><strong>${eur(a.total_ttc)}</strong>${evol(a.total_ttc, s.total_ttc)}</div>
       <div><small>En cours (non encaissé)</small><strong>${eur(c.en_cours.montant)}</strong><span class="muted small">${c.en_cours.tables} commande(s) · ${c.en_cours.couverts} cvt</span></div>
