@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Caisse · Gestion</title>
+  <meta name="theme-color" content="#1f3d2f">
+  <meta name="robots" content="noindex">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Caisse Gestion">
+  <link rel="stylesheet" href="css/commun.css">
+  <link rel="stylesheet" href="css/gestion.css">
+</head>
+<body>
+  <section id="ecran-login" class="centre" hidden>
+    <form class="carte-msg" id="form-login">
+      <div class="logo">C</div>
+      <h1>Caisse · Gestion</h1>
+      <p class="muted">Même compte que Schedule.</p>
+      <label>E-mail du gérant ou identifiant<input name="identifiant" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
+      <label>Mot de passe<input type="password" name="password" autocomplete="current-password" required></label>
+      <button class="btn primary grand">Se connecter</button>
+      <p class="erreur" id="login-erreur" role="alert"></p>
+      <a class="btn ghost" href="caisse.html">Aller à la caisse</a>
+    </form>
+  </section>
+
+  <section id="ecran-app" hidden>
+    <header class="topbar">
+      <div class="brand"><span class="logo sm">C</span><div><strong>Caisse · Gestion</strong><small id="etab"></small></div></div>
+      <a class="btn-caisse" href="caisse.html">Ouvrir la caisse ›</a>
+    </header>
+    <nav class="tabbar" id="tabs"></nav>
+    <main id="vue"></main>
+  </section>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="print" aria-hidden="true"></div>
+  <script type="module" src="js/gestion.js"></script>
+</body>
+</html>

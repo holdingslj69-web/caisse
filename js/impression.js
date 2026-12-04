@@ -1,0 +1,179 @@
+// Impression : imprimantes Epson réseau (ePOS-Print, sans pilote ni appli à installer),
+// sinon impression classique (AirPrint) pour la note. Le tiroir-caisse est branché sur l'imprimante de la salle.
+import { CONFIG } from './config.js';
+import { esc, nb2, dateHeure, heure, MODES } from './outils.js';
+
+// ------------------------------------------------------------------ Document neutre
+// Chaque ligne : { t: 'texte', s, align, gras, grand } | { t: 'cols', g, d, gras, grand } | { t: 'sep' } | { t: 'vide' }
+const texte = (s, o = {}) => ({ t: 'texte', s: String(s ?? ''), ...o });
+const cols = (g, d, o = {}) => ({ t: 'cols', g: String(g ?? ''), d: String(d ?? ''), ...o });
+const sep = () => ({ t: 'sep' });
+const vide = () => ({ t: 'vide' });
+
+function couper(s, largeur) {
+  const res = [];
+  for (const para of String(s).split('\n')) {
+    let ligne = '';
+    for (const mot of para.split(' ')) {
+      if ((ligne + ' ' + mot).trim().length > largeur) { if (ligne) res.push(ligne); ligne = mot; } else ligne = (ligne + ' ' + mot).trim();
+    }
+    res.push(ligne);
+  }
+  return res;
+}
+
+function versLignes(doc, largeur) {
+  // Transforme le document en lignes de texte de largeur fixe (pour l'imprimante thermique)
+  const out = [];
+  for (const l of doc) {
+    const w = l.grand ? Math.floor(largeur / 2) : largeur;
+    if (l.t === 'sep') out.push({ s: '-'.repeat(largeur) });
+    else if (l.t === 'vide') out.push({ s: '' });
+    else if (l.t === 'texte') for (const s of couper(l.s, w)) out.push({ s, align: l.align, gras: l.gras, grand: l.grand });
+    else if (l.t === 'cols') {
+      const d = l.d; const g = couper(l.g, Math.max(8, w - d.length - 1));
+      g.forEach((s, i) => out.push({ s: i === g.length - 1 ? s + ' '.repeat(Math.max(1, w - s.length - d.length)) + d : s, gras: l.gras, grand: l.grand }));
+    }
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ Contenus
+function entete(p) {
+  const d = [texte(p.enseigne || 'Le Bistrot', { align: 'center', gras: true, grand: true })];
+  if (p.raison_sociale) d.push(texte(p.raison_sociale + (p.forme_capital ? ' - ' + p.forme_capital : ''), { align: 'center' }));
+  if (p.adresse) d.push(texte(p.adresse, { align: 'center' }));
+  if (p.code_postal_ville) d.push(texte(p.code_postal_ville, { align: 'center' }));
+  if (p.telephone) d.push(texte('Tél. ' + p.telephone, { align: 'center' }));
+  const ids = [p.siret && 'SIRET ' + p.siret, p.naf && 'NAF ' + p.naf].filter(Boolean).join(' - ');
+  if (ids) d.push(texte(ids, { align: 'center' }));
+  if (p.rcs) d.push(texte(p.rcs, { align: 'center' }));
+  if (p.tva_intra) d.push(texte('TVA intracom. ' + p.tva_intra, { align: 'center' }));
+  return d;
+}
+
+export function docTicket(t, p) {
+  const d = [...entete(p), sep()];
+  if (t.type === 'avoir') d.push(texte(`AVOIR - annule le ticket n°${t.origine}`, { align: 'center', gras: true }));
+  else d.push(texte('NOTE', { align: 'center', gras: true }));
+  if (t.duplicata) d.push(texte(`DUPLICATA n°${t.duplicata}`, { align: 'center', gras: true }));
+  d.push(cols(`Ticket n°${t.numero}`, dateHeure(t.date)));
+  const info = [t.table && `Table ${t.table}`, t.couverts ? `${t.couverts} couvert${t.couverts > 1 ? 's' : ''}` : '', t.serveur && `Serveur : ${t.serveur}`].filter(Boolean).join(' - ');
+  if (info) d.push(texte(info));
+  d.push(sep());
+  for (const l of t.lignes) {
+    d.push(cols(`${l.quantite} x ${l.libelle}`, nb2(l.montant)));
+    if (Math.abs(l.quantite) > 1 || Number(l.remise)) d.push(texte(`    ${nb2(l.prix)} €/u${Number(l.remise) === 100 ? ' - offert' : Number(l.remise) ? ` - remise ${nb2(l.remise).replace(',00', '')} %` : ''}`));
+  }
+  d.push(sep(), cols('TOTAL TTC', nb2(t.total_ttc) + ' €', { gras: true, grand: true }), vide());
+  d.push(cols('Taux', 'HT        TVA        TTC'));
+  for (const v of t.tva) d.push(cols(`${nb2(v.taux).replace(',00', '')} %`, `${nb2(v.ht).padStart(8)} ${nb2(v.tva).padStart(10)} ${nb2(v.ttc).padStart(10)}`));
+  d.push(cols('Total', `${nb2(t.total_ht).padStart(8)} ${nb2(t.total_tva).padStart(10)} ${nb2(t.total_ttc).padStart(10)}`));
+  d.push(sep());
+  for (const r of t.reglements) d.push(cols(MODES[r.mode] || r.mode, nb2(r.montant)));
+  if (Number(t.rendu)) d.push(cols('Rendu monnaie', nb2(t.rendu)));
+  if (t.motif) d.push(texte('Motif : ' + t.motif));
+  d.push(sep());
+  if (p.pied_ticket) d.push(texte(p.pied_ticket, { align: 'center' }));
+  d.push(texte(`${CONFIG.logiciel} v${CONFIG.version} - ${t.appareil || ''} - empreinte ${t.empreinte}`, { align: 'center' }));
+  return d;
+}
+
+export function docBon(dest, bon) {
+  const d = [texte(dest === 'bar' ? 'BAR' : 'CUISINE', { align: 'center', gras: true, grand: true }),
+    texte(`${bon.table ? 'Table ' + bon.table : 'Comptoir'}${bon.couverts ? ' - ' + bon.couverts + ' cvts' : ''}`, { gras: true, grand: true }),
+    texte(`${heure(bon.heure)} - ${bon.serveur}`), sep()];
+  for (const l of bon.lignes) {
+    d.push(texte(`${l.quantite} x ${l.libelle}`, { gras: true, grand: true }));
+    if (l.note) d.push(texte('   > ' + l.note, { gras: true }));
+  }
+  return d;
+}
+
+export function docAnnulation(dest, a) {
+  return [texte('*** ANNULATION ***', { align: 'center', gras: true, grand: true }),
+    texte(`${a.table ? 'Table ' + a.table : 'Comptoir'} - ${heure(new Date())} - ${a.serveur}`), sep(),
+    texte(`${a.quantite} x ${a.libelle}`, { gras: true, grand: true })];
+}
+
+export function docRapport(titre, r, p) {
+  const t = r.totaux;
+  const d = [...entete(p), sep(), texte(titre, { align: 'center', gras: true }), texte(dateHeure(new Date()), { align: 'center' }), sep(),
+    cols('Tickets', String(t.nb_tickets)), cols('dont avoirs', String(t.nb_avoirs)), cols('Couverts', String(t.couverts)),
+    cols('Total TTC', nb2(t.total_ttc), { gras: true }), cols('Total HT', nb2(t.total_ht)), cols('Total TVA', nb2(t.total_tva)),
+    cols('Avoirs TTC', nb2(t.avoirs_ttc)), sep(), texte('TVA', { gras: true })];
+  for (const v of t.tva) d.push(cols(`${nb2(v.taux).replace(',00', '')} %`, `HT ${nb2(v.ht)}  TVA ${nb2(v.tva)}`));
+  d.push(sep(), texte('Règlements', { gras: true }));
+  for (const [m, v] of Object.entries(t.reglements || {})) d.push(cols(MODES[m] || m, nb2(v)));
+  if (r.cumul != null) d.push(sep(), cols('Grand total perpétuel', nb2(r.cumul)));
+  return d;
+}
+
+// ------------------------------------------------------------------ Imprimante Epson (ePOS-Print XML)
+const xml = s => esc(s).replace(/\n/g, '&#10;');
+
+function versEpos(doc, { largeur = 48, tiroir = false, couper = true } = {}) {
+  let corps = '<text lang="en" smooth="true"/>';
+  for (const l of versLignes(doc, largeur)) {
+    corps += `<text align="${l.align || 'left'}" em="${l.gras ? 'true' : 'false'}" dw="${l.grand ? 'true' : 'false'}" dh="${l.grand ? 'true' : 'false'}"/>`;
+    corps += `<text>${xml(l.s)}&#10;</text>`;
+  }
+  if (couper) corps += '<feed line="2"/><cut type="feed"/>';
+  if (tiroir) corps += '<pulse drawer="drawer_1" time="pulse_100"/>';
+  return '<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body>'
+    + `<epos-print xmlns="http://www.epson-pos.com/schemas/2011/03/epos-print">${corps}</epos-print></s:Body></s:Envelope>`;
+}
+
+async function envoyerEpson(adresse, xmlDoc, https) {
+  const proto = https === false ? 'http' : 'https';
+  const ctrl = new AbortController();
+  const minuteur = setTimeout(() => ctrl.abort(), 10000);
+  try {
+    const r = await fetch(`${proto}://${adresse}/cgi-bin/epos/service.cgi?devid=local_printer&timeout=10000`, {
+      method: 'POST', body: xmlDoc, signal: ctrl.signal,
+      headers: { 'Content-Type': 'text/xml; charset=utf-8', 'If-Modified-Since': 'Thu, 01 Jan 1970 00:00:00 GMT', SOAPAction: '""' },
+    });
+    const rep = await r.text();
+    if (!/success="true"/.test(rep)) {
+      const code = (rep.match(/code="([^"]*)"/) || [])[1] || '';
+      throw new Error(code === 'EPTR_REC_EMPTY' ? 'plus de papier' : code === 'EPTR_COVER_OPEN' ? 'capot ouvert' : code || 'erreur inconnue');
+    }
+  } finally { clearTimeout(minuteur); }
+}
+
+// ------------------------------------------------------------------ Impression classique (AirPrint) : aperçu HTML
+export function versHtml(doc) {
+  return `<div class="ticket-papier">${versLignes(doc, 42).map(l =>
+    `<div class="tl${l.gras ? ' g' : ''}${l.grand ? ' xl' : ''}" style="text-align:${l.align || 'left'}">${esc(l.s) || '&nbsp;'}</div>`).join('')}</div>`;
+}
+
+function imprimerNavigateur(doc) {
+  const zone = document.getElementById('print');
+  zone.innerHTML = versHtml(doc);
+  setTimeout(() => window.print(), 50);
+}
+
+// ------------------------------------------------------------------ Point d'entrée
+// cible : 'ticket' (salle), 'cuisine', 'bar'. Renvoie { ok, message }.
+export async function imprimer(cible, doc, imprimantes = {}, { tiroir = false } = {}) {
+  const adresse = (imprimantes[cible] || '').trim();
+  if (!adresse) {
+    if (cible === 'ticket') { imprimerNavigateur(doc); return { ok: true, navigateur: true }; }
+    return { ok: false, absente: true, message: `Pas d'imprimante ${cible} configurée.` };
+  }
+  try {
+    await envoyerEpson(adresse, versEpos(doc, { largeur: Number(imprimantes.largeur) || 48, tiroir }), imprimantes.https);
+    return { ok: true };
+  } catch (e) {
+    const raison = e.name === 'AbortError' || /fetch|network|load failed/i.test(e.message)
+      ? 'injoignable (allumée ? même Wi-Fi ? certificat accepté ?)' : e.message;
+    return { ok: false, message: `Imprimante ${cible} : ${raison}` };
+  }
+}
+
+export async function ouvrirTiroir(imprimantes = {}) {
+  const adresse = (imprimantes.ticket || '').trim();
+  if (!adresse) return { ok: false, message: 'Pas d\'imprimante salle configurée : le tiroir s\'ouvre via l\'imprimante.' };
+  try { await envoyerEpson(adresse, versEpos([], { tiroir: true, couper: false }), imprimantes.https); return { ok: true }; }
+  catch (e) { return { ok: false, message: 'Tiroir : imprimante injoignable.' }; }
+}

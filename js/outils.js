@@ -1,0 +1,114 @@
+// Petits outils partagés : client Supabase, appels serveur, format des montants et dates.
+import { CONFIG } from './config.js';
+import { createClient } from './vendor/supabase.js';
+
+export const sb = createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey, {
+  auth: { persistSession: true, autoRefreshToken: true, storageKey: 'caisse-gerant', detectSessionInUrl: false },
+});
+if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
+
+export function traduire(msg = '') {
+  msg = String(msg);
+  if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) return 'Pas de connexion internet.';
+  if (/Invalid login credentials/i.test(msg)) return 'Identifiant ou mot de passe incorrect.';
+  if (/JWT|jwt expired/i.test(msg)) return 'Session expirée, reconnecte-toi.';
+  return msg.replace(/^(APPAREIL|SESSION): /, '');
+}
+
+export class ErreurCaisse extends Error {
+  constructor(message, code) { super(message); this.code = code; }
+}
+
+// Appel d'une fonction de la base ; les erreurs reviennent en français
+export async function rpc(nom, params = {}) {
+  let res;
+  try { res = await sb.rpc(nom, params); } catch (e) { throw new ErreurCaisse(traduire(e.message)); }
+  if (res.error) {
+    const m = res.error.message || '';
+    const code = /^APPAREIL:/.test(m) ? 'appareil' : /^SESSION:/.test(m) ? 'session' : '';
+    throw new ErreurCaisse(traduire(m), code);
+  }
+  return res.data;
+}
+
+const fmtEur = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
+export const eur = n => fmtEur.format(Number(n) || 0);
+export const nb2 = n => (Number(n) || 0).toFixed(2).replace('.', ',');
+export const arrondi = n => Math.round((Number(n) || 0) * 100) / 100;
+export const dateHeure = d => new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+export const heure = d => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+export const dateCourte = d => new Date(d + (String(d).length === 10 ? 'T12:00:00' : '')).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+export const isoJour = d => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); };
+
+export const MODES = { especes: 'Espèces', cb: 'Carte bancaire', titre_resto: 'Titre-restaurant', cheque: 'Chèque', autre: 'Autre' };
+export const TVA = [10, 20, 5.5, 2.1, 0];
+export const DESTINATIONS = { cuisine: 'Cuisine', bar: 'Bar', aucune: 'Aucune' };
+
+export function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// Petit gabarit : html`...` échappe automatiquement les valeurs
+export function html(chaines, ...valeurs) {
+  return new Brut(chaines.reduce((acc, s, i) => {
+    const v = valeurs[i - 1];
+    const rendu = v instanceof Brut ? v.s : Array.isArray(v) ? v.map(x => (x instanceof Brut ? x.s : esc(x))).join('') : esc(v);
+    return acc + rendu + s;
+  }));
+}
+// Morceau de HTML déjà sûr (ne sera pas ré-échappé)
+class Brut { constructor(s) { this.s = String(s); } toString() { return this.s; } }
+export const brut = s => new Brut(s);
+
+let minuteurToast;
+export function toast(msg, type = '') {
+  const t = document.getElementById('toast');
+  if (!t) return;
+  t.textContent = msg; t.className = `visible ${type}`;
+  clearTimeout(minuteurToast);
+  minuteurToast = setTimeout(() => { t.className = ''; }, type === 'err' ? 4500 : 2600);
+}
+
+// Fenêtre modale simple ; renvoie l'élément de contenu
+export function modale(contenu, { large = false, onClose } = {}) {
+  const fond = document.createElement('div');
+  fond.className = 'modale-fond';
+  fond.innerHTML = `<div class="modale${large ? ' large' : ''}" role="dialog" aria-modal="true">${contenu}</div>`;
+  const fermer = () => { fond.remove(); onClose?.(); };
+  fond.addEventListener('click', e => { if (e.target === fond || e.target.closest('[data-fermer]')) fermer(); });
+  document.body.appendChild(fond);
+  const m = fond.firstElementChild;
+  m.fermer = fermer;
+  return m;
+}
+
+export function confirmer(question, { ok = 'Confirmer', danger = false } = {}) {
+  return new Promise(resolve => {
+    const m = modale(html`<p class="question">${question}</p><div class="actions"><button class="btn" data-non>Annuler</button><button class="btn ${danger ? 'danger' : 'primary'}" data-oui>${ok}</button></div>`,
+      { onClose: () => resolve(false) });
+    m.querySelector('[data-oui]').onclick = () => { resolve(true); m.closest('.modale-fond').remove(); };
+    m.querySelector('[data-non]').onclick = () => m.fermer();
+  });
+}
+
+export function demander(question, { valeur = '', placeholder = '', ok = 'Valider', obligatoire = false } = {}) {
+  return new Promise(resolve => {
+    const m = modale(html`<form><p class="question">${question}</p><input name="v" value="${valeur}" placeholder="${placeholder}" maxlength="80" ${brut(obligatoire ? 'required' : '')}>
+      <div class="actions"><button type="button" class="btn" data-non>Annuler</button><button class="btn primary">${ok}</button></div></form>`, { onClose: () => resolve(null) });
+    const f = m.querySelector('form');
+    f.onsubmit = e => { e.preventDefault(); resolve(f.v.value.trim()); m.closest('.modale-fond').remove(); };
+    m.querySelector('[data-non]').onclick = () => m.fermer();
+    setTimeout(() => f.v.focus(), 50);
+  });
+}
+
+export function telecharger(nom, contenu, type = 'text/plain') {
+  const url = URL.createObjectURL(new Blob([contenu], { type }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: nom });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+export function enregistrerSW() {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
