@@ -38,3 +38,12 @@ Logiciel de caisse maison du Bistrot, sur le modèle de L'Addition : appli web i
 - Pas de mode hors ligne : il faut internet pour encaisser.
 - Pas encore de partage de l'addition par article ni de règlement partiel en plusieurs fois.
 - Liens à venir : Les Fidèles du Bistrot (scan de la carte client, points), Brigade (coût matière des ventes), Ma Com'.
+
+## Nouveautés v3 à v5
+
+- **v3** : numéros de place (option dans Réglages), bons cuisine et additions par place.
+- **v4** : diviser un article en N parts (nombre libre), addition séparée sur une sélection d'articles.
+- **v5** : liaison avec **Les Fidèles du Bistrot** — scan de la carte client (caméra ou code), points crédités à l'encaissement et retirés en cas d'avoir, café de l'abonnement et cadeaux fidélité offerts sur la note.
+  - Scripts : `supabase/caisse_v5.sql` (projet caisse/Schedule) et `supabase/fidelite_pont_caisse.sql` (projet fidélité).
+  - Liaison : Espace gérant › Réglages › « Liaison Les Fidèles du Bistrot » (clé publique + code obtenu par `select pont_caisse_nouveau_code();`). Aucune clé n'est stockée dans ce dépôt.
+- Écrans façon L'Addition : salle en plan ou en liste avec recherche par numéro, prise de commande avec colonne d'actions, suites « Direct / Suite 1 / Suite 2 », tuiles colorées avec compteur, catégories à droite, encaissement par suggestions (le restant, une part, montant libre, sélection de produits).

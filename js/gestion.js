@@ -470,7 +470,8 @@ async function vueJournal() {
 // ------------------------------------------------------------------ Réglages : établissement, imprimantes, appareils
 async function vueReglages() {
   const p = G.params, imp = p.imprimantes || {};
-  let appareils = [];
+  let appareils = [], fid = null;
+  try { fid = (await sb.rpc('caisse_fidelite_etat')).data; } catch {}
   try { appareils = G.admin ? check(await sb.from('caisse_appareils').select('id,nom,active,created_at,derniere_utilisation').order('created_at')) : []; } catch {}
   const dis = G.admin ? '' : 'disabled';
   vue.innerHTML = html`${brut(lectureSeule())}
@@ -504,6 +505,18 @@ async function vueReglages() {
     <p class="muted small">Première fois sur un iPad : ouvre <code>https://adresse-de-l-imprimante</code> dans Safari et accepte le certificat, sinon l'impression sera refusée.</p>
   </form>
 
+  ${G.admin ? html`<form class="bloc" id="f-fid"><h2>Liaison Les Fidèles du Bistrot</h2>
+    <p class="muted small">Relie la caisse à l'appli fidélité : scan de la carte client, points crédités à chaque encaissement (retirés en cas d'avoir), café de l'abonnement et cadeaux offerts sur la note.</p>
+    <p>État : ${fid?.actif && fid?.cle_api && fid?.code ? brut('<b class="ok">liée ✓</b>') : brut('<b class="erreur">non liée</b>')}${fid?.erreurs_7j ? html` · <span class="erreur">${fid.erreurs_7j} échec(s) sur 7 jours</span>` : ''}</p>
+    <label>Adresse du projet fidélité<input name="url" value="${fid?.url || 'https://aypsqrhjmobxduqogqvh.supabase.co'}" required></label>
+    <div class="row"><label>Clé publique (anon / publishable)<input name="cle" autocomplete="off" placeholder="${fid?.cle_api ? 'déjà enregistrée — laisser vide pour la garder' : 'à coller ici'}"></label>
+      <label>Code de liaison<input name="code" autocomplete="off" placeholder="${fid?.code ? 'déjà enregistré — laisser vide pour le garder' : 'à coller ici'}"></label></div>
+    <details class="muted small"><summary>Où trouver ces deux informations ?</summary>
+      <p>1. <b>Clé publique</b> : Supabase › projet <i>fideles-du-seze</i> › Project Settings › API Keys › clé « anon » ou « publishable ». Elle est faite pour être publique.</p>
+      <p>2. <b>Code de liaison</b> : Supabase › projet <i>fideles-du-seze</i> › SQL Editor, lance <code>select pont_caisse_nouveau_code();</code> et copie le code affiché (il n'est montré qu'une fois ; en relancer un annule l'ancien).</p></details>
+    <div class="actions gauche"><button class="btn primary">Enregistrer</button><button type="button" class="btn" data-a="tester-fid">Tester la liaison</button></div>
+  </form>` : ''}
+
   ${G.admin ? html`<section class="bloc"><div class="tete-section"><h2>Appareils de caisse</h2></div>
     <p class="muted small">Chaque iPad ou téléphone doit être autorisé une fois. Ensuite, chaque serveur s'identifie avec son code personnel (celui de la pointeuse Schedule).</p>
     <table class="tableau compact"><thead><tr><th>Appareil</th><th>Autorisé le</th><th>Dernière utilisation</th><th></th></tr></thead><tbody>
@@ -526,6 +539,20 @@ async function vueReglages() {
     e.preventDefault(); const f = e.target;
     await enregistrerParams({ imprimantes: { ticket: f.ticket.value.trim(), cuisine: f.cuisine.value.trim(), bar: f.bar.value.trim(), https: f.https.checked, largeur: Number(f.largeur.value) } });
   };
+  const ff = document.getElementById('f-fid');
+  if (ff) {
+    ff.onsubmit = async e => {
+      e.preventDefault();
+      const { error } = await sb.rpc('caisse_fidelite_configurer', { p_url: ff.url.value.trim(), p_cle_api: ff.cle.value.trim(), p_code: ff.code.value.trim() });
+      if (error) return toast(error.message, 'err');
+      toast('Liaison enregistrée ✓'); vueReglages();
+    };
+    ff.querySelector('[data-a=tester-fid]').onclick = async () => {
+      const { data, error } = await sb.rpc('caisse_fidelite_tester');
+      if (error) return toast(error.message, 'err');
+      toast(data?.ok ? `Liaison OK ✓ (${data.points_par_euro} pt par euro)` : `Échec : ${data?.message || 'inconnu'}`, data?.ok ? '' : 'err');
+    };
+  }
 }
 
 async function enregistrerParams(v) {

@@ -15,7 +15,11 @@ const S = {
   cmd: null,           // commande affichée
   attente: [],         // articles tapés pas encore enregistrés
   categorie: null,
-  suite: 0,            // suite en cours de saisie (0 = direct)
+  suiteForcee: null,   // suite choisie avec « Sélectionner » (sinon : suite par défaut de la catégorie)
+  modeSalle: localStorage.getItem('caisse-mode') || 'plan',
+  recherche: '',
+  rechercheArticle: '',
+  rechercheOuverte: false,
   place: 0,            // numéro de place en cours (0 = pour la table), si l'option est activée
   placesEnPlus: 0,
   ongletTel: 'carte',  // sur téléphone : carte ou note
@@ -60,7 +64,6 @@ async function demarrer() {
   catch (e) { S.vue = 'erreur'; S.erreur = e.message; return rendre(); }
   if (!S.init) return oublierAppareil();
   S.init.salles ||= []; S.init.decors ||= []; S.init.options ||= [];
-  choisirCategorie(S.init.categories[0]?.id || null);
   if (!ongletsSalles().some(o => o.id === S.salle)) S.salle = ongletsSalles()[0]?.id || null;
   if (S.op) { S.vue = 'salle'; await rafraichir(); } else { S.vue = 'equipe'; rendre(); }
 }
@@ -78,9 +81,13 @@ async function rafraichir() {
 // ------------------------------------------------------------------ Rendu
 function rendre() {
   const vues = { chargement: vueChargement, appairage: vueAppairage, erreur: vueErreur, equipe: vueEquipe, salle: vueSalle, commande: vueCommande };
+  const defil = Object.fromEntries(['.produits', '.lignes2', '.liste-tables', '.zone-plan'].map(sel => [sel, app.querySelector(sel)?.scrollTop || 0]));
+  const focus = document.activeElement?.id;
   app.innerHTML = (vues[S.vue] || vueChargement)();
   app.dataset.vue = S.vue;
-  if (S.vue === 'salle') ajusterPlan();
+  for (const [sel, y] of Object.entries(defil)) { const el = app.querySelector(sel); if (el) el.scrollTop = y; }
+  if (focus && (focus === 'recherche-table' || focus === 'recherche-article')) { const el = document.getElementById(focus); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
+  if (S.vue === 'salle') { ajusterPlan(); filtrerTables(); }
 }
 
 const vueChargement = () => '<div class="centre"><div class="spinner"></div></div>';
@@ -145,50 +152,80 @@ function suiteEnAttente(c) {
   return s.length ? Math.min(...s) : null;
 }
 
+// Bandeau commun au plan et à la liste : salles, mode d'affichage, recherche par numéro
+function barreSalle(onglets, salleId, parTable) {
+  const liste = S.modeSalle === 'liste';
+  return html`<div class="barre-salles">
+    <div class="bascule-mode"><button class="${liste ? '' : 'actif'}" data-a="mode-salle" data-m="plan">▦ Plan</button><button class="${liste ? 'actif' : ''}" data-a="mode-salle" data-m="liste">☰ Liste</button></div>
+    <div class="onglets-salles">${liste ? html`<button class="onglet ${salleId === 'toutes' ? 'actif' : ''}" data-a="salle" data-s="toutes">Toutes</button>` : ''}
+      ${onglets.map(s => {
+        const n = S.init.tables.filter(t => tableDansSalle(t, s.id) && parTable[t.id]).length;
+        return html`<button class="onglet ${s.id === salleId ? 'actif' : ''}" data-a="salle" data-s="${s.id}">${s.nom}${brut(n ? `<b class="compteur">${n}</b>` : '')}</button>`;
+      })}</div>
+    <label class="recherche"><span>🔍</span><input id="recherche-table" inputmode="numeric" autocomplete="off" placeholder="N° de table" value="${S.recherche}"></label>
+    <button class="btn primary" data-a="comptoir">＋ Sans table</button>
+  </div>`;
+}
+
+const tableDansSalle = (t, salleId) => salleId === 'toutes' ? true : salleId === 'autres' ? !S.init.salles.some(s => s.id === t.salle_id) : t.salle_id === salleId;
+const triNum = (a, b) => String(a.nom).localeCompare(String(b.nom), 'fr', { numeric: true });
+
 function vueSalle() {
   const onglets = ongletsSalles();
-  const salle = onglets.find(o => o.id === S.salle) || onglets[0];
-  const tables = S.init.tables.filter(t => (salle?.id === 'autres' ? !S.init.salles.some(s => s.id === t.salle_id) : t.salle_id === salle?.id));
-  const decors = S.init.decors.filter(d => d.salle_id === salle?.id);
+  const liste = S.modeSalle === 'liste';
+  let salleId = S.salle;
+  if (!(liste && salleId === 'toutes') && !onglets.some(o => o.id === salleId)) salleId = onglets[0]?.id;
+  if (!liste && salleId === 'toutes') salleId = onglets[0]?.id;
   const parTable = Object.fromEntries(S.commandes.filter(c => c.table_id).map(c => [c.table_id, c]));
   const sansTable = S.commandes.filter(c => !c.table_id);
-  const occupees = S.commandes.filter(c => c.table_id).length;
-  return topbar() + html`<main class="salle">
-    <div class="barre-salles">
-      ${onglets.map(s => {
-        const n = S.init.tables.filter(t => (s.id === 'autres' ? !S.init.salles.some(x => x.id === t.salle_id) : t.salle_id === s.id) && parTable[t.id]).length;
-        return html`<button class="onglet ${s.id === salle?.id ? 'actif' : ''}" data-a="salle" data-s="${s.id}">${s.nom}${brut(n ? `<b class="compteur">${n}</b>` : '')}</button>`;
-      })}
-      <span class="espace"></span>
-      <span class="legende"><i class="l-libre"></i>Libre <i class="l-occupee"></i>Occupée <i class="l-addition"></i>Addition</span>
-    </div>
-    <div class="salle-corps">
-      <div class="zone-plan" id="zone-plan">
-        ${salle ? html`<div class="plan-cadre"><div class="plan" style="width:${salle.largeur}px;height:${salle.hauteur}px">
-          ${decors.map(d => html`<div class="decor decor-${d.type}" style="left:${d.x}px;top:${d.y}px;width:${d.largeur}px;height:${d.hauteur}px"><span>${d.libelle}</span></div>`)}
-          ${tables.map(t => {
-            const c = parTable[t.id]; const attente = suiteEnAttente(c);
-            return html`<button class="t forme-${t.forme} etat-${etatCommande(c)}" data-a="table" data-id="${t.id}"
-              style="left:${t.x}px;top:${t.y}px;width:${t.largeur}px;height:${t.hauteur}px">
-              <b>${t.nom}</b>
-              ${c ? html`<span class="m">${eur(c.total)}</span><small>${minutes(c.ouverte_le)}${c.couverts ? ' · ' + c.couverts + ' cvt' : ''}</small>
-                <em class="serv">${(c.serveur || '?')[0]}</em>${attente ? html`<em class="att">S${attente}</em>` : ''}`
-                : html`<small>${t.places} pl.</small>`}
-            </button>`;
-          })}
-        </div></div>` : brut('<p class="carte-msg">Aucune salle : crée ton plan de salle depuis l\'ordinateur (espace gérant › Plan de salle). Tu peux déjà encaisser en vente comptoir.</p>')}
-      </div>
-      <aside class="cote-salle">
-        <button class="btn primary grand" data-a="comptoir">＋ Vente comptoir</button>
-        <h3 class="sous-titre">Sans table · ${sansTable.length}</h3>
-        <div class="liste-comptoir">${sansTable.map(c => html`<button class="cmd-comptoir etat-${etatCommande(c)}" data-a="ouvrir-cmd" data-id="${c.id}">
-          <strong>${c.libelle || 'Comptoir'}</strong><span>${eur(c.total)}</span><small>${minutes(c.ouverte_le)} · ${c.serveur}</small></button>`)}</div>
-        <p class="astuce">Astuce : reste appuyé sur une table occupée puis fais-la glisser sur une autre pour la déplacer ou réunir les deux.</p>
-        <div class="resume-salle"><span>${occupees} table${occupees > 1 ? 's' : ''} occupée${occupees > 1 ? 's' : ''}</span>
-          <strong>${eur(S.commandes.reduce((s, c) => s + Number(c.total), 0))}</strong><small>en cours</small></div>
-      </aside>
-    </div>
+  return topbar() + html`<main class="salle ${liste ? 'mode-liste' : 'mode-plan'}">
+    ${brut(barreSalle(onglets, salleId, parTable))}
+    ${sansTable.length ? html`<div class="sans-table"><span>Sans table</span>${sansTable.map(c => html`<button class="puce-cmd etat-${etatCommande(c)}" data-a="ouvrir-cmd" data-id="${c.id}"><b>${c.libelle || 'Comptoir'}</b> ${eur(c.total)}</button>`)}</div>` : ''}
+    ${brut(liste ? listeTables(onglets, salleId, parTable) : planSalle(onglets.find(o => o.id === salleId), parTable))}
   </main>`;
+}
+
+function planSalle(salle, parTable) {
+  if (!salle) return '<p class="carte-msg">Aucune salle : crée ton plan de salle depuis l\'ordinateur (espace gérant › Plan de salle). Tu peux déjà encaisser sans table.</p>';
+  const tables = S.init.tables.filter(t => tableDansSalle(t, salle.id));
+  const decors = S.init.decors.filter(d => d.salle_id === salle.id);
+  return html`<div class="zone-plan" id="zone-plan"><div class="plan-cadre"><div class="plan" style="width:${salle.largeur}px;height:${salle.hauteur}px">
+    ${decors.map(d => html`<div class="decor decor-${d.type}" style="left:${d.x}px;top:${d.y}px;width:${d.largeur}px;height:${d.hauteur}px"><span>${d.libelle}</span></div>`)}
+    ${tables.map(t => {
+      const c = parTable[t.id]; const attente = suiteEnAttente(c);
+      return html`<button class="t forme-${t.forme} etat-${etatCommande(c)}" data-a="table" data-id="${t.id}" data-nom="${String(t.nom).toLowerCase()}"
+        style="left:${t.x}px;top:${t.y}px;width:${t.largeur}px;height:${t.hauteur}px">
+        <b>${t.nom}</b>
+        ${c ? html`<span class="m">${eur(c.total)}</span><small>${minutes(c.ouverte_le)}</small>${attente ? html`<em class="att">S${attente}</em>` : ''}` : ''}
+      </button>`;
+    })}
+  </div></div></div>`;
+}
+
+function listeTables(onglets, salleId, parTable) {
+  const salles = salleId === 'toutes' ? onglets : onglets.filter(o => o.id === salleId);
+  return html`<div class="liste-tables" id="liste-tables">${salles.map(s => {
+    const tables = S.init.tables.filter(t => tableDansSalle(t, s.id)).sort(triNum);
+    const libres = tables.filter(t => !parTable[t.id]).length;
+    return html`<section class="groupe-tables"><h3><span>${s.nom}</span><small>${libres} libre${libres > 1 ? 's' : ''}</small></h3>
+      ${tables.map(t => {
+        const c = parTable[t.id];
+        return html`<button class="ligne-table etat-${etatCommande(c)}" data-a="table" data-id="${t.id}" data-nom="${String(t.nom).toLowerCase()}">
+          <span class="lt-cv">${c ? c.couverts || '–' : t.places} 🍴</span><span class="lt-nom"><b>${t.nom}</b><small>${s.nom}</small></span>
+          ${c ? html`<span class="lt-info"><b>${eur(c.total)}</b><small>${minutes(c.ouverte_le)} · ${c.serveur}${c.addition_le ? ' · addition' : ''}</small></span>` : brut('<span class="lt-plus">＋</span>')}
+        </button>`;
+      })}</section>`;
+  })}</div>`;
+}
+
+// Recherche : filtre la liste, ou met en avant les tables correspondantes sur le plan
+function filtrerTables() {
+  const q = S.recherche.trim().toLowerCase();
+  app.querySelectorAll('[data-nom]').forEach(el => {
+    const ok = !q || el.dataset.nom.startsWith(q);
+    if (S.modeSalle === 'liste') el.hidden = !ok; else el.classList.toggle('estompee', !!q && !ok);
+  });
+  app.querySelectorAll('.groupe-tables').forEach(g => { g.hidden = !!q && !g.querySelector('[data-nom]:not([hidden])'); });
 }
 
 // Le plan est dessiné à sa taille réelle puis mis à l'échelle de l'écran
@@ -197,17 +234,13 @@ function ajusterPlan() {
   if (!plan) return;
   const W = plan.offsetWidth, H = plan.offsetHeight;
   const dispoL = zone.clientWidth - 16, dispoH = estTel() ? Infinity : zone.clientHeight - 16;
-  const s = Math.min(dispoL / W, dispoH / H, 1.5);
+  const s = Math.min(dispoL / W, dispoH / H, 1.6);
   plan.style.transform = `scale(${s})`;
   cadre.style.width = `${W * s}px`; cadre.style.height = `${H * s}px`;
 }
 
 // ------------------------------------------------------------------ Prise de commande
-function choisirCategorie(id) {
-  S.categorie = id;
-  const k = S.init.categories.find(c => c.id === id);
-  S.suite = k?.suite ?? 0;
-}
+const suiteDe = a => (S.suiteForcee != null ? S.suiteForcee : (S.init.categories.find(k => k.id === a.categorie)?.suite ?? 0));
 
 function totalAffiche() {
   return arrondi((S.cmd?.total || 0) + S.attente.reduce((s, a) => s + a.prix * a.quantite, 0));
@@ -215,66 +248,82 @@ function totalAffiche() {
 
 function libOptions(opts) { return (opts || []).map(o => o.nom + (Number(o.prix) ? ` (+${nb2(o.prix)})` : '')).join(', '); }
 
+// Nombre de chaque article déjà sur la note (affiché sur les cases)
+function comptes() {
+  const n = {};
+  for (const l of S.cmd?.lignes || []) if (l.article) n[l.article] = (n[l.article] || 0) + l.quantite;
+  for (const a of S.attente) n[a.article] = (n[a.article] || 0) + a.quantite;
+  return n;
+}
+
 function blocLignes(c) {
   const toutes = [...c.lignes.map(l => ({ ...l, type: 'ligne' })), ...S.attente.map((a, i) => ({ ...a, type: 'attente', i, libelle: a.nom, montant: a.prix * a.quantite }))];
-  if (!toutes.length) return '<p class="muted vide">Touche un article pour l\'ajouter.</p>';
-  const suites = [...new Set(toutes.map(l => Number(l.suite) || 0))].sort();
+  const utilisees = toutes.map(l => Number(l.suite) || 0);
+  const suites = [...new Set([0, 1, 2, ...utilisees, ...(S.suiteForcee != null ? [S.suiteForcee] : [])])].sort((a, b) => a - b);
   return suites.map(s => {
     const lignes = toutes.filter(l => (Number(l.suite) || 0) === s);
     const enAttente = lignes.some(l => l.type === 'ligne' && l.envoye && !l.reclame);
-    const reclamee = lignes.some(l => l.type === 'ligne' && l.reclame);
-    const etat = enAttente ? 'en attente' : reclamee ? 'en préparation' : lignes.some(l => l.envoye) ? 'envoyée' : 'à envoyer';
-    return html`<div class="bloc-suite">
-      <div class="tete-suite"><span>${nomSuite(s)}</span><small>${etat}</small>
-        ${enAttente ? html`<button class="btn petit reclamer" data-a="reclamer" data-s="${s}">Réclamer</button>` : ''}</div>
+    const reclamee = lignes.some(l => l.type === 'ligne' && l.reclame && s > 1);
+    const etat = !lignes.length ? '' : enAttente ? 'en attente' : reclamee ? 'réclamée' : lignes.some(l => l.type === 'ligne' && l.envoye) ? 'envoyée' : 'à envoyer';
+    const choisie = S.suiteForcee === s;
+    return html`<div class="carte-suite ${choisie ? 'choisie' : ''} ${lignes.length ? '' : 'vide'}">
+      <div class="tete-suite2"><b>${nomSuite(s)}</b>${etat ? html`<small>${etat}</small>` : ''}<span class="espace"></span>
+        ${enAttente ? html`<button class="lien-suite reclame" data-a="reclamer" data-s="${s}">Réclamer</button>` : ''}
+        <button class="lien-suite" data-a="suite" data-s="${s}">${choisie ? 'Sélectionnée ✓' : 'Sélectionner'}</button></div>
       ${lignes.map(l => l.type === 'ligne'
-        ? html`<button class="ligne ${l.envoye ? 'envoyee' : ''}" data-a="ligne" data-id="${l.id}">
-          <span class="q">${l.quantite}</span><span class="lib">${brut(avecPlaces() && l.place ? `<em class="pl">P${l.place}</em>` : '')}${l.libelle}${brut(l.options?.length ? `<small>${esc(libOptions(l.options))}</small>` : '')}${brut(l.note ? `<small>› ${esc(l.note)}</small>` : '')}${brut(Number(l.remise) === 100 ? '<small class="offert">Offert</small>' : Number(l.remise) ? `<small class="offert">Remise ${nb2(l.remise).replace(',00', '')} %</small>` : '')}</span>
+        ? html`<button class="ligne2 ${l.envoye ? 'envoyee' : ''}" data-a="ligne" data-id="${l.id}">
+          <span class="q">${l.quantite}x</span><span class="lib">${brut(avecPlaces() && l.place ? `<em class="pl">P${l.place}</em>` : '')}${l.libelle}${brut(l.options?.length ? `<small>${esc(libOptions(l.options))}</small>` : '')}${brut(l.note ? `<small>› ${esc(l.note)}</small>` : '')}${brut(Number(l.remise) === 100 ? `<small class="offert">${esc(l.note && /abonnement|cadeau/i.test(l.note) ? l.note : 'Offert')}</small>` : Number(l.remise) ? `<small class="offert">Remise ${nb2(l.remise).replace(',00', '')} %</small>` : '')}</span>
           <span class="m">${nb2(l.montant)}</span>${brut(l.envoye ? `<i title="Envoyé">${l.reclame || s <= 1 ? '✓' : '⏸'}</i>` : '<i></i>')}</button>`
-        : html`<button class="ligne attente" data-a="attente" data-i="${l.i}"><span class="q">${l.quantite}</span><span class="lib">${brut(avecPlaces() && l.place ? `<em class="pl">P${l.place}</em>` : '')}${l.libelle}${brut(l.options?.length ? `<small>${esc(libOptions(l.options))}</small>` : '')}${brut(l.note ? `<small>› ${esc(l.note)}</small>` : '')}</span><span class="m">${nb2(l.montant)}</span><i>…</i></button>`)}
+        : html`<button class="ligne2 attente" data-a="attente" data-i="${l.i}"><span class="q">${l.quantite}x</span><span class="lib">${brut(avecPlaces() && l.place ? `<em class="pl">P${l.place}</em>` : '')}${l.libelle}${brut(l.options?.length ? `<small>${esc(libOptions(l.options))}</small>` : '')}${brut(l.note ? `<small>› ${esc(l.note)}</small>` : '')}</span><span class="m">${nb2(l.montant)}</span><i>…</i></button>`)}
     </div>`;
   }).join('');
 }
 
 function vueCommande() {
   const c = S.cmd;
-  const arts = S.init.articles.filter(a => a.categorie === S.categorie || (!S.categorie && !a.categorie));
-  const sansCat = S.init.articles.some(a => !a.categorie);
+  const n = comptes();
+  const cats = [...S.init.categories];
+  if (S.init.articles.some(a => !a.categorie)) cats.push({ id: '', nom: 'Divers', couleur: '#8a8f98' });
   const nonEnvoyes = c.lignes.some(l => !l.envoye && l.destination !== 'aucune') || S.attente.some(a => a.destination !== 'aucune');
   const titre = c.table ? `Table ${c.table}` : (c.libelle || 'Comptoir');
   const tel = estTel();
-  return topbar(titre) + html`<main class="commande ${tel ? 'tel onglet-' + S.ongletTel : ''}">
-    <section class="note">
-      <div class="note-tete">
-        <button class="btn" data-a="retour">‹ Plan</button>
-        <button class="note-titre" data-a="infos-cmd"><strong>${titre}</strong><small>${c.couverts ? c.couverts + ' couvert' + (c.couverts > 1 ? 's' : '') : 'couverts ?'} · ${c.serveur} · ${minutes(c.ouverte_le)}</small></button>
-        <button class="btn" data-a="plus" aria-label="Plus d'actions">⋯</button>
-      </div>
-      <div class="lignes">${brut(blocLignes(c))}</div>
-      <div class="note-pied">
-        ${Number(c.regle) ? html`<div class="deja"><span>Déjà réglé</span><span>${eur(c.regle)}</span></div>` : ''}
-        <div class="total"><span>${Number(c.regle) ? 'Reste' : 'Total'}</span><strong>${eur(totalAffiche())}</strong></div>
-        <div class="actions-note">
-          <button class="btn grand" data-a="envoyer" ${brut(nonEnvoyes ? '' : 'disabled')}>Envoyer</button>
-          <button class="btn grand ${c.addition_le ? 'addition-faite' : ''}" data-a="addition" ${brut(c.lignes.length ? '' : 'disabled')}>Addition</button>
-          <button class="btn primary grand" data-a="encaisser" ${brut(totalAffiche() > 0 || c.lignes.length ? '' : 'disabled')}>Encaisser</button>
-        </div>
-      </div>
+  const q = (S.rechercheArticle || '').trim().toLowerCase();
+  const parCat = k => S.init.articles.filter(a => (a.categorie || '') === k.id && (!q || a.nom.toLowerCase().includes(q)));
+  const nbCat = k => S.init.articles.filter(a => (a.categorie || '') === k.id).reduce((t, a) => t + (n[a.id] || 0), 0);
+  return html`<main class="commande2 ${tel ? 'tel onglet-' + S.ongletTel : ''}">
+    <aside class="rail">
+      <button class="rail-x" data-a="retour" aria-label="Retour au plan">✕</button>
+      <div class="rail-serveur"><small>Serveur</small><b>${c.serveur}</b></div>
+      <button class="rail-table" data-a="infos-cmd"><b>${titre}</b><small>${heure(c.ouverte_le)} · ${minutes(c.ouverte_le)}</small>
+        <span class="rail-chips"><i>${nb2(totalAffiche())}</i><i>👥 ${c.couverts || 0}</i></span></button>
+      <button class="rail-btn ${c.client ? 'client-ok' : ''}" data-a="client">👤<span>${c.client || 'Client'}</span></button>
+      <button class="rail-btn" data-a="plus">⚙️<span>Actions</span></button>
+      <button class="rail-btn" data-a="envoyer" ${brut(nonEnvoyes ? '' : 'disabled')}>🍳<span>Envoyer</span></button>
+      <button class="rail-btn ${c.addition_le ? 'addition-faite' : ''}" data-a="addition" ${brut(c.lignes.length ? '' : 'disabled')}>🧾<span>Addition</span></button>
+      <button class="rail-btn primaire" data-a="encaisser" ${brut(totalAffiche() > 0 || c.lignes.length ? '' : 'disabled')}>💳<span>Encaisser</span></button>
+    </aside>
+    <section class="note2">
+      <div class="note2-tete"><h2>${titre}</h2>${c.client ? html`<button class="puce client" data-a="client">👤 ${c.client}</button>` : ''}</div>
+      ${avecPlaces() ? html`<div class="places-barre">${[0, ...Array.from({ length: nbPlaces(c) }, (_, i) => i + 1)].map(p => html`<button class="suite place ${p === S.place ? 'actif' : ''}" data-a="place" data-p="${p}">${nomPlace(p)}</button>`)}<button class="suite place" data-a="place-plus" title="Ajouter une place">＋</button></div>` : ''}
+      <div class="lignes2">${brut(blocLignes(c))}</div>
+      <div class="note2-pied">${Number(c.regle) ? html`<span class="muted">Déjà réglé ${eur(c.regle)}</span>` : ''}<span>${Number(c.regle) ? 'Reste' : 'Total'}</span><strong>${eur(totalAffiche())}</strong></div>
     </section>
-    <section class="carte">
-      <div class="suites"><span>Envoi :</span>${SUITES.map(s => html`<button class="suite ${s === S.suite ? 'actif' : ''}" data-a="suite" data-s="${s}">${nomSuite(s)}</button>`)}</div>
-      ${avecPlaces() ? html`<div class="suites places"><span>Place :</span>${[0, ...Array.from({ length: nbPlaces(c) }, (_, i) => i + 1)].map(p => html`<button class="suite place ${p === S.place ? 'actif' : ''}" data-a="place" data-p="${p}">${nomPlace(p)}</button>`)}
-        <button class="suite place" data-a="place-plus" title="Ajouter une place">＋</button></div>` : ''}
-      <div class="cats">${S.init.categories.map(k => html`<button class="cat ${k.id === S.categorie ? 'actif' : ''}" style="--c:${k.couleur}" data-a="cat" data-id="${k.id}">${k.nom}</button>`)}
-        ${sansCat ? html`<button class="cat ${!S.categorie ? 'actif' : ''}" data-a="cat" data-id="">Divers</button>` : ''}</div>
-      <div class="grille-articles">${arts.map(a => html`<button class="article" style="--c:${a.couleur || S.init.categories.find(k => k.id === a.categorie)?.couleur || '#2f6f4f'}" data-a="art" data-id="${a.id}">
-        <span>${a.nom}</span><small>${nb2(a.prix)} €${a.options?.length ? ' ⋯' : ''}</small></button>`)}
-        ${brut(arts.length ? '' : '<p class="muted">Aucun article dans cette catégorie.</p>')}</div>
+    <section class="produits" id="produits">
+      ${S.rechercheOuverte ? html`<label class="recherche-art"><span>🔍</span><input id="recherche-article" placeholder="Chercher un produit" value="${S.rechercheArticle || ''}" autocomplete="off"><button class="lien-suite" data-a="fermer-recherche">Fermer</button></label>` : ''}
+      ${cats.map(k => { const arts = parCat(k); return arts.length ? html`<h4 class="sec" id="sec-${k.id || 'divers'}" style="--c:${k.couleur}"><i></i>${k.nom}</h4>
+        <div class="grille2">${arts.map(a => { const nb = n[a.id] || 0; return html`<button class="tuile ${nb ? 'choisie' : ''}" style="--c:${a.couleur || k.couleur}" data-a="art" data-id="${a.id}">
+          <span class="t-nom">${a.nom}</span><span class="t-prix">${a.options?.length ? '⋯ ' : ''}${nb2(a.prix)}</span>${nb ? html`<b class="nb">${nb}</b>` : ''}</button>`; })}</div>` : ''; })}
+      ${brut(q && !cats.some(k => parCat(k).length) ? '<p class="muted vide">Aucun produit trouvé.</p>' : '')}
     </section>
+    <nav class="rail-cats">
+      <button class="rc ${S.rechercheOuverte ? 'actif' : ''}" data-a="chercher-article"><i>🔍</i><span>Recherche</span></button>
+      ${cats.map(k => { const nb = nbCat(k); return html`<button class="rc ${S.categorie === k.id ? 'actif' : ''}" style="--c:${k.couleur}" data-a="cat" data-id="${k.id}"><i>${k.nom.slice(0, 1)}</i><span>${k.nom}</span>${nb ? html`<b class="nb">${nb}</b>` : ''}</button>`; })}
+    </nav>
     ${tel ? html`<nav class="bascule-tel"><button class="${S.ongletTel === 'carte' ? 'actif' : ''}" data-a="onglet-tel" data-o="carte">Carte</button>
       <button class="${S.ongletTel === 'note' ? 'actif' : ''}" data-a="onglet-tel" data-o="note">Note · ${eur(totalAffiche())}</button></nav>` : ''}
   </main>`;
 }
+
 
 // ------------------------------------------------------------------ Code PIN
 function pavePin(employe) {
@@ -339,7 +388,7 @@ async function venteComptoir() {
 }
 
 function afficherCommande(c) {
-  S.cmd = c; S.attente = []; S.vue = 'commande'; S.ongletTel = 'carte'; S.place = 0; S.placesEnPlus = 0;
+  S.cmd = c; S.attente = []; S.vue = 'commande'; S.ongletTel = 'carte'; S.place = 0; S.placesEnPlus = 0; S.suiteForcee = null; S.rechercheArticle = ''; S.rechercheOuverte = false;
   if (!S.commandes.some(x => x.id === c.id)) S.commandes.push(c);
   rendre();
 }
@@ -357,9 +406,10 @@ function ajouterArticle(id) {
   if (!a) return;
   const groupes = (a.options || []).map(g => S.init.options.find(o => o.id === g)).filter(Boolean);
   if (groupes.length) return choisirOptions(a, groupes);
-  const deja = S.attente.find(x => x.article === id && !x.note && !x.options?.length && x.suite === S.suite && x.place === S.place);
+  const suite = suiteDe(a);
+  const deja = S.attente.find(x => x.article === id && !x.note && !x.options?.length && x.suite === suite && x.place === S.place);
   if (deja) deja.quantite++;
-  else S.attente.push({ article: id, nom: a.nom, prix: Number(a.prix), destination: a.destination, quantite: 1, note: '', suite: S.suite, place: avecPlaces() ? S.place : 0, options: [] });
+  else S.attente.push({ article: id, nom: a.nom, prix: Number(a.prix), destination: a.destination, quantite: 1, note: '', suite, place: avecPlaces() ? S.place : 0, options: [] });
   if (navigator.vibrate) navigator.vibrate(10);
   rendre();
   clearTimeout(minuteurAttente);
@@ -369,7 +419,7 @@ function ajouterArticle(id) {
 function choisirOptions(a, groupes) {
   const sel = Object.fromEntries(groupes.map(g => [g.id, []]));
   let q = 1;
-  const m = modale(html`<h2>${a.nom}</h2><p class="muted">${nb2(a.prix)} € · ${nomSuite(S.suite)}${avecPlaces() ? ' · ' + nomPlace(S.place) : ''}</p>
+  const m = modale(html`<h2>${a.nom}</h2><p class="muted">${nb2(a.prix)} € · ${nomSuite(suiteDe(a))}${avecPlaces() ? ' · ' + nomPlace(S.place) : ''}</p>
     ${groupes.map(g => html`<div class="groupe-opt" data-g="${g.id}">
       <h3>${g.nom} <small>${g.min ? (g.max > 1 ? `obligatoire, jusqu'à ${g.max}` : 'obligatoire') : g.max > 1 ? `jusqu'à ${g.max}` : 'facultatif'}</small></h3>
       <div class="choix-opt">${g.choix.map(ch => html`<button class="puce" data-g="${g.id}" data-c="${ch.nom}">${ch.nom}${Number(ch.prix) ? ` +${nb2(ch.prix)} €` : ''}</button>`)}</div>
@@ -397,7 +447,7 @@ function choisirOptions(a, groupes) {
       const manque = groupes.find(g => sel[g.id].length < g.min);
       if (manque) { m.querySelector('#opt-err').textContent = `Choisis : ${manque.nom.toLowerCase()}.`; return; }
       const options = groupes.flatMap(g => sel[g.id].map(n => ({ groupe: g.id, nom: n, prix: Number(g.choix.find(c => c.nom === n)?.prix || 0) })));
-      S.attente.push({ article: a.id, nom: a.nom, prix: prixUnitaire(), destination: a.destination, quantite: q, note: m.querySelector('#note').value.trim(), suite: S.suite, place: avecPlaces() ? S.place : 0, options });
+      S.attente.push({ article: a.id, nom: a.nom, prix: prixUnitaire(), destination: a.destination, quantite: q, note: m.querySelector('#note').value.trim(), suite: suiteDe(a), place: avecPlaces() ? S.place : 0, options });
       m.fermer(); rendre();
       clearTimeout(minuteurAttente); minuteurAttente = setTimeout(vider, 600);
     }
@@ -678,58 +728,64 @@ function problemeImpression(erreurs) {
   };
 }
 
-// ------------------------------------------------------------------ Encaissement (tout, une sélection, ou en parts égales)
+// ------------------------------------------------------------------ Encaissement (le restant, une part, montant libre, sélection de produits)
+const ICONES_MODES = { cb: '💳', especes: '💶', titre_resto: '🎫', cheque: '✍️', autre: '•••' };
+
 async function encaisser(selection = null) {
   try { await vider(); } catch { return; }
   const c = S.cmd;
   if (!c.lignes.length) return toast('Rien à encaisser.', 'err');
   const total = arrondi(selection ? selection.reduce((s, x) => s + x.montant, 0) : Number(c.total));
-  let regs = [], saisie = '', mode = 'cb', parts = 0;
+  let regs = [], saisie = '', choix = 'reste', parts = 2;
   const m = modale('<div id="enc"></div>', { large: true });
+  m.classList.add('modale-enc');
   const zone = m.querySelector('#enc');
   const paye = () => arrondi(regs.reduce((s, r) => s + r.montant, 0));
   const reste = () => arrondi(total - paye());
-  const montantPart = () => (parts ? Math.min(reste(), arrondi(Math.ceil((total / parts) * 100) / 100)) : 0);
+  const part = () => Math.min(reste(), arrondi(Math.ceil((total / parts) * 100) / 100));
+  const montant = () => (choix === 'libre' ? Number(saisie || 0) : choix === 'part' ? part() : Math.max(0, reste()));
   const dessiner = () => {
     const r = reste();
-    const prochaine = parts ? Math.min(parts, regs.length + 1) : 0;
-    zone.innerHTML = html`<div class="encaissement">
-      <div class="enc-gauche">
-        <h2>${c.table ? 'Table ' + c.table : c.libelle || 'Comptoir'}${selection ? ' · partie' : ''}</h2>
-        <div class="enc-total"><span>${selection ? 'Sélection' : 'Total'}</span><strong>${eur(total)}</strong></div>
-        <div class="diviser"><span>Diviser :</span>${[2, 3, 4].map(n => html`<button class="puce ${parts === n ? 'actif' : ''}" data-parts="${n}">÷${n}</button>`)}
-          <input type="number" id="nb-parts" min="2" max="50" inputmode="numeric" placeholder="Nombre" value="${parts > 4 ? parts : ''}"><button class="puce ${parts > 4 ? 'actif' : ''}" data-parts-libre>OK</button></div>
-        ${parts && r > 0 ? html`<p class="muted">Part ${prochaine}/${parts} · ${eur(montantPart())}</p>` : ''}
-        <div class="enc-regs">${regs.map((x, i) => html`<div class="reg"><span>${MODES[x.mode]}</span><strong>${eur(x.montant)}</strong><button class="lien" data-suppr="${i}">retirer</button></div>`)}</div>
-        <div class="enc-reste ${r <= 0 ? 'ok' : ''}"><span>${r < 0 ? 'À rendre' : 'Reste à payer'}</span><strong>${eur(Math.abs(r))}</strong></div>
+    zone.innerHTML = html`<div class="enc2">
+      <div class="enc2-gauche">
+        <div class="enc2-tete"><button class="rond petit" data-fermer aria-label="Fermer">✕</button><h2>Nouveau paiement</h2></div>
+        <p class="muted">${c.table ? 'Table ' + c.table : c.libelle || 'Comptoir'}${selection ? ' · sélection de produits' : ''}${c.client ? ' · 👤 ' + c.client : ''}</p>
+        ${r > 0 ? html`<h3>Suggestions</h3>
+        <div class="suggestions">
+          <button class="sugg ${choix === 'reste' ? 'actif' : ''}" data-choix="reste"><span>Le restant</span><b>${nb2(r)}</b></button>
+          <div class="sugg ${choix === 'part' ? 'actif' : ''}" data-choix="part"><span>Une part de la commande</span>
+            <span class="stepper"><button class="rond petit" data-parts="-1">−</button><b>1/${parts}</b><button class="rond petit" data-parts="1">+</button></span><b>${nb2(part())}</b></div>
+          <button class="sugg ${choix === 'libre' ? 'actif' : ''}" data-choix="libre"><span>Montant libre</span><b>${saisie ? saisie.replace('.', ',') : '›'}</b></button>
+          ${selection ? '' : html`<button class="sugg" data-choix="selection"><span>Sélection de produits</span><b>›</b></button>`}
+        </div>` : ''}
+        <div class="enc-regs">${regs.map((x, i) => html`<div class="reg"><span>${ICONES_MODES[x.mode]} ${MODES[x.mode]}</span><strong>${eur(x.montant)}</strong><button class="lien" data-suppr="${i}">retirer</button></div>`)}</div>
+        <div class="enc-reste ${r <= 0 ? 'ok' : ''}"><span>${r < 0 ? 'À rendre' : r === 0 ? 'Soldé' : 'Reste à payer'}</span><strong>${eur(Math.abs(r))}</strong></div>
       </div>
-      <div class="enc-droite">
-        <div class="modes">${Object.entries(MODES).map(([k, v]) => html`<button class="mode ${k === mode ? 'actif' : ''}" data-mode="${k}">${v}</button>`)}</div>
-        <div class="saisie">${saisie ? saisie.replace('.', ',') + ' €' : brut(`<span class="muted">${r > 0 ? nb2(parts ? montantPart() : r) + ' €' : '—'}</span>`)}</div>
-        <div class="pave">${['7', '8', '9', '4', '5', '6', '1', '2', '3', ',', '0', '⌫'].map(k => html`<button data-k="${k}">${k}</button>`)}</div>
-        ${mode === 'especes' && r > 0 ? html`<div class="billets">${[5, 10, 20, 50, 100].filter(b => b >= r - 0.001 || b >= 20).map(b => html`<button class="puce" data-billet="${b}">${b} €</button>`)}</div>` : ''}
-        <div class="actions">
-          <button class="btn" data-fermer>Annuler</button>
-          ${r > 0 ? html`<button class="btn primary grand" data-ajout>${saisie ? 'Ajouter ' + saisie.replace('.', ',') + ' €' : 'Payer ' + nb2(parts ? montantPart() : r) + ' €'} · ${MODES[mode]}</button>`
-            : html`<button class="btn primary grand" data-valider>Valider l'encaissement</button>`}
-        </div>
+      <div class="enc2-droite">
+        ${r > 0 ? html`
+          <div class="montant-courant"><small>Montant à encaisser</small><b>${eur(montant())}</b></div>
+          ${choix === 'libre' ? html`<div class="pave">${['7', '8', '9', '4', '5', '6', '1', '2', '3', ',', '0', '⌫'].map(k => html`<button data-k="${k}">${k}</button>`)}</div>
+            <div class="billets">${[5, 10, 20, 50, 100].map(b => html`<button class="puce" data-billet="${b}">${b} €</button>`)}</div>` : ''}
+          <h3>Moyen de paiement</h3>
+          <div class="modes2">${Object.entries(MODES).map(([k, v]) => html`<button class="mode2" data-mode="${k}"><i>${ICONES_MODES[k]}</i><span>${v}</span></button>`)}</div>`
+        : html`<div class="solde-ok"><b>✓</b><p>${r < 0 ? 'Rendre ' + eur(-r) + ' au client.' : 'La note est soldée.'}</p>
+          <button class="btn primary grand" data-valider>Valider l'encaissement</button></div>`}
       </div></div>`;
   };
-  const ajouter = montant => {
-    montant = arrondi(montant);
-    if (!(montant > 0)) return;
-    if (mode !== 'especes' && montant > reste()) return toast('Seules les espèces peuvent dépasser le montant dû.', 'err');
-    regs.push({ mode, montant }); saisie = ''; dessiner();
+  const ajouter = (mode, montantPaye) => {
+    montantPaye = arrondi(montantPaye);
+    if (!(montantPaye > 0)) return toast('Indique un montant.', 'err');
+    if (mode !== 'especes' && montantPaye > reste() + 0.001) return toast('Seules les espèces peuvent dépasser le montant dû.', 'err');
+    regs.push({ mode, montant: montantPaye }); saisie = ''; if (choix === 'libre') choix = 'reste';
+    dessiner();
   };
   zone.addEventListener('click', async e => {
-    const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.mode) { mode = b.dataset.mode; dessiner(); }
-    if (b.dataset.parts) { parts = parts === Number(b.dataset.parts) ? 0 : Number(b.dataset.parts); saisie = ''; dessiner(); }
-    if (b.hasAttribute('data-parts-libre')) {
-      const n = Number(zone.querySelector('#nb-parts').value);
-      if (!(n >= 2 && n <= 50)) return toast('Indique un nombre de parts entre 2 et 50.', 'err');
-      parts = n; saisie = ''; dessiner();
+    const b = e.target.closest('button, [data-choix]'); if (!b) return;
+    if (b.dataset.parts) { parts = Math.max(2, Math.min(50, parts + Number(b.dataset.parts))); choix = 'part'; return dessiner(); }
+    if (b.dataset.choix === 'selection') {
+      m.fermer(); const sel = await choisirArticles('Sélection de produits', 'Encaisser la sélection'); if (sel) encaisser(sel); return;
     }
+    if (b.dataset.choix) { choix = b.dataset.choix; dessiner(); }
     if (b.dataset.k) {
       const k = b.dataset.k;
       if (k === '⌫') saisie = saisie.slice(0, -1);
@@ -737,9 +793,9 @@ async function encaisser(selection = null) {
       else if (!/\.\d\d$/.test(saisie) && saisie.length < 7) saisie += k;
       dessiner();
     }
-    if (b.dataset.billet) ajouter(Number(b.dataset.billet));
+    if (b.dataset.billet) ajouter('especes', Number(b.dataset.billet));
+    if (b.dataset.mode) ajouter(b.dataset.mode, montant());
     if (b.dataset.suppr != null) { regs.splice(Number(b.dataset.suppr), 1); dessiner(); }
-    if (b.hasAttribute('data-ajout')) ajouter(saisie ? Number(saisie) : parts ? montantPart() : reste());
     if (b.hasAttribute('data-valider')) {
       b.disabled = true;
       const fusion = Object.values(regs.reduce((acc, r) => { (acc[r.mode] ||= { mode: r.mode, montant: 0 }).montant = arrondi(acc[r.mode].montant + r.montant); return acc; }, {}));
@@ -748,7 +804,7 @@ async function encaisser(selection = null) {
         m.fermer();
         if (r.reste > 0) majCommande(r.commande);
         else { S.commandes = S.commandes.filter(x => x.id !== c.id); S.cmd = null; S.vue = 'salle'; rendre(); }
-        apresEncaissement(r.ticket);
+        apresEncaissement(r.ticket, r.fidelite, c.client);
         rafraichir();
       } catch (err) { toast(err.message, 'err'); b.disabled = false; }
     }
@@ -756,17 +812,125 @@ async function encaisser(selection = null) {
   dessiner();
 }
 
-async function apresEncaissement(t) {
+async function apresEncaissement(t, fid = null, client = null) {
   const especes = t.reglements.some(r => r.mode === 'especes');
   if (especes) ouvrirTiroir(imprimantes()).then(r => { if (!r.ok && imprimantes().ticket) toast(r.message, 'err'); });
+  const msgFid = fid ? (fid.ok ? `+${fid.points} point${fid.points > 1 ? 's' : ''} pour ${client || 'le client'} (solde ${fid.solde})` : `Points non crédités : ${fid.message}`) : '';
   const auto = params().note_auto && Number(t.total_ttc) >= 25;
-  if (auto) return imprimerTicket(t);
+  if (auto) { if (msgFid) toast(msgFid, fid.ok ? '' : 'err'); return imprimerTicket(t); }
   const m = modale(html`<h2>Encaissé ✓</h2>
     ${Number(t.rendu) ? html`<p class="rendu">À rendre : <strong>${eur(t.rendu)}</strong></p>` : ''}
     <p class="muted">Ticket n°${t.numero} · ${eur(t.total_ttc)}</p>
+    ${msgFid ? html`<p class="${fid.ok ? 'fid-ok' : 'erreur'}">${fid.ok ? '⭐ ' : ''}${msgFid}</p>` : ''}
     <div class="actions"><button class="btn" data-fermer>Pas de note</button><button class="btn primary" data-imp>Imprimer la note</button></div>`);
   m.querySelector('[data-imp]').onclick = () => { m.fermer(); imprimerTicket(t); };
   if (!Number(t.rendu)) setTimeout(() => m.isConnected && m.fermer(), 8000);
+}
+
+// ------------------------------------------------------------------ Carte fidélité (Les Fidèles du Bistrot)
+let jsQRCharge = null;
+function chargerJsQR() {
+  jsQRCharge ||= new Promise((ok, ko) => {
+    const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js';
+    s.onload = () => ok(window.jsQR); s.onerror = () => ko(new Error('Lecteur de QR indisponible'));
+    document.head.appendChild(s);
+  });
+  return jsQRCharge;
+}
+
+function ouvrirClient() {
+  if (S.cmd?.client) return ficheClient();
+  scannerCarte();
+}
+
+async function scannerCarte() {
+  let flux = null, fini = false;
+  const m = modale(html`<h2>Carte fidélité</h2><p class="muted">Présente le QR code de la carte du client devant la caméra.</p>
+    <div class="scan"><video playsinline muted></video><canvas hidden></canvas><div class="cadre-scan"></div></div>
+    <form class="code-manuel"><input name="code" placeholder="…ou colle le code de la carte" autocomplete="off"><button class="btn">OK</button></form>
+    <p class="erreur" id="scan-err"></p>
+    <div class="actions"><button class="btn" data-fermer>Annuler</button></div>`, { onClose: () => { fini = true; flux?.getTracks().forEach(t => t.stop()); } });
+  const valider = async code => {
+    if (fini) return; fini = true; flux?.getTracks().forEach(t => t.stop());
+    try {
+      const r = await appel('caisse_client_scanner', { p_commande: S.cmd.id, p_qr: code });
+      m.closest('.modale-fond')?.remove(); majCommande(r.commande); ficheClient(r.fiche);
+    } catch (e) { fini = false; m.querySelector('#scan-err').textContent = e.message; demarrerCamera(); }
+  };
+  m.querySelector('form').onsubmit = e => { e.preventDefault(); if (e.target.code.value.trim()) valider(e.target.code.value.trim()); };
+  const video = m.querySelector('video'), canvas = m.querySelector('canvas');
+  async function demarrerCamera() {
+    try {
+      flux = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      video.srcObject = flux; await video.play();
+      const detecteur = 'BarcodeDetector' in window ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null;
+      const jsQR = detecteur ? null : await chargerJsQR();
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const boucle = async () => {
+        if (fini || !m.isConnected) return;
+        if (video.readyState >= 2) {
+          try {
+            if (detecteur) { const codes = await detecteur.detect(video); if (codes[0]?.rawValue) return valider(codes[0].rawValue); }
+            else {
+              canvas.width = video.videoWidth; canvas.height = video.videoHeight; ctx.drawImage(video, 0, 0);
+              const res = jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
+              if (res?.data) return valider(res.data);
+            }
+          } catch {}
+        }
+        requestAnimationFrame(boucle);
+      };
+      boucle();
+    } catch (e) { m.querySelector('#scan-err').textContent = 'Caméra indisponible : colle ou tape le code de la carte.'; }
+  }
+  demarrerCamera();
+}
+
+async function ficheClient(f = null) {
+  if (!f) { try { f = await appel('caisse_client_fiche', { p_commande: S.cmd.id }); } catch (e) { return toast(e.message, 'err'); } }
+  const ab = f.abonnement || {};
+  const cafesNote = S.cmd.lignes.filter(l => Number(l.remise) < 100 && /expresso|espresso|allong|noisette/i.test(l.libelle) && !/double|cr[eè]me|cappuccino/i.test(l.libelle));
+  const m = modale(html`<div class="fiche">
+    <div class="fiche-tete"><span class="avatar">${(f.prenom || '?')[0]}</span><div><h2>${f.prenom} ${f.initiale ? f.initiale + '.' : ''}</h2><span class="statut">${f.statut}</span></div>
+      <div class="pts"><b>${f.points}</b><small>points</small></div></div>
+    ${f.prochain_statut ? html`<p class="muted">Encore ${f.manque} points pour devenir « ${f.prochain_statut} ».</p>` : ''}
+    ${f.anniversaire ? html`<p class="bandeau-anniv">🎂 C'est son anniversaire ! ${f.anniversaire}</p>` : ''}
+    <h3>Abonnement café</h3>
+    ${!ab.actif ? brut('<p class="muted">Pas d\'abonnement actif.</p>') : ab.cafe_pris ? brut('<p class="muted">Café du jour déjà pris ✓</p>') : !ab.creneau ? html`<p class="muted">Abonnement actif, hors créneau (${ab.creneaux}).</p>`
+      : html`<p>Abonnement actif : un café offert aujourd'hui (${ab.creneaux}).</p>
+        ${cafesNote.length ? html`<div class="choix-remise">${cafesNote.map(l => html`<button class="puce" data-cafe="${l.id}">☕ Offrir : ${l.libelle}</button>`)}</div>`
+          : brut('<p class="muted small">Ajoute d\'abord l\'expresso, l\'allongé ou le noisette sur la note.</p>')}`}
+    <h3>Cadeaux fidélité</h3>
+    <div class="cadeaux">${f.cadeaux.map(k => html`<button class="cadeau ${k.possible ? '' : 'impossible'}" data-cadeau="${k.id}" ${brut(k.possible ? '' : 'disabled')}>
+      <span>🎁 ${k.libelle}</span><small>${k.cout} pts</small></button>`)}</div>
+    <p class="muted small">Les points sont crédités automatiquement à l'encaissement (${f.points_par_euro} pt par euro).</p>
+    <div class="actions"><button class="btn danger" data-retirer>Retirer le client</button><button class="btn primary" data-fermer>OK</button></div>
+  </div>`);
+  m.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.cafe) {
+      try { majCommande(await appel('caisse_client_cafe', { p_commande: S.cmd.id, p_ligne: b.dataset.cafe })); m.fermer(); toast('☕ Café de l\'abonnement offert'); }
+      catch (err) { toast(err.message, 'err'); }
+    }
+    if (b.dataset.cadeau) {
+      const k = f.cadeaux.find(x => String(x.id) === b.dataset.cadeau);
+      const cibles = S.cmd.lignes.filter(l => Number(l.remise) < 100);
+      if (!cibles.length) return toast('Ajoute d\'abord l\'article offert sur la note.', 'err');
+      m.fermer();
+      const choix = await new Promise(resolve => {
+        const m2 = modale(html`<h2>🎁 ${k.libelle}</h2><p class="muted">Quel article de la note est offert ? (${k.cout} points seront retirés)</p>
+          <div class="menu-actions">${cibles.map(l => html`<button data-l="${l.id}">${l.libelle} · ${nb2(l.prix)} €</button>`)}</div>
+          <div class="actions"><button class="btn" data-fermer>Annuler</button></div>`, { onClose: () => resolve(null) });
+        m2.addEventListener('click', ev => { const x = ev.target.closest('[data-l]'); if (x) { resolve(x.dataset.l); m2.closest('.modale-fond').remove(); } });
+      });
+      if (!choix) return;
+      try { majCommande(await appel('caisse_client_cadeau', { p_commande: S.cmd.id, p_cadeau: k.id, p_ligne: choix })); toast(`🎁 ${k.libelle} offert`); }
+      catch (err) { toast(err.message, 'err'); }
+    }
+    if (b.hasAttribute('data-retirer')) {
+      try { majCommande(await appel('caisse_client_retirer', { p_commande: S.cmd.id })); m.fermer(); } catch (err) { toast(err.message, 'err'); }
+    }
+  });
 }
 
 async function imprimerTicket(t) {
@@ -909,8 +1073,12 @@ app.addEventListener('click', async e => {
   if (a === 'table') ouvrirTable(S.init.tables.find(t => t.id === id));
   if (a === 'comptoir') venteComptoir();
   if (a === 'ouvrir-cmd') afficherCommande(S.commandes.find(c => c.id === id));
-  if (a === 'cat') { choisirCategorie(id || null); rendre(); }
-  if (a === 'suite') { S.suite = Number(b.dataset.s); rendre(); }
+  if (a === 'cat') { S.categorie = id; app.querySelectorAll('.rc').forEach(x => x.classList.toggle('actif', x === b)); document.getElementById('sec-' + (id || 'divers'))?.scrollIntoView({ behavior: 'smooth', block: 'start' }); if (estTel()) { S.ongletTel = 'carte'; } }
+  if (a === 'suite') { const s = Number(b.dataset.s); S.suiteForcee = S.suiteForcee === s ? null : s; rendre(); }
+  if (a === 'mode-salle') { S.modeSalle = b.dataset.m; localStorage.setItem('caisse-mode', S.modeSalle); rendre(); }
+  if (a === 'chercher-article') { S.rechercheOuverte = !S.rechercheOuverte; if (!S.rechercheOuverte) S.rechercheArticle = ''; rendre(); setTimeout(() => document.getElementById('recherche-article')?.focus(), 30); }
+  if (a === 'fermer-recherche') { S.rechercheOuverte = false; S.rechercheArticle = ''; rendre(); }
+  if (a === 'client') ouvrirClient();
   if (a === 'place') { S.place = Number(b.dataset.p); rendre(); }
   if (a === 'place-plus') { S.placesEnPlus++; S.place = nbPlaces(); rendre(); }
   if (a === 'art') ajouterArticle(id);
@@ -927,6 +1095,17 @@ app.addEventListener('click', async e => {
   if (a === 'tickets') tickets();
   if (a === 'tiroir') tiroir();
   if (a === 'rapport-x') rapportX();
+});
+
+app.addEventListener('input', e => {
+  if (e.target.id === 'recherche-table') { S.recherche = e.target.value; filtrerTables(); }
+  if (e.target.id === 'recherche-article') { S.rechercheArticle = e.target.value; rendre(); }
+});
+app.addEventListener('keydown', e => {
+  if (e.target.id !== 'recherche-table' || e.key !== 'Enter') return;
+  const q = S.recherche.trim().toLowerCase();
+  const t = S.init.tables.find(x => String(x.nom).toLowerCase() === q) || S.init.tables.filter(x => String(x.nom).toLowerCase().startsWith(q)).sort(triNum)[0];
+  if (t) { S.recherche = ''; ouvrirTable(t); } else toast('Aucune table ' + e.target.value, 'err');
 });
 
 app.addEventListener('submit', async e => {
