@@ -89,3 +89,15 @@ Bouton 🌙 **Fermeture** sur la caisse (droit « Fermer la caisse ») : 1. tabl
 - **Compléments sans effacer l'historique** : réclame d'une suite, annulation après envoi (avec motif), quantité ajoutée, note changée, articles transférés : chaque cas crée un nouveau bon au poste concerné. Si la table change, les bons affichés suivent (« T 9 (ex 5) »).
 - **Sur la caisse** : bouton 🔔 « N prêts » quand la cuisine a fini un bon, liste des plats à servir et bouton « Servi ✓ ».
 - Script : `supabase/caisse_v11.sql`. Tant qu'il n'est pas exécuté, la caisse continue de marcher comme avant (Cuisine et Bar, bons imprimés).
+
+## Design MARGE+ POS
+
+Une seule identité graphique (vert forêt, sauge, ivoire ; orange pour ce qui attend, rouge doux pour les tables occupées), adaptée à chaque appareil. Rien n'a été retiré : suites, places, options, réclame, division, transfert, annulation avec motif, fidélité, stock, ouverture et fermeture de caisse restent là.
+
+- **Tablette en paysage** : trois colonnes. À gauche le plan de salle (onglets Salle / Terrasse, tables en grandes cases colorées : vert libre, rouge doux occupée, orange addition demandée ou paiement commencé ; « Plan » affiche le vrai plan en grand quand aucune table n'est ouverte). Au centre la prise de commande : catégories en haut, cartes produits avec photo, prix TTC et disponibilité. À droite le ticket : table, couverts, serveur, lignes avec − et +, options et commentaires, HT, TVA, total TTC, et les actions Envoyer cuisine, Diviser, Remise, Autres. En bas : Retour, Envoyer, Cuisine (réclamer la suite suivante), Imprimer, Encaisser.
+- **iPhone, une main** : barre de navigation basse (Salle, Commandes, Caisse, Plus) et actions principales en bas de l'écran. Accueil (serveur, état du service, tables occupées, prêts à servir), salle en grille de deux colonnes avec filtres (Toutes, Salle, Terrasse, Libres, Occupées), prise de commande avec barre « N articles · total · Voir le ticket », ticket avec grands boutons − et +, « Envoyer cuisine » ou « Encaisser » sous le pouce, et encaissement simple (total, déjà réglé, reste, Espèces, Carte bancaire, Titres restaurant, Autre ; Tout, Par personne, Montant ou Articles). Les fenêtres s'ouvrent en feuille depuis le bas.
+- **Ordinateur** : l'espace gérant garde ses tableaux et réglages, avec la même palette.
+- **Photos des plats** : Carte (✏️ sur la caisse) › produit › Photo. L'image est recadrée et réduite sur l'appareil (≈ 30 Ko). Script : `supabase/caisse_photos.sql` (indépendant des numéros vN, après v10). Sans lui, les cartes montrent le logo de la catégorie.
+- **Réseau** : bandeau quand la connexion tombe ; les articles tapés restent sur l'appareil (même après un rechargement) et partent tout seuls au retour du réseau.
+- **Terminal de paiement** : aucun paiement bancaire n'est simulé. `js/paiement.js` prévoit le branchement d'un TPE connecté plus tard (`brancherTerminal`) ; aujourd'hui le montant se tape sur le TPE indépendant.
+- Fichiers : `css/marge.css` (design system), `js/icones.js` (icônes), `js/paiement.js` ; écrans dans `js/caisse.js` (`vueService` pour la tablette, `vueMobile` et `vueCommandeTel` pour le téléphone).

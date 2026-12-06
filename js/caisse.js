@@ -3,6 +3,8 @@
 // L'appareil est autorisé une fois par le gérant ; chaque serveur s'identifie avec son code (le même que la pointeuse).
 import { CONFIG } from './config.js';
 import { rpc, eur, nb2, arrondi, heure, esc, html, brut, toast, modale, demander, confirmer, MODES, enregistrerSW } from './outils.js';
+import { ic } from './icones.js';
+import { payerAuTerminal } from './paiement.js';
 import { imprimer, ouvrirTiroir, docTicket, docBon, docAnnulation, docAnnulationSignee, docFermeture, docOuverture, VALEURS_ESPECES, docRapport, docAddition, nomSuite, versHtml } from './impression.js';
 
 const app = document.getElementById('app');
@@ -16,7 +18,7 @@ const S = {
   attente: [],         // articles tapés pas encore enregistrés
   categorie: null,
   suiteForcee: null,   // suite choisie avec « Sélectionner » (sinon : suite par défaut de la catégorie)
-  modeSalle: localStorage.getItem('caisse-mode') || 'plan',
+  modeSalle: localStorage.getItem('caisse-mode') || 'liste',   // liste = grille des tables (3 colonnes) ; plan = plan réel en grand
   recherche: '',
   rechercheArticle: '',
   rechercheOuverte: false,
@@ -29,6 +31,11 @@ const S = {
   postes: [{ code: 'cuisine', nom: 'Cuisine' }, { code: 'bar', nom: 'Bar' }],  // postes de production (Cuisine, Bar, Cave…)
   prets: [],           // bons marqués « prêts » sur l'écran cuisine, à servir
   jour: null,          // écran « Aujourd'hui » : caisse ouverte ?, fond, connectés, chiffres (base v12)
+  photos: {},          // photos des plats { id article: data URL } (script caisse_photos.sql)
+  mob: 'commandes',    // téléphone : onglet de la barre basse (salle, commandes, caisse, plus)
+  filtreTel: 'toutes', // téléphone : filtre des tables
+  horsLigne: !navigator.onLine,
+  version: 0,          // augmente à chaque enregistrement d'articles (évite d'écraser la note avec un état plus ancien)
 };
 // Droits du profil connecté (Administrateur, Directeur, Manager, Serveur — réglables dans « Profils »)
 const DROITS_RESPONSABLE = ['encaisser', 'transferer', 'remise', 'annuler_envoye', 'autoriser', 'avoir', 'tiroir', 'rapport_x', 'profils'];
@@ -77,6 +84,7 @@ async function demarrer() {
   if (!S.init) return oublierAppareil();
   S.init.salles ||= []; S.init.decors ||= []; S.init.options ||= [];
   try { const p = await rpc('caisse_postes', { p_token: S.jeton }); if (p?.length) S.postes = p; } catch {}  // base pas encore en v11 : Cuisine et Bar
+  chargerPhotos();
   if (!ongletsSalles().some(o => o.id === S.salle)) S.salle = ongletsSalles()[0]?.id || null;
   if (S.op) { S.vue = 'salle'; await chargerDroits(); await rafraichir(); } else { S.vue = 'equipe'; rendre(); }
 }
@@ -85,9 +93,14 @@ async function demarrer() {
 async function chargerStockArticles() {
   try { S.stockArt = await appel('caisse_stock_articles'); } catch { S.stockArt = null; }
 }
+// Photos des plats : chargées à part (script caisse_photos.sql) ; sans lui, les cartes montrent le logo de la catégorie
+async function chargerPhotos() {
+  try { S.photos = (await rpc('caisse_photos', { p_token: S.jeton })) || {}; if (S.vue === 'salle' || S.vue === 'commande') rendre(); } catch { S.photos = {}; }
+}
 async function rechargerCarte() {
   try { const init = await rpc('caisse_init', { p_token: S.jeton }); if (init) { Object.assign(S.init, { categories: init.categories, articles: init.articles }); } } catch {}
   await chargerStockArticles();
+  await chargerPhotos();
 }
 
 // État du jour (base v12) ; sans le script v12, rien ne s'affiche et la caisse marche comme avant
@@ -99,8 +112,12 @@ async function rafraichir() {
   chargerStockArticles();
   chargerPrets();
   await chargerJour();
+  const v = S.version;
   try {
     const e = await appel('caisse_etat');
+    if (v !== S.version && S.cmd) {   // des articles ont été enregistrés pendant l'appel : on garde la note la plus récente
+      const i = e.commandes.findIndex(c => c.id === S.cmd.id); if (i >= 0) e.commandes[i] = S.cmd;
+    }
     S.commandes = e.commandes;
     if (S.cmd) S.cmd = S.commandes.find(c => c.id === S.cmd.id) || null;
     if (S.vue === 'commande' && !S.cmd) S.vue = 'salle';
@@ -110,8 +127,10 @@ async function rafraichir() {
 
 // ------------------------------------------------------------------ Rendu
 function rendre() {
-  const vues = { chargement: vueChargement, appairage: vueAppairage, erreur: vueErreur, equipe: vueEquipe, salle: vueSalle, commande: vueCommande };
-  const defil = Object.fromEntries(['.produits', '.lignes2', '.liste-tables', '.zone-plan'].map(sel => [sel, app.querySelector(sel)?.scrollTop || 0]));
+  const tel = estTel();
+  const vues = { chargement: vueChargement, appairage: vueAppairage, erreur: vueErreur, equipe: vueEquipe,
+    salle: tel ? vueMobile : vueService, commande: tel ? vueCommandeTel : vueService };
+  const defil = Object.fromEntries(['.produits', '.lignes2', '.grille-tables', '.zone-plan', '.mob', '.cats-mp'].map(sel => [sel, (sel === '.cats-mp' ? app.querySelector(sel)?.scrollLeft : app.querySelector(sel)?.scrollTop) || 0]));
   const focus = document.activeElement?.id;
   // La carte des produits n'est jamais retirée de l'écran (sinon elle remonte) : on remplace tout autour, et seuls les compteurs des tuiles changent
   const ancienMain = S.vue === 'commande' ? app.querySelector('main.commande2') : null;
@@ -131,15 +150,38 @@ function rendre() {
       if (x === nouvelleCarte) continue;
       if (nouvelleCarte.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_PRECEDING) ancienneCarte.before(x); else ancienMain.append(x);
     }
+    // En-tête et bandeaux (réseau, ouverture) autour de la zone principale
+    [...app.children].forEach(x => { if (x !== ancienMain) x.remove(); });
+    for (const x of [...tpl.content.children]) {
+      if (x === nouveauMain) continue;
+      if (nouveauMain.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_PRECEDING) ancienMain.before(x); else app.append(x);
+    }
     delete defil['.produits'];
   } else {
     app.innerHTML = '';
     app.append(tpl.content);
   }
   app.dataset.vue = S.vue;
-  for (const [sel, y] of Object.entries(defil)) { const el = app.querySelector(sel); if (el && el.scrollTop !== y) el.scrollTop = y; }
+  if (defil['.mob'] && app.dataset.mob !== S.mob) delete defil['.mob'];
+  for (const [sel, y] of Object.entries(defil)) { const el = app.querySelector(sel); if (!el) continue; if (sel === '.cats-mp') el.scrollLeft = y; else if (el.scrollTop !== y) el.scrollTop = y; }
+  app.dataset.mob = S.mob; app.dataset.ecran = tel ? 'tel' : 'tablette';
   if (focus && (focus === 'recherche-table' || focus === 'recherche-article')) { const el = document.getElementById(focus); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
-  if (S.vue === 'salle') { ajusterPlan(); filtrerTables(); }
+  if (S.vue === 'salle' || S.vue === 'commande') { ajusterPlan(); filtrerTables(); }
+  garderAttente();
+}
+
+// Articles tapés mais pas encore enregistrés : gardés sur l'appareil (coupure de réseau, rechargement)
+function garderAttente() {
+  try {
+    if (S.cmd && S.attente.length) localStorage.setItem('caisse-attente', JSON.stringify({ cmd: S.cmd.id, attente: S.attente }));
+    else if (S.cmd) localStorage.removeItem('caisse-attente');
+  } catch {}
+}
+function reprendreAttente(c) {
+  try {
+    const x = JSON.parse(localStorage.getItem('caisse-attente') || 'null');
+    if (x?.cmd === c.id && x.attente?.length) { S.attente = x.attente; toast(`${x.attente.length} article(s) non envoyés retrouvés`); setTimeout(() => vider().catch(() => {}), 300); }
+  } catch {}
 }
 
 const vueChargement = () => '<div class="centre"><div class="spinner"></div></div>';
@@ -156,36 +198,88 @@ function vueAppairage() {
   </form></div>`;
 }
 
-function topbar(titre = '') {
-  return html`<header class="topbar">
-    <div class="brand"><span class="logo sm">C</span><div><strong>${params().enseigne || 'Le Bistrot'}</strong><small>${titre || S.init?.appareil || ''}</small></div></div>
-    <div class="outils">
-      ${S.prets.length ? html`<button class="btn-top prets" data-a="prets">🔔<span>${S.prets.length} prêt${S.prets.length > 1 ? 's' : ''}</span></button>` : ''}
-      ${S.jour ? html`<button class="btn-top ${S.jour.ouverture ? '' : 'a-ouvrir'}" data-a="aujourdhui">☀️<span>${S.jour.ouverture ? 'Aujourd\'hui' : 'Ouvrir la caisse'}</span></button>` : ''}
-      <button class="btn-top" data-a="tickets">🧾<span>Tickets</span></button>
-      ${brut(peut('tiroir') ? '<button class="btn-top" data-a="tiroir">💶<span>Tiroir</span></button>' : '')}
-      ${brut(peut('rapport_x') ? '<button class="btn-top" data-a="rapport-x">📊<span>Rapport X</span></button>' : '')}
-      ${brut(peut('carte') ? '<button class="btn-top" data-a="editeur-carte">✏️<span>Carte</span></button>' : '')}
-      ${brut(peut('carte') || peut('fermeture') ? '<button class="btn-top" data-a="stock">📦<span>Stock</span></button>' : '')}
-      ${brut(peut('fermeture') ? '<button class="btn-top" data-a="fermeture">🌙<span>Fermeture</span></button>' : '')}
-      ${brut(peut('profils') ? '<button class="btn-top" data-a="profils">👥<span>Profils</span></button>' : '')}
-      <button class="btn-top moi" data-a="verrouiller">🔒<span>${S.moi?.prenom || ''}</span></button>
-    </div>
+// ------------------------------------------------------------------ Design MARGE+ POS : en-tête commun
+// Une seule identité : la tablette affiche 3 colonnes (salle · produits · ticket), le téléphone un écran à la fois
+// avec une barre de navigation basse et les actions dans la zone du pouce.
+const enseigne = () => params().enseigne || 'Le Bistrot';
+const icone = (nom, classe) => brut(ic(nom, classe));
+function horloge() {
+  const d = new Date();
+  return { h: d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }), j: d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }) };
+}
+function etatService() {
+  if (!S.jour || S.jour.ouverture) return { cls: 'ok', txt: 'Service en cours' };
+  return { cls: 'attente a-ouvrir', txt: S.jour.peut_ouvrir ? 'Ouvrir la caisse' : 'Caisse fermée' };
+}
+
+function topbar() {
+  const t = horloge(), sv = etatService(), n = S.prets.length;
+  const cloche = html`<button class="mp-icone ${n ? 'prets alerte' : ''}" data-a="prets" aria-label="Prêts à servir">${icone('cloche')}${n ? html`<b class="badge">${n}</b>` : ''}</button>`;
+  if (estTel()) {
+    return html`<header class="topbar mp-tete tel">
+      <div class="brand"><span class="mp-logo">${icone('table')}</span><div><strong class="mp-enseigne">${enseigne()}</strong><small>${S.moi?.prenom ? 'Service : ' + S.moi.prenom : ''}</small></div></div>
+      <span class="espace"></span>${S.jour && !S.jour.ouverture ? html`<button class="mp-pilule service ${sv.cls}" data-a="aujourdhui"><i class="pt"></i><span>${sv.txt}</span></button>` : ''}${cloche}
+    </header>`;
+  }
+  return html`<header class="topbar mp-tete">
+    <button class="mp-icone" data-a="menu" aria-label="Menu">${icone('menu')}</button>
+    <div class="brand"><span class="mp-logo">${icone('table')}</span><div><strong class="mp-enseigne">${enseigne()}</strong><small>${S.init?.appareil || ''}</small></div></div>
+    <div class="mp-heure">${icone('horloge')}<div><b data-horloge>${t.h}</b><small data-date>${t.j}</small></div></div>
+    <span class="espace"></span>
+    <button class="mp-pilule" data-a="verrouiller" title="Changer de serveur">${icone('personne')}<span>Service : <b>${S.moi?.prenom || ''}</b></span>${icone('cadenas', 'petit')}</button>
+    ${S.jour ? html`<button class="mp-pilule service ${sv.cls}" data-a="aujourdhui"><i class="pt"></i><span>${sv.txt}</span></button>` : ''}
+    ${cloche}
+    <button class="mp-icone" data-a="menu" aria-label="Réglages">${icone('reglages')}</button>
   </header>`;
+}
+
+// Bandeaux d'état : caisse pas encore ouverte, pas de réseau
+function bandeaux() {
+  return html`${S.jour && !S.jour.ouverture ? html`<div class="bandeau-ouverture"><span>☀️ La caisse n'est pas encore ouverte${S.jour.peut_ouvrir ? '' : ' : demande à un responsable'}.</span>
+      ${S.jour.peut_ouvrir ? brut('<button class="btn primary" data-a="ouvrir-caisse">Ouvrir la caisse</button>') : ''}</div>` : ''}
+    ${S.horsLigne ? html`<div class="bandeau-reseau">${icone('wifi')}<span>Pas de connexion. Les articles tapés restent sur cet appareil et partiront dès le retour du réseau.</span></div>` : ''}`;
+}
+
+// Outils (menu ☰ sur tablette, onglet « Plus » sur téléphone) ; chacun est réservé aux profils qui ont le droit
+function outils() {
+  return [
+    S.jour && { a: S.jour.ouverture ? 'aujourdhui' : (S.jour.peut_ouvrir ? 'ouvrir-caisse' : 'aujourdhui'), i: 'soleil', nom: S.jour.ouverture ? 'Aujourd\'hui' : 'Ouvrir la caisse', sous: 'Fond de caisse, équipe connectée, chiffres du jour' },
+    { a: 'prets', i: 'cloche', nom: 'Prêts à servir', sous: S.prets.length ? `${S.prets.length} bon${S.prets.length > 1 ? 's' : ''} prêt${S.prets.length > 1 ? 's' : ''}` : 'Rien à servir pour l\'instant' },
+    { a: 'tickets', i: 'ticket', nom: 'Tickets du jour', sous: 'Duplicatas, avoirs' },
+    peut('tiroir') && { a: 'tiroir', i: 'tiroir', nom: 'Ouvrir le tiroir', sous: 'Sans vente, motif gardé dans le journal' },
+    peut('rapport_x') && { a: 'rapport-x', i: 'graphique', nom: 'Rapport X', sous: 'Lecture des ventes du jour' },
+    peut('carte') && { a: 'editeur-carte', i: 'crayon', nom: 'Modifier la carte', sous: 'Produits, prix, photos, catégories' },
+    (peut('carte') || peut('fermeture')) && { a: 'stock', i: 'stock', nom: 'Stock', sous: 'Entrées, pertes, inventaires' },
+    peut('fermeture') && { a: 'fermeture', i: 'lune', nom: 'Fermeture de caisse', sous: 'Comptage, écarts, remise en banque' },
+    peut('profils') && { a: 'profils', i: 'equipe', nom: 'Profils et droits', sous: 'Administrateur, manager, serveur' },
+    { a: 'lien', href: 'cuisine.html', i: 'toque', nom: 'Écran cuisine', sous: 'Bons à préparer en cuisine et au bar' },
+    { a: 'lien', href: './', i: 'ecran', nom: 'Espace gérant', sous: 'Administration sur ordinateur' },
+    { a: 'verrouiller', i: 'cadenas', nom: 'Changer de serveur', sous: S.moi?.prenom ? `Connecté : ${S.moi.prenom}` : '' },
+  ].filter(Boolean);
+}
+const ligneOutil = o => o.a === 'lien'
+  ? html`<a class="outil" href="${o.href}">${icone(o.i)}<span><b>${o.nom}</b><small>${o.sous}</small></span></a>`
+  : html`<button class="outil" data-a="${o.a}">${icone(o.i)}<span><b>${o.nom}</b><small>${o.sous}</small></span></button>`;
+
+function menuOutils() {
+  const m = modale(html`<div class="menu-outils"><h2>${enseigne()}</h2>${outils().map(ligneOutil)}</div>
+    <div class="actions"><button class="btn" data-fermer>Fermer</button></div>`, { large: false });
+  m.closest('.modale-fond').classList.add('tiroir-gauche');
+  m.addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if (!b) return; m.fermer(); agir(b.dataset.a, b); });
 }
 
 function vueEquipe() {
   const equipe = S.init.equipe;
   return html`<div class="ecran-equipe">
-    <div class="titre-equipe"><span class="logo">C</span><h1>${params().enseigne || 'Le Bistrot'}</h1><p class="muted">Qui prend la caisse ?</p></div>
-    <div class="grille-equipe">${equipe.map(e => html`<button class="tuile-perso" data-a="perso" data-id="${e.id}" style="--c:${e.couleur || '#2f6f4f'}">
+    <div class="titre-equipe"><span class="mp-logo grand">${icone('table')}</span><h1 class="mp-enseigne">${enseigne()}</h1><p class="muted">Qui prend le service ?</p></div>
+    <div class="grille-equipe">${equipe.map(e => html`<button class="tuile-perso" data-a="perso" data-id="${e.id}" style="--c:${e.couleur || '#244F38'}">
       <span class="pastille">${(e.prenom[0] || '?').toUpperCase()}</span><span>${e.prenom} ${e.initiale ? e.initiale + '.' : ''}</span>
       ${brut(e.code_defini ? '' : '<small>code à créer</small>')}</button>`)}</div>
     ${brut(equipe.length ? '' : `<p class="carte-msg">Aucun salarié actif. Ajoute ton équipe dans <a href="${CONFIG.scheduleUrl}">Schedule</a>.</p>`)}
   </div>`;
 }
 
-// ------------------------------------------------------------------ Plan de salle
+// ------------------------------------------------------------------ Salle : données communes
 function ongletsSalles() {
   const salles = S.init.salles.map(s => ({ id: s.id, nom: s.nom, largeur: s.largeur, hauteur: s.hauteur }));
   const orphelines = S.init.tables.filter(t => !salles.some(s => s.id === t.salle_id));
@@ -198,93 +292,105 @@ function minutes(depuis) {
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`;
 }
 
+// Libre (vert), occupée (rouge doux), addition demandée ou paiement commencé (orange)
 function etatCommande(c) {
   if (!c) return 'libre';
-  if (c.addition_le) return 'addition';
+  if (c.addition_le || Number(c.regle) > 0) return 'addition';
   return 'occupee';
 }
+const LIB_ETATS = { libre: 'Libre', occupee: 'Occupée', addition: 'À régler' };
 
 function suiteEnAttente(c) {
   const s = (c?.lignes || []).filter(l => l.envoye && !l.reclame && l.suite > 1).map(l => l.suite);
   return s.length ? Math.min(...s) : null;
 }
 
-// Bandeau commun au plan et à la liste : salles, mode d'affichage, recherche par numéro
-function barreSalle(onglets, salleId, parTable) {
-  const liste = S.modeSalle === 'liste';
-  return html`<div class="barre-salles">
-    <div class="bascule-mode"><button class="${liste ? '' : 'actif'}" data-a="mode-salle" data-m="plan">▦ Plan</button><button class="${liste ? 'actif' : ''}" data-a="mode-salle" data-m="liste">☰ Liste</button></div>
-    <div class="onglets-salles">${liste ? html`<button class="onglet ${salleId === 'toutes' ? 'actif' : ''}" data-a="salle" data-s="toutes">Toutes</button>` : ''}
-      ${onglets.map(s => {
-        const n = S.init.tables.filter(t => tableDansSalle(t, s.id) && parTable[t.id]).length;
-        return html`<button class="onglet ${s.id === salleId ? 'actif' : ''}" data-a="salle" data-s="${s.id}">${s.nom}${brut(n ? `<b class="compteur">${n}</b>` : '')}</button>`;
-      })}</div>
-    <label class="recherche"><span>🔍</span><input id="recherche-table" inputmode="numeric" autocomplete="off" placeholder="N° de table" value="${S.recherche}"></label>
-    <button class="btn primary" data-a="comptoir">＋ Sans table</button>
-  </div>`;
-}
-
 const tableDansSalle = (t, salleId) => salleId === 'toutes' ? true : salleId === 'autres' ? !S.init.salles.some(s => s.id === t.salle_id) : t.salle_id === salleId;
 const triNum = (a, b) => String(a.nom).localeCompare(String(b.nom), 'fr', { numeric: true });
+const parTableActuel = () => Object.fromEntries(S.commandes.filter(c => c.table_id).map(c => [c.table_id, c]));
+const iconeSalle = nom => (/terrasse|jardin|ext/i.test(nom) ? 'parasol' : 'table');
+const nomTable = t => (/^\d+$/.test(String(t)) ? `T${t}` : String(t));
 
-function vueSalle() {
-  const onglets = ongletsSalles();
-  const liste = S.modeSalle === 'liste';
-  let salleId = S.salle;
-  if (!(liste && salleId === 'toutes') && !onglets.some(o => o.id === salleId)) salleId = onglets[0]?.id;
-  if (!liste && salleId === 'toutes') salleId = onglets[0]?.id;
-  const parTable = Object.fromEntries(S.commandes.filter(c => c.table_id).map(c => [c.table_id, c]));
-  const sansTable = S.commandes.filter(c => !c.table_id);
-  return topbar() + html`<main class="salle ${liste ? 'mode-liste' : 'mode-plan'}">
-    ${S.jour && !S.jour.ouverture ? html`<div class="bandeau-ouverture"><span>☀️ La caisse n'est pas encore ouverte${S.jour.peut_ouvrir ? '' : ' : demande à un responsable'}.</span>
-      ${S.jour.peut_ouvrir ? brut('<button class="btn primary" data-a="ouvrir-caisse">Ouvrir la caisse</button>') : ''}</div>` : ''}
-    ${brut(barreSalle(onglets, salleId, parTable))}
-    ${sansTable.length ? html`<div class="sans-table"><span>Sans table</span>${sansTable.map(c => html`<button class="puce-cmd etat-${etatCommande(c)}" data-a="ouvrir-cmd" data-id="${c.id}"><b>${c.libelle || 'Comptoir'}</b> ${eur(c.total)}</button>`)}</div>` : ''}
-    ${brut(liste ? listeTables(onglets, salleId, parTable) : planSalle(onglets.find(o => o.id === salleId), parTable))}
+function salleCourante(onglets, avecToutes) {
+  let id = S.salle;
+  if (!(avecToutes && id === 'toutes') && !onglets.some(o => o.id === id)) id = onglets[0]?.id;
+  if (!avecToutes && id === 'toutes') id = onglets[0]?.id;
+  return id;
+}
+
+// ------------------------------------------------------------------ Tablette : 3 colonnes
+// Sans table choisie et en mode « Plan », le plan prend la place des produits pour bien voir la salle.
+function vueService() {
+  const c = S.vue === 'commande' ? S.cmd : null;
+  const planLarge = !c && S.modeSalle === 'plan';
+  return topbar() + html`${bandeaux()}<main class="service commande2 ${c ? 'avec-cmd' : 'sans-cmd'} ${planLarge ? 'plan-large' : ''}">
+    ${brut(colonneSalle(c, planLarge))}
+    ${planLarge ? '' : brut(teteProduits(c) + grilleProduits(c))}
+    ${brut(c ? colonneTicket(c) : colonneAccueil())}
+    ${brut(barreActions(c))}
   </main>`;
 }
 
-function planSalle(salle, parTable) {
+function colonneSalle(c, planLarge) {
+  const onglets = ongletsSalles();
+  const salleId = salleCourante(onglets, false);
+  const parTable = parTableActuel();
+  const sansTable = S.commandes.filter(x => !x.table_id);
+  const tables = S.init.tables.filter(t => tableDansSalle(t, salleId)).sort(triNum);
+  return html`<aside class="col-salle mp-carte">
+    <div class="col-titre">${icone('table')}<h2>Plan de salle</h2><span class="espace"></span>
+      ${c ? '' : html`<div class="bascule-mode"><button class="${planLarge ? '' : 'actif'}" data-a="mode-salle" data-m="liste">Tables</button><button class="${planLarge ? 'actif' : ''}" data-a="mode-salle" data-m="plan">Plan</button></div>`}
+    </div>
+    <div class="segment-salles">
+      ${onglets.map(s => {
+        const n = S.init.tables.filter(t => tableDansSalle(t, s.id) && parTable[t.id]).length;
+        return html`<button class="onglet ${s.id === salleId ? 'actif' : ''}" data-a="salle" data-s="${s.id}">${icone(iconeSalle(s.nom))}<span>${s.nom}</span>${n ? html`<b class="compteur">${n}</b>` : ''}</button>`;
+      })}</div>
+    <div class="salle-outils"><label class="recherche">${icone('chercher')}<input id="recherche-table" inputmode="numeric" autocomplete="off" placeholder="N° de table" value="${S.recherche}"></label>
+      <button class="mp-btn doux petit" data-a="comptoir">${icone('plus')}<span>Sans table</span></button></div>
+    ${sansTable.length ? html`<div class="sans-table">${sansTable.map(x => html`<button class="puce-cmd etat-${etatCommande(x)} ${x.id === c?.id ? 'choisie' : ''}" data-a="ouvrir-cmd" data-id="${x.id}"><b>${x.libelle || 'Comptoir'}</b> ${eur(x.total)}</button>`)}</div>` : ''}
+    ${brut(planLarge ? planSalle(onglets.find(o => o.id === salleId), parTable, c) : grilleTables(tables, parTable, c))}
+    <div class="legende-mp"><span><i class="l-libre"></i>Libre</span><span><i class="l-occupee"></i>Occupée</span><span><i class="l-addition"></i>En attente de règlement</span></div>
+  </aside>`;
+}
+
+// Tables en grille (colonne étroite) : grandes cases faciles à toucher, appui long pour déplacer ou réunir
+function grilleTables(tables, parTable, c) {
+  if (!tables.length) return '<p class="muted vide">Aucune table dans cette salle. Le plan se crée depuis l\'espace gérant (ordinateur).</p>';
+  return html`<div class="grille-tables" id="liste-tables">${tables.map(t => {
+    const x = parTable[t.id]; const attente = suiteEnAttente(x);
+    return html`<button class="t tg etat-${etatCommande(x)} ${c?.table_id === t.id ? 'choisie' : ''}" data-a="table" data-id="${t.id}" data-nom="${String(t.nom).toLowerCase()}">
+      <b>${nomTable(t.nom)}</b><small class="cv">${icone('personne')}${x ? x.couverts || '–' : t.places}</small>
+      ${x ? html`<span class="m">${eur(x.total)}</span>` : ''}${attente ? html`<em class="att">S${attente}</em>` : ''}
+    </button>`;
+  })}</div>`;
+}
+
+// Plan réel (dessiné dans l'espace gérant), mis à l'échelle de la zone
+function planSalle(salle, parTable, c) {
   if (!salle) return '<p class="carte-msg">Aucune salle : crée ton plan de salle depuis l\'ordinateur (espace gérant › Plan de salle). Tu peux déjà encaisser sans table.</p>';
   const tables = S.init.tables.filter(t => tableDansSalle(t, salle.id));
   const decors = S.init.decors.filter(d => d.salle_id === salle.id);
   return html`<div class="zone-plan" id="zone-plan"><div class="plan-cadre"><div class="plan" style="width:${salle.largeur}px;height:${salle.hauteur}px">
     ${decors.map(d => html`<div class="decor decor-${d.type}" style="left:${d.x}px;top:${d.y}px;width:${d.largeur}px;height:${d.hauteur}px"><span>${d.libelle}</span></div>`)}
     ${tables.map(t => {
-      const c = parTable[t.id]; const attente = suiteEnAttente(c);
-      return html`<button class="t forme-${t.forme} etat-${etatCommande(c)}" data-a="table" data-id="${t.id}" data-nom="${String(t.nom).toLowerCase()}"
+      const x = parTable[t.id]; const attente = suiteEnAttente(x);
+      return html`<button class="t forme-${t.forme} etat-${etatCommande(x)} ${c?.table_id === t.id ? 'choisie' : ''}" data-a="table" data-id="${t.id}" data-nom="${String(t.nom).toLowerCase()}"
         style="left:${t.x}px;top:${t.y}px;width:${t.largeur}px;height:${t.hauteur}px">
-        <b>${t.nom}</b>
-        ${c ? html`<span class="m">${eur(c.total)}</span><small>${minutes(c.ouverte_le)}</small>${attente ? html`<em class="att">S${attente}</em>` : ''}` : ''}
+        <b>${nomTable(t.nom)}</b><small class="cv">${icone('personne')}${x ? x.couverts || '–' : t.places}</small>
+        ${x ? html`<span class="m">${eur(x.total)}</span><small>${minutes(x.ouverte_le)}</small>${attente ? html`<em class="att">S${attente}</em>` : ''}` : ''}
       </button>`;
     })}
   </div></div></div>`;
 }
 
-function listeTables(onglets, salleId, parTable) {
-  const salles = salleId === 'toutes' ? onglets : onglets.filter(o => o.id === salleId);
-  return html`<div class="liste-tables" id="liste-tables">${salles.map(s => {
-    const tables = S.init.tables.filter(t => tableDansSalle(t, s.id)).sort(triNum);
-    const libres = tables.filter(t => !parTable[t.id]).length;
-    return html`<section class="groupe-tables"><h3><span>${s.nom}</span><small>${libres} libre${libres > 1 ? 's' : ''}</small></h3>
-      ${tables.map(t => {
-        const c = parTable[t.id];
-        return html`<button class="ligne-table etat-${etatCommande(c)}" data-a="table" data-id="${t.id}" data-nom="${String(t.nom).toLowerCase()}">
-          <span class="lt-cv">${c ? c.couverts || '–' : t.places} 🍴</span><span class="lt-nom"><b>${t.nom}</b><small>${s.nom}</small></span>
-          ${c ? html`<span class="lt-info"><b>${eur(c.total)}</b><small>${minutes(c.ouverte_le)} · ${c.serveur}${c.addition_le ? ' · addition' : ''}</small></span>` : brut('<span class="lt-plus">＋</span>')}
-        </button>`;
-      })}</section>`;
-  })}</div>`;
-}
-
-// Recherche : filtre la liste, ou met en avant les tables correspondantes sur le plan
+// Recherche : masque les tables qui ne correspondent pas (grille) ou les estompe (plan)
 function filtrerTables() {
   const q = S.recherche.trim().toLowerCase();
   app.querySelectorAll('[data-nom]').forEach(el => {
     const ok = !q || el.dataset.nom.startsWith(q);
-    if (S.modeSalle === 'liste') el.hidden = !ok; else el.classList.toggle('estompee', !!q && !ok);
+    if (el.closest('.plan')) el.classList.toggle('estompee', !!q && !ok); else el.hidden = !ok;
   });
-  app.querySelectorAll('.groupe-tables').forEach(g => { g.hidden = !!q && !g.querySelector('[data-nom]:not([hidden])'); });
 }
 
 // Le plan est dessiné à sa taille réelle puis mis à l'échelle de l'écran
@@ -292,13 +398,13 @@ function ajusterPlan() {
   const zone = document.getElementById('zone-plan'); const cadre = zone?.querySelector('.plan-cadre'); const plan = zone?.querySelector('.plan');
   if (!plan) return;
   const W = plan.offsetWidth, H = plan.offsetHeight;
-  const dispoL = zone.clientWidth - 16, dispoH = estTel() ? Infinity : zone.clientHeight - 16;
-  const s = Math.min(dispoL / W, dispoH / H, 1.6);
+  const dispoL = zone.clientWidth - 16, dispoH = zone.clientHeight - 16;
+  const s = Math.max(0.2, Math.min(dispoL / W, dispoH / H, 1.6));
   plan.style.transform = `scale(${s})`;
   cadre.style.width = `${W * s}px`; cadre.style.height = `${H * s}px`;
 }
 
-// ------------------------------------------------------------------ Prise de commande
+// ------------------------------------------------------------------ Produits (tablette et téléphone)
 const suiteDe = a => (S.suiteForcee != null ? S.suiteForcee : (S.init.categories.find(k => k.id === a.categorie)?.suite ?? 0));
 
 function totalAffiche() {
@@ -328,76 +434,304 @@ function comptes() {
   return n;
 }
 
+function categoriesCarte() {
+  const cats = [...S.init.categories];
+  if (S.init.articles.some(a => !a.categorie)) cats.push({ id: '', nom: 'Divers', couleur: '#8FA58A' });
+  return cats.filter(k => S.init.articles.some(a => (a.categorie || '') === k.id));
+}
+function categorieActive(cats) {
+  return cats.some(k => k.id === S.categorie) ? S.categorie : cats[0]?.id ?? null;
+}
+
+function ongletsCategories(cats, actif, n) {
+  return html`${cats.map(k => {
+    const nb = S.init.articles.filter(a => (a.categorie || '') === k.id).reduce((t, a) => t + (n[a.id] || 0), 0);
+    return html`<button class="cat-mp ${!S.rechercheArticle && actif === k.id ? 'actif' : ''}" style="--c:${k.couleur || '#8FA58A'}" data-a="cat" data-id="${k.id}">
+      <i class="${/^data:image/.test(k.logo || '') ? 'img' : ''}">${logoCat(k)}</i><span>${k.nom}</span>${nb ? html`<b class="nb">${nb}</b>` : ''}</button>`;
+  })}`;
+}
+
+function teteProduits(c) {
+  const cats = categoriesCarte();
+  return html`<div class="col-produits-tete">
+    <div class="col-titre">${icone('fourchette')}<h2>Prise de commande</h2><span class="espace"></span>
+      ${S.rechercheOuverte ? html`<label class="recherche-art">${icone('chercher')}<input id="recherche-article" placeholder="Chercher un produit" value="${S.rechercheArticle || ''}" autocomplete="off"><button class="mp-icone petit" data-a="fermer-recherche" aria-label="Fermer">${icone('fermer')}</button></label>`
+        : html`<button class="mp-icone" data-a="chercher-article" aria-label="Chercher un produit">${icone('chercher')}</button>`}
+    </div>
+    <nav class="cats-mp">${ongletsCategories(cats, categorieActive(cats), comptes())}</nav>
+  </div>`;
+}
+
+// Grille des produits : la catégorie choisie, ou tous les produits qui correspondent à la recherche
+function grilleProduits(c) {
+  const n = comptes();
+  const cats = categoriesCarte();
+  const actif = categorieActive(cats);
+  const q = (S.rechercheArticle || '').trim().toLowerCase();
+  const arts = S.init.articles.filter(a => (q ? a.nom.toLowerCase().includes(q) : (a.categorie || '') === actif));
+  const catDe = a => cats.find(k => k.id === (a.categorie || '')) || {};
+  return html`<section class="produits" id="produits" data-cle="${c?.id || '-'}|${actif}|${q}|${Object.keys(S.photos).length}">
+    ${c ? '' : html`<div class="indice">${icone('table')}<span>Touchez une table pour commencer la commande, ou ouvrez une <button class="lien" data-a="comptoir">vente sans table</button>.</span></div>`}
+    <div class="grille-produits">${arts.map(a => {
+      const k = catDe(a); const nb = n[a.id] || 0; const st = S.stockArt?.[a.id];
+      const epuise = st && st.reste <= 0; const photo = S.photos[a.id];
+      return html`<button class="tuile pcarte ${nb ? 'choisie' : ''} ${epuise ? 'epuise' : ''} ${photo ? 'avec-photo' : ''}" style="--c:${a.couleur || k.couleur || '#8FA58A'}" data-a="art" data-id="${a.id}">
+        <span class="p-photo">${photo ? html`<img src="${photo}" alt="" loading="lazy" decoding="async">` : html`<i>${logoCat(k.id != null ? k : { nom: a.nom })}</i>`}</span>
+        <span class="p-info"><span class="t-nom">${a.nom}</span><span class="t-prix">${a.options?.length ? html`<small>options</small>` : ''}${eur(a.prix)}</span></span>
+        ${nb ? html`<b class="nb">${nb}</b>` : ''}
+        ${st ? html`<i class="t-stock ${epuise ? 'zero' : st.alerte || st.reste <= 5 ? 'bas' : 'ok'}">${epuise ? 'Épuisé' : st.alerte || st.reste <= 5 ? 'Reste ' + st.reste : 'Disponible'}</i>` : ''}
+      </button>`;
+    })}</div>
+    ${brut(!arts.length ? `<p class="muted vide">${q ? 'Aucun produit trouvé.' : 'Aucun produit dans cette catégorie.'}</p>` : '')}
+  </section>`;
+}
+
+// ------------------------------------------------------------------ Ticket (colonne droite sur tablette, écran dédié sur téléphone)
+function lignesAffichees(c) {
+  return [...c.lignes.map(l => ({ ...l, type: 'ligne' })), ...S.attente.map((a, i) => ({ ...a, type: 'attente', i, libelle: a.nom, montant: a.prix * a.quantite, tva: S.init.articles.find(x => x.id === a.article)?.tva }))];
+}
+
+function etatTicket(c) {
+  if (S.attente.length || c.lignes.some(l => !l.envoye && l.destination !== 'aucune')) return { cls: 'orange', txt: 'À envoyer' };
+  if (c.addition_le || Number(c.regle) > 0) return { cls: 'orange', txt: 'En attente de règlement' };
+  const s = suiteAReclamer(c);
+  if (s != null) return { cls: 'sauge', txt: `${nomSuite(s)} en attente` };
+  if (c.lignes.some(l => l.envoye)) return { cls: 'sauge', txt: 'En préparation' };
+  return { cls: 'clair', txt: 'Nouvelle commande' };
+}
+
+function ligneTicket(l) {
+  const ref = l.type === 'ligne' ? brut(`data-id="${esc(l.id)}"`) : brut(`data-i="${l.i}"`);
+  const details = brut(`${avecPlaces() && l.place ? `<em class="pl">P${esc(l.place)}</em>` : ''}`);
+  const infos = [l.options?.length ? esc(libOptions(l.options)) : '', l.note ? esc(l.note) : ''].filter(Boolean);
+  const remise = Number(l.remise) === 100 ? `<small class="offert">${esc(l.note && /abonnement|cadeau/i.test(l.note) ? l.note : 'Offert')}</small>`
+    : Number(l.remise) ? `<small class="offert">Remise ${esc(nb2(l.remise).replace(',00', ''))} %</small>` : '';
+  const statut = l.type === 'attente' ? '<i class="st attente" title="Pas encore enregistré">…</i>'
+    : l.envoye ? `<i class="st envoye" title="Envoyé">${l.reclame || Number(l.suite) <= 1 ? '✓' : '⏸'}</i>` : '<i class="st"></i>';
+  return html`<div class="ligne2 ${l.type === 'attente' ? 'attente' : ''} ${l.envoye ? 'envoyee' : ''}" data-type="${l.type}" ${ref}>
+    <div class="stepper-mp"><button data-a="qte-moins" data-type="${l.type}" ${ref} aria-label="Retirer un">${icone('moins')}</button><b>${l.quantite}</b><button data-a="qte-plus" data-type="${l.type}" ${ref} aria-label="Ajouter un">${icone('plus')}</button></div>
+    <button class="lib" data-a="${l.type}" ${ref}><span>${details}${l.libelle}</span>${infos.map(x => brut(`<small>• ${x}</small>`))}${brut(remise)}</button>
+    <span class="m">${eur(l.montant)}</span>${brut(statut)}
+  </div>`;
+}
+
+// Lignes groupées par suite (Direct, Suite 1, Suite 2…) ; un bandeau choisit la suite des prochains articles
 function blocLignes(c) {
-  const toutes = [...c.lignes.map(l => ({ ...l, type: 'ligne' })), ...S.attente.map((a, i) => ({ ...a, type: 'attente', i, libelle: a.nom, montant: a.prix * a.quantite }))];
-  const utilisees = toutes.map(l => Number(l.suite) || 0);
-  const suites = [...new Set([0, 1, 2, ...utilisees, ...(S.suiteForcee != null ? [S.suiteForcee] : [])])].sort((a, b) => a - b);
+  const toutes = lignesAffichees(c);
+  if (!toutes.length) return html`<div class="ticket-vide">${icone('ticket')}<p>Le ticket est vide.<br><small>Touchez un produit pour l'ajouter.</small></p></div>`;
+  const suites = [...new Set(toutes.map(l => Number(l.suite) || 0))].sort((a, b) => a - b);
+  const plusieurs = suites.length > 1 || suites[0] > 0;
   return suites.map(s => {
     const lignes = toutes.filter(l => (Number(l.suite) || 0) === s);
-    const enAttente = lignes.some(l => l.type === 'ligne' && l.envoye && !l.reclame);
-    const reclamee = lignes.some(l => l.type === 'ligne' && l.reclame && s > 1);
-    const etat = !lignes.length ? '' : enAttente ? 'en attente' : reclamee ? 'réclamée' : lignes.some(l => l.type === 'ligne' && l.envoye) ? 'envoyée' : 'à envoyer';
-    const choisie = S.suiteForcee === s;
-    return html`<div class="carte-suite ${choisie ? 'choisie' : ''} ${lignes.length ? '' : 'vide'}">
-      <div class="tete-suite2"><b>${nomSuite(s)}</b>${etat ? html`<small>${etat}</small>` : ''}<span class="espace"></span>
-        ${enAttente ? html`<button class="lien-suite reclame" data-a="reclamer" data-s="${s}">Réclamer</button>` : ''}
-        <button class="lien-suite" data-a="suite" data-s="${s}">${choisie ? 'Sélectionnée ✓' : 'Sélectionner'}</button></div>
-      ${lignes.map(l => l.type === 'ligne'
-        ? html`<button class="ligne2 ${l.envoye ? 'envoyee' : ''}" data-a="ligne" data-id="${l.id}">
-          <span class="q">${l.quantite}x</span><span class="lib">${brut(avecPlaces() && l.place ? `<em class="pl">P${l.place}</em>` : '')}${l.libelle}${brut(l.options?.length ? `<small>${esc(libOptions(l.options))}</small>` : '')}${brut(l.note ? `<small>› ${esc(l.note)}</small>` : '')}${brut(Number(l.remise) === 100 ? `<small class="offert">${esc(l.note && /abonnement|cadeau/i.test(l.note) ? l.note : 'Offert')}</small>` : Number(l.remise) ? `<small class="offert">Remise ${nb2(l.remise).replace(',00', '')} %</small>` : '')}</span>
-          <span class="m">${nb2(l.montant)}</span>${brut(l.envoye ? `<i title="Envoyé">${l.reclame || s <= 1 ? '✓' : '⏸'}</i>` : '<i></i>')}</button>`
-        : html`<button class="ligne2 attente" data-a="attente" data-i="${l.i}"><span class="q">${l.quantite}x</span><span class="lib">${brut(avecPlaces() && l.place ? `<em class="pl">P${l.place}</em>` : '')}${l.libelle}${brut(l.options?.length ? `<small>${esc(libOptions(l.options))}</small>` : '')}${brut(l.note ? `<small>› ${esc(l.note)}</small>` : '')}</span><span class="m">${nb2(l.montant)}</span><i>…</i></button>`)}
+    const enAttente = lignes.some(l => l.type === 'ligne' && l.envoye && !l.reclame && s > 1);
+    return html`<div class="carte-suite">
+      ${plusieurs ? html`<div class="tete-suite2"><b>${nomSuite(s)}</b><span class="espace"></span>${enAttente ? html`<button class="lien-suite reclame" data-a="reclamer" data-s="${s}">Réclamer</button>` : ''}</div>` : ''}
+      ${lignes.map(ligneTicket)}
     </div>`;
   }).join('');
 }
 
-function vueCommande() {
+// Suite des prochains articles (Auto = suite par défaut de la catégorie)
+function choisirSuiteModale() {
+  const m = modale(html`<h2>Envoi des prochains articles</h2><p class="muted">Auto : chaque produit part avec la suite de sa catégorie (entrées en Suite 1, plats en Suite 2…).</p>
+    <div class="menu-actions">${[null, ...SUITES].map(s => html`<button data-s="${s == null ? 'auto' : s}" class="${S.suiteForcee === s ? 'actif' : ''}">${s == null ? 'Auto' : nomSuite(s)}${S.suiteForcee === s ? brut(' ' + ic('coche')) : ''}</button>`)}</div>
+    <div class="actions"><button class="btn" data-fermer>Fermer</button></div>`);
+  m.addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; S.suiteForcee = b.dataset.s === 'auto' ? null : Number(b.dataset.s); m.fermer(); rendre(); });
+}
+
+function choixSuiteBarre() {
+  return html`<div class="suites-barre"><span>Envoi</span><button class="suite ${S.suiteForcee == null ? 'actif' : ''}" data-a="suite" data-s="auto">Auto</button>
+    ${SUITES.map(s => html`<button class="suite ${S.suiteForcee === s ? 'actif' : ''}" data-a="suite" data-s="${s}">${nomSuite(s)}</button>`)}</div>`;
+}
+
+function barrePlaces(c) {
+  return avecPlaces() ? html`<div class="places-barre">${[0, ...Array.from({ length: nbPlaces(c) }, (_, i) => i + 1)].map(p => html`<button class="suite place ${p === S.place ? 'actif' : ''}" data-a="place" data-p="${p}">${nomPlace(p)}</button>`)}<button class="suite place" data-a="place-plus" title="Ajouter une place">＋</button></div>` : '';
+}
+
+// Totaux : HT et TVA par taux (le prix affiché est TTC)
+function totaux(c) {
+  const parTaux = {};
+  for (const l of lignesAffichees(c)) {
+    const t = Number(l.tva ?? 10); const ttc = Number(l.type === 'ligne' ? l.montant : l.montant);
+    parTaux[t] = (parTaux[t] || 0) + ttc;
+  }
+  const lignesTva = Object.entries(parTaux).filter(([, v]) => v > 0).map(([t, ttc]) => ({ t: Number(t), tva: arrondi(ttc - ttc / (1 + Number(t) / 100)) }));
+  const ttc = totalAffiche();
+  const ht = arrondi(ttc - lignesTva.reduce((s, x) => s + x.tva, 0));
+  return html`<div class="tk-totaux">
+    <div><span>Sous-total HT</span><span>${eur(ht)}</span></div>
+    <div><span>TVA ${lignesTva.map(x => String(x.t).replace('.', ',') + ' %').join(' · ')}</span><span>${eur(lignesTva.reduce((t, x) => t + x.tva, 0))}</span></div>
+    ${Number(c.regle) ? html`<div><span>Déjà réglé</span><span>− ${eur(c.regle)}</span></div>` : ''}
+    <div class="tk-total"><span>${Number(c.regle) ? 'Reste TTC' : 'Total TTC'}</span><b>${eur(totalAffiche())}</b></div>
+  </div>`;
+}
+
+const aEnvoyer = c => c.lignes.some(l => !l.envoye && l.destination !== 'aucune') || S.attente.some(a => a.destination !== 'aucune');
+const titreCmd = c => (c.table ? `Table ${c.table}` : (c.libelle || 'Comptoir'));
+const sousTitreCmd = c => [c.table_id || c.couverts ? `${c.couverts || 0} couvert${c.couverts > 1 ? 's' : ''}` : '', c.serveur].filter(Boolean).join(' · ');
+
+function colonneTicket(c) {
+  const et = etatTicket(c);
+  return html`<aside class="col-ticket mp-carte">
+    <button class="tk-tete" data-a="infos-cmd">${icone('table')}<span><b>${titreCmd(c)}</b><small>${sousTitreCmd(c)} · ${minutes(c.ouverte_le)}</small></span><i class="etat ${et.cls}">${et.txt}</i></button>
+    ${c.client ? html`<button class="puce client" data-a="client">${icone('etoile')} ${c.client}</button>` : ''}
+    ${brut(barrePlaces(c))}
+    <div class="lignes2">${brut(blocLignes(c))}</div>
+    <div class="tk-ajout-ligne"><button class="tk-ajouter" data-a="ajouter-article">${icone('plus')}<span>Ajouter un article</span></button>
+      <button class="tk-envoi ${S.suiteForcee != null ? 'force' : ''}" data-a="choisir-suite" title="Suite des prochains articles"><small>Envoi</small><b>${S.suiteForcee == null ? 'Auto' : nomSuite(S.suiteForcee)}</b></button></div>
+    <div class="tk-actions">
+      <button class="mp-btn contour" data-a="envoyer" ${brut(aEnvoyer(c) ? '' : 'disabled')}>${icone('toque')}<span>Envoyer cuisine</span></button>
+      <button class="mp-btn contour" data-a="diviser" ${brut(c.lignes.length ? '' : 'disabled')}>${icone('diviser')}<span>Diviser</span></button>
+      <button class="mp-btn contour" data-a="remise" ${brut(c.lignes.length ? '' : 'disabled')}>${icone('remise')}<span>Remise</span></button>
+      <button class="mp-btn contour" data-a="plus">${icone('autres')}<span>Autres</span></button>
+    </div>
+    ${brut(totaux(c))}
+  </aside>`;
+}
+
+// Colonne droite quand aucune table n'est choisie : le point sur le service
+function colonneAccueil() {
+  const occ = S.commandes.filter(c => c.table_id).length;
+  const cv = S.commandes.reduce((t, c) => t + (Number(c.couverts) || 0), 0);
+  const aRegler = S.commandes.filter(c => etatCommande(c) === 'addition');
+  const enCours = arrondi(S.commandes.reduce((t, c) => t + Number(c.total || 0), 0));
+  const miennes = S.commandes.filter(c => c.serveur_id === S.moi?.id);
+  return html`<aside class="col-ticket col-accueil mp-carte">
+    <div class="tk-tete statique">${icone('maison')}<span><b>Bonjour ${S.moi?.prenom || ''}</b><small>${horloge().j} · ${etatService().txt}</small></span></div>
+    <div class="stats-mp">
+      <div><b>${occ}<small>/${S.init.tables.length}</small></b><span>Tables occupées</span></div>
+      <div><b>${cv}</b><span>Couverts</span></div>
+      <div class="${aRegler.length ? 'orange' : ''}"><b>${aRegler.length}</b><span>À régler</span></div>
+      <div class="${S.prets.length ? 'vert' : ''}"><b>${S.prets.length}</b><span>Prêts à servir</span></div>
+    </div>
+    <div class="tk-sous"><span>En cours</span><b>${eur(enCours)}</b></div>
+    <h3 class="titre-section">Mes tables</h3>
+    <div class="mes-tables">${miennes.length ? miennes.map(c => html`<button class="cmd-ligne etat-${etatCommande(c)}" data-a="ouvrir-cmd" data-id="${c.id}"><b>${titreCmd(c)}</b><small>${c.couverts || 0} cvt · ${minutes(c.ouverte_le)}</small><span>${eur(c.total)}</span></button>`)
+      : brut('<p class="muted petit-texte">Aucune table ouverte à ton nom.</p>')}</div>
+    <button class="mp-btn doux large" data-a="comptoir">${icone('plus')}<span>Vente sans table</span></button>
+  </aside>`;
+}
+
+function barreActions(c) {
+  const s = c ? suiteAReclamer(c) : null;
+  const dis = x => brut(x ? '' : 'disabled');
+  return html`<footer class="barre-actions">
+    <button class="mp-btn clair retour" data-a="retour" ${dis(c)}>${icone('retour')}<span>Retour</span></button>
+    <button class="mp-btn primaire" data-a="envoyer" ${dis(c && aEnvoyer(c))}>${icone('envoyer')}<span>Envoyer</span></button>
+    <button class="mp-btn clair ${s != null ? 'a-reclamer' : ''}" data-a="reclamer-suivante" ${dis(s != null)}>${icone('toque')}<span>${s != null ? 'Réclamer ' + nomSuite(s) : 'Cuisine'}</span></button>
+    <button class="mp-btn clair ${c?.addition_le ? 'addition-faite' : ''}" data-a="addition" ${dis(c?.lignes.length)}>${icone('imprimer')}<span>Imprimer</span></button>
+    <button class="mp-btn primaire encaisser" data-a="encaisser" ${dis(c && (totalAffiche() > 0 || c.lignes.length) && peut('encaisser'))}>${icone('carte')}<span>Encaisser</span></button>
+  </footer>`;
+}
+
+// ------------------------------------------------------------------ Téléphone : un écran à la fois, navigation basse
+const ONGLETS_TEL = [['salle', 'grille', 'Salle'], ['commandes', 'liste', 'Commandes'], ['caisse', 'caisse', 'Caisse'], ['plus', 'autres', 'Plus']];
+function navBas() {
+  const badge = { commandes: S.prets.length, caisse: S.commandes.filter(c => etatCommande(c) === 'addition').length };
+  return html`<nav class="nav-bas">${ONGLETS_TEL.map(([k, i, l]) => html`<button class="${S.mob === k ? 'actif' : ''}" data-a="nav" data-o="${k}" aria-current="${S.mob === k ? 'page' : 'false'}">
+    ${icone(i)}<span>${l}</span>${badge[k] ? html`<b class="badge">${badge[k]}</b>` : ''}</button>`)}</nav>`;
+}
+
+function vueMobile() {
+  const corps = { commandes: mobAccueil, salle: mobSalle, caisse: mobCaisse, plus: mobPlus }[S.mob] || mobAccueil;
+  return topbar() + html`${bandeaux()}<main class="mob mob-${S.mob}">${brut(corps())}</main>` + navBas();
+}
+
+// Écran 1 : accueil (commandes du serveur, prêts à servir)
+function mobAccueil() {
+  const occ = S.commandes.filter(c => c.table_id).length;
+  const aRegler = S.commandes.filter(c => etatCommande(c) === 'addition').length;
+  const miennes = S.commandes.filter(c => c.serveur_id === S.moi?.id);
+  const autres = S.commandes.filter(c => c.serveur_id !== S.moi?.id);
+  const carteCmd = c => html`<button class="cmd-ligne etat-${etatCommande(c)}" data-a="ouvrir-cmd" data-id="${c.id}"><b>${titreCmd(c)}</b><small>${c.couverts || 0} cvt · ${minutes(c.ouverte_le)}${c.serveur_id === S.moi?.id ? '' : ' · ' + c.serveur}</small><span>${eur(c.total)}</span></button>`;
+  return html`<section class="mob-accueil">
+    <div class="hero">
+      <small>${horloge().j}</small><h1>Bonjour ${S.moi?.prenom || ''}</h1>
+      <span class="mp-pilule service ${etatService().cls}"><i class="pt"></i><span>${etatService().txt}</span></span>
+    </div>
+    <div class="stats-mp">
+      <div><b>${occ}<small>/${S.init.tables.length}</small></b><span>Tables occupées</span></div>
+      <div class="${S.prets.length ? 'vert' : ''}"><b>${S.prets.length}</b><span>Prêts à servir</span></div>
+      <div class="${aRegler ? 'orange' : ''}"><b>${aRegler}</b><span>En attente de règlement</span></div>
+      <div><b>${S.commandes.length}</b><span>Commandes en cours</span></div>
+    </div>
+    ${S.prets.length ? html`<h3 class="titre-section">Prêts à servir</h3><div class="liste-prets">${S.prets.map(b => html`<div class="pret-bon"><div><b>${b.table === 'Comptoir' ? 'Comptoir' : 'Table ' + b.table}</b> <small class="muted">· ${nomPoste(b.poste)} · ${heure(b.pret_le)}</small>
+        <p class="small">${b.lignes.map(l => `${l.quantite} × ${l.libelle}`).join(', ')}</p></div><button class="mp-btn primaire petit" data-a="servi" data-id="${b.id}">Servi ${icone('coche')}</button></div>`)}</div>` : ''}
+    <h3 class="titre-section">Mes tables</h3>
+    <div class="mes-tables">${miennes.length ? miennes.map(carteCmd) : brut('<p class="muted">Aucune table à ton nom. Ouvre une table depuis l\'onglet Salle.</p>')}</div>
+    ${autres.length ? html`<h3 class="titre-section">Autres tables</h3><div class="mes-tables">${autres.map(carteCmd)}</div>` : ''}
+    <div class="zone-pouce"><button class="mp-btn doux" data-a="comptoir">${icone('plus')}<span>Sans table</span></button><button class="mp-btn primaire" data-a="nav" data-o="salle">${icone('table')}<span>Ouvrir une table</span></button></div>
+  </section>`;
+}
+
+// Écran 2 : tables en grille de deux colonnes, avec filtres
+function mobSalle() {
+  const onglets = ongletsSalles(); const parTable = parTableActuel();
+  const f = S.filtreTel || 'toutes';
+  const tables = S.init.tables.filter(t => (f === 'libres' ? !parTable[t.id] : f === 'occupees' ? !!parTable[t.id] : f === 'toutes' ? true : tableDansSalle(t, f))).sort(triNum);
+  const filtres = [['toutes', 'Toutes'], ...onglets.map(s => [s.id, s.nom]), ['libres', 'Libres'], ['occupees', 'Occupées']];
+  return html`<nav class="filtres-tel">${filtres.map(([k, l]) => html`<button class="onglet ${f === k ? 'actif' : ''}" data-a="filtre-tel" data-f="${k}">${l}</button>`)}</nav>
+    <div class="grille-tel">${tables.map(t => {
+      const c = parTable[t.id]; const e = etatCommande(c);
+      return html`<button class="tm etat-${e}" data-a="table" data-id="${t.id}">
+        <span class="tm-haut"><b>${nomTable(t.nom)}</b><i class="tm-etat" aria-label="${LIB_ETATS[e]}">${e === 'occupee' ? minutes(c.ouverte_le) : LIB_ETATS[e]}</i></span>
+        <span class="tm-bas"><small>${icone('personne')}${c ? c.couverts || '–' : t.places}</small>${c ? html`<strong>${eur(c.total)}</strong>` : ''}</span>
+      </button>`;
+    })}</div>
+    ${brut(tables.length ? '' : '<p class="muted vide">Aucune table.</p>')}
+    <div class="zone-pouce seul"><button class="mp-btn doux large" data-a="comptoir">${icone('plus')}<span>Vente sans table</span></button></div>`;
+}
+
+// Caisse : les tables à encaisser, puis les outils de caisse
+function mobCaisse() {
+  const liste = [...S.commandes].sort((a, b) => (etatCommande(b) === 'addition') - (etatCommande(a) === 'addition') || Number(b.total) - Number(a.total));
+  return html`<h2 class="titre-ecran">Encaisser</h2>
+    <div class="mes-tables">${liste.length ? liste.map(c => html`<div class="cmd-ligne etat-${etatCommande(c)} avec-bouton"><button class="cmd-ouvrir" data-a="ouvrir-cmd" data-id="${c.id}"><b>${titreCmd(c)}</b><small>${c.couverts || 0} cvt · ${c.serveur}${Number(c.regle) ? ' · réglé ' + eur(c.regle) : ''}</small></button>
+        <span>${eur(c.total)}</span><button class="mp-btn primaire petit" data-a="encaisser-cmd" data-id="${c.id}" ${brut(peut('encaisser') && Number(c.total) > 0 ? '' : 'disabled')}>${icone('carte')}</button></div>`)
+      : brut('<p class="muted">Aucune table à encaisser.</p>')}</div>
+    <h3 class="titre-section">Caisse</h3>
+    <div class="outils-liste">${outils().filter(o => ['tickets', 'tiroir', 'rapport-x', 'fermeture', 'ouvrir-caisse', 'aujourdhui'].includes(o.a)).map(ligneOutil)}</div>`;
+}
+
+function mobPlus() {
+  return html`<h2 class="titre-ecran">Plus</h2><div class="outils-liste">${outils().map(ligneOutil)}</div>`;
+}
+
+// Écrans 3 et 4 : prise de commande puis ticket
+function vueCommandeTel() {
   const c = S.cmd;
-  const n = comptes();
-  const cats = [...S.init.categories];
-  if (S.init.articles.some(a => !a.categorie)) cats.push({ id: '', nom: 'Divers', couleur: '#8a8f98' });
-  const nonEnvoyes = c.lignes.some(l => !l.envoye && l.destination !== 'aucune') || S.attente.some(a => a.destination !== 'aucune');
-  const titre = c.table ? `Table ${c.table}` : (c.libelle || 'Comptoir');
-  const tel = estTel();
-  const aReclamer = suiteAReclamer(c);
-  const q = (S.rechercheArticle || '').trim().toLowerCase();
-  const parCat = k => S.init.articles.filter(a => (a.categorie || '') === k.id && (!q || a.nom.toLowerCase().includes(q)));
-  const nbCat = k => S.init.articles.filter(a => (a.categorie || '') === k.id).reduce((t, a) => t + (n[a.id] || 0), 0);
-  return html`<main class="commande2 ${tel ? 'tel onglet-' + S.ongletTel : ''}">
-    <aside class="rail">
-      <button class="rail-x" data-a="retour" aria-label="Retour au plan">✕</button>
-      <div class="rail-serveur"><small>Serveur</small><b>${c.serveur}</b></div>
-      <button class="rail-table" data-a="infos-cmd"><b>${titre}</b><small>${heure(c.ouverte_le)} · ${minutes(c.ouverte_le)}</small>
-        <span class="rail-chips"><i>${nb2(totalAffiche())}</i><i>👥 ${c.couverts || 0}</i></span></button>
-      <button class="rail-btn ${c.client ? 'client-ok' : ''}" data-a="client">👤<span>${c.client || 'Client'}</span></button>
-      <button class="rail-btn" data-a="plus">⚙️<span>Actions</span></button>
-      <button class="rail-btn" data-a="envoyer" ${brut(nonEnvoyes ? '' : 'disabled')}>🍳<span>Envoyer</span></button>
-      <button class="rail-btn ${aReclamer != null ? 'a-reclamer' : ''}" data-a="reclamer-suivante" ${brut(aReclamer != null ? '' : 'disabled')}>📣<span>${aReclamer != null ? 'Réclamer S' + aReclamer : 'Réclamer'}</span></button>
-      <button class="rail-btn ${c.addition_le ? 'addition-faite' : ''}" data-a="addition" ${brut(c.lignes.length ? '' : 'disabled')}>🧾<span>Addition</span></button>
-      <button class="rail-btn primaire" data-a="encaisser" ${brut((totalAffiche() > 0 || c.lignes.length) && peut('encaisser') ? '' : 'disabled')}>💳<span>Encaisser</span></button>
-    </aside>
-    <section class="note2">
-      <div class="note2-tete"><h2>${titre}</h2>${c.client ? html`<button class="puce client" data-a="client">👤 ${c.client}</button>` : ''}</div>
-      ${avecPlaces() ? html`<div class="places-barre">${[0, ...Array.from({ length: nbPlaces(c) }, (_, i) => i + 1)].map(p => html`<button class="suite place ${p === S.place ? 'actif' : ''}" data-a="place" data-p="${p}">${nomPlace(p)}</button>`)}<button class="suite place" data-a="place-plus" title="Ajouter une place">＋</button></div>` : ''}
+  const n = S.attente.reduce((t, a) => t + a.quantite, 0) + c.lignes.reduce((t, l) => t + l.quantite, 0);
+  const tete = (retour, droite) => html`<header class="tel-tete"><button class="mp-icone" data-a="${retour[0]}" ${brut(retour[1] ? `data-o="${retour[1]}"` : '')} aria-label="Retour">${icone('retour')}</button>
+    <button class="tel-titre" data-a="infos-cmd"><b>${titreCmd(c)}</b><small>${sousTitreCmd(c)}</small></button>${brut(droite)}</header>`;
+  if (S.ongletTel === 'note') {
+    const envoi = aEnvoyer(c);
+    return html`<main class="tel-ticket">
+      ${brut(tete(['onglet-tel', 'carte'], `<button class="mp-icone ${c.client ? 'actif' : ''}" data-a="client" aria-label="Carte fidélité">${ic('etoile')}</button>`))}
+      ${brut(barrePlaces(c))}
       <div class="lignes2">${brut(blocLignes(c))}</div>
-      <div class="note2-pied">${Number(c.regle) ? html`<span class="muted">Déjà réglé ${eur(c.regle)}</span>` : ''}<span>${Number(c.regle) ? 'Reste' : 'Total'}</span><strong>${eur(totalAffiche())}</strong></div>
-    </section>
-    <section class="produits" id="produits" data-cle="${c.id}|${S.rechercheOuverte ? 1 : 0}|${q}">
-      ${S.rechercheOuverte ? html`<label class="recherche-art"><span>🔍</span><input id="recherche-article" placeholder="Chercher un produit" value="${S.rechercheArticle || ''}" autocomplete="off"><button class="lien-suite" data-a="fermer-recherche">Fermer</button></label>` : ''}
-      ${cats.map(k => { const arts = parCat(k); return arts.length ? html`<h4 class="sec" id="sec-${k.id || 'divers'}" style="--c:${k.couleur}">${k.logo ? html`<span class="sec-logo">${logoCat(k)}</span>` : brut('<i></i>')}${k.nom}</h4>
-        <div class="grille2">${arts.map(a => { const nb = n[a.id] || 0; const st = S.stockArt?.[a.id]; const reste = st?.reste;
-          const epuise = st && st.reste <= 0;
-          return html`<button class="tuile ${nb ? 'choisie' : ''} ${epuise ? 'epuise' : ''}" style="--c:${a.couleur || k.couleur}" data-a="art" data-id="${a.id}">
-          <span class="t-nom">${a.nom}</span><span class="t-prix">${a.options?.length ? '⋯ ' : ''}${nb2(a.prix)}</span>${nb ? html`<b class="nb">${nb}</b>` : ''}
-          ${st && (epuise || st.alerte || st.reste <= 5) ? html`<i class="t-stock ${epuise ? 'zero' : 'bas'}">${epuise ? 'Épuisé' : 'reste ' + reste}</i>` : ''}</button>`; })}</div>` : ''; })}
-      ${brut(q && !cats.some(k => parCat(k).length) ? '<p class="muted vide">Aucun produit trouvé.</p>' : '')}
-    </section>
-    <nav class="rail-cats">
-      <button class="rc ${S.rechercheOuverte ? 'actif' : ''}" data-a="chercher-article"><i>🔍</i><span>Recherche</span></button>
-      ${cats.map(k => { const nb = nbCat(k); return html`<button class="rc ${S.categorie === k.id ? 'actif' : ''}" style="--c:${k.couleur}" data-a="cat" data-id="${k.id}"><i class="${k.logo ? 'avec-logo' : ''}">${logoCat(k)}</i><span>${k.nom}</span>${nb ? html`<b class="nb">${nb}</b>` : ''}</button>`; })}
-    </nav>
-    ${tel ? html`<nav class="bascule-tel"><button class="${S.ongletTel === 'carte' ? 'actif' : ''}" data-a="onglet-tel" data-o="carte">Carte</button>
-      <button class="${S.ongletTel === 'note' ? 'actif' : ''}" data-a="onglet-tel" data-o="note">Note · ${eur(totalAffiche())}</button></nav>` : ''}
+      <div class="tk-ajout-ligne"><span class="muted small">Prochains articles</span><span class="espace"></span><button class="tk-envoi ${S.suiteForcee != null ? 'force' : ''}" data-a="choisir-suite"><small>Envoi</small><b>${S.suiteForcee == null ? 'Auto' : nomSuite(S.suiteForcee)}</b></button></div>
+      ${brut(totaux(c))}
+      <div class="barre-tel ticket">
+        <div class="bt-ligne"><span>Total TTC</span><b>${eur(totalAffiche())}</b></div>
+        <div class="bt-btns">
+          <button class="mp-btn clair carre" data-a="plus" aria-label="Plus d'actions">${icone('autres')}</button>
+          <button class="mp-btn doux" data-a="onglet-tel" data-o="carte">${icone('plus')}<span>Articles</span></button>
+          ${envoi || !c.lignes.length ? html`<button class="mp-btn primaire" data-a="envoyer" ${brut(envoi ? '' : 'disabled')}>${icone('envoyer')}<span>Envoyer<span class="long"> cuisine</span></span></button>`
+            : html`<button class="mp-btn primaire" data-a="encaisser" ${brut(peut('encaisser') ? '' : 'disabled')}>${icone('carte')}<span>Encaisser</span></button>`}
+        </div>
+      </div>
+    </main>`;
+  }
+  const cats = categoriesCarte();
+  return html`<main class="commande2 tel cmd-tel">
+    ${brut(tete(['retour'], S.rechercheOuverte ? '' : `<button class="mp-icone" data-a="chercher-article" aria-label="Chercher">${ic('chercher')}</button>`))}
+    <nav class="cats-mp tel">${S.rechercheOuverte ? html`<label class="recherche-art">${icone('chercher')}<input id="recherche-article" placeholder="Chercher un produit" value="${S.rechercheArticle || ''}" autocomplete="off"><button class="mp-icone petit" data-a="fermer-recherche" aria-label="Fermer">${icone('fermer')}</button></label>` : ''}
+      ${ongletsCategories(cats, categorieActive(cats), comptes())}</nav>
+    ${brut(grilleProduits(c))}
+    <div class="barre-tel">
+      <button class="bt-info" data-a="onglet-tel" data-o="note"><small>${n} article${n > 1 ? 's' : ''}</small><b>${eur(totalAffiche())}</b></button>
+      <button class="mp-btn primaire" data-a="onglet-tel" data-o="note">${icone('ticket')}<span>Voir le ticket</span></button>
+    </div>
   </main>`;
 }
 
@@ -466,8 +800,9 @@ async function venteComptoir() {
 }
 
 function afficherCommande(c) {
-  S.cmd = c; S.attente = []; S.vue = 'commande'; S.ongletTel = 'carte'; S.place = 0; S.placesEnPlus = 0; S.suiteForcee = null; S.rechercheArticle = ''; S.rechercheOuverte = false;
+  S.cmd = c; S.attente = []; S.vue = 'commande'; S.ongletTel = c.lignes?.length ? 'note' : 'carte'; S.place = 0; S.placesEnPlus = 0; S.suiteForcee = null; S.rechercheArticle = ''; S.rechercheOuverte = false;
   if (!S.commandes.some(x => x.id === c.id)) S.commandes.push(c);
+  reprendreAttente(c);
   rendre();
 }
 
@@ -493,8 +828,17 @@ function ajouterArticle(id) {
   else S.attente.push({ article: id, nom: a.nom, prix: Number(a.prix), destination: a.destination, quantite: 1, note: '', suite, place: avecPlaces() ? S.place : 0, options: [] });
   if (navigator.vibrate) navigator.vibrate(10);
   rendre();
+  retourVisuel(id);
   clearTimeout(minuteurAttente);
-  minuteurAttente = setTimeout(vider, 900);
+  minuteurAttente = setTimeout(viderPlusTard, 900);
+}
+
+// Retour visuel immédiat après un ajout : la carte « rebondit », le total de la barre aussi
+function retourVisuel(id) {
+  const t = app.querySelector(`.tuile[data-id="${id}"]`);
+  const b = app.querySelector('.barre-tel .bt-info, .col-ticket .tk-total');
+  for (const el of [t, b]) { if (!el) continue; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+  const l = app.querySelector('.col-ticket .ligne2.attente:last-of-type'); l?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
 function choisirOptions(a, groupes) {
@@ -529,13 +873,14 @@ function choisirOptions(a, groupes) {
       if (manque) { m.querySelector('#opt-err').textContent = `Choisis : ${manque.nom.toLowerCase()}.`; return; }
       const options = groupes.flatMap(g => sel[g.id].map(n => ({ groupe: g.id, nom: n, prix: Number(g.choix.find(c => c.nom === n)?.prix || 0) })));
       S.attente.push({ article: a.id, nom: a.nom, prix: prixUnitaire(), destination: a.destination, quantite: q, note: m.querySelector('#note').value.trim(), suite: suiteDe(a), place: avecPlaces() ? S.place : 0, options });
-      m.fermer(); rendre();
-      clearTimeout(minuteurAttente); minuteurAttente = setTimeout(vider, 600);
+      m.fermer(); rendre(); retourVisuel(a.id);
+      clearTimeout(minuteurAttente); minuteurAttente = setTimeout(viderPlusTard, 600);
     }
   });
 }
 
 let enCours = Promise.resolve();
+const viderPlusTard = () => vider().catch(() => {});   // échec déjà signalé (toast) ; les articles restent en attente
 function vider() {
   clearTimeout(minuteurAttente);
   enCours = enCours.then(async () => {
@@ -544,10 +889,13 @@ function vider() {
     try {
       const c = await appel('caisse_ajouter', { p_commande: S.cmd.id, p_lignes: lot.map(a => ({ article: a.article, quantite: a.quantite, note: a.note, suite: a.suite, place: a.place || 0,
         options: a.options.map(o => ({ groupe: o.groupe, nom: o.nom })) })) });
+      S.version++;
       S.cmd = c; const i = S.commandes.findIndex(x => x.id === c.id); if (i >= 0) S.commandes[i] = c;
       if (S.stockArt) chargerStockArticles().then(() => { if (S.vue === 'commande') rendre(); });
     } catch (e) {
-      S.attente = [...lot, ...S.attente]; toast(e.message, 'err');
+      S.attente = [...lot, ...S.attente];
+      if (!navigator.onLine || /connexion/i.test(e.message)) { S.horsLigne = true; toast('Pas de connexion : les articles sont gardés et repartiront tout seuls.', 'err'); }
+      else toast(e.message, 'err');
       throw e;
     } finally { if (S.vue === 'commande') rendre(); }
   });
@@ -573,7 +921,7 @@ function editerAttente(i) {
     if (b.dataset.suite != null) { suite = Number(b.dataset.suite); m.querySelectorAll('[data-suite]').forEach(x => x.classList.toggle('actif', x === b)); }
     if (b.dataset.place != null) { place = Number(b.dataset.place); m.querySelectorAll('[data-place]').forEach(x => x.classList.toggle('actif', x === b)); }
     if (b.hasAttribute('data-suppr')) { S.attente.splice(i, 1); m.fermer(); rendre(); }
-    if (b.hasAttribute('data-ok')) { Object.assign(a, { quantite: q, suite, place, note: m.querySelector('#note').value.trim() }); m.fermer(); rendre(); minuteurAttente = setTimeout(vider, 400); }
+    if (b.hasAttribute('data-ok')) { Object.assign(a, { quantite: q, suite, place, note: m.querySelector('#note').value.trim() }); m.fermer(); rendre(); minuteurAttente = setTimeout(viderPlusTard, 400); }
   });
 }
 
@@ -616,9 +964,9 @@ function editerLigne(id) {
 // Annuler un article. Pas encore envoyé : supprimé tout de suite. Déjà envoyé : motif, puis accord d'un responsable
 // (son code) si le profil du serveur ne le permet pas ; bon d'annulation en cuisine + ticket à signer en salle.
 const MOTIFS = ['Erreur de saisie', 'Client parti', 'Plat refusé', 'Trop d\'attente', 'Casse / renversé'];
-async function annulerLigne(l, { tout = false } = {}) {
-  let qte = l.quantite;
-  if (l.quantite > 1 && !tout) {
+async function annulerLigne(l, { tout = false, quantite = null } = {}) {
+  let qte = quantite ? Math.min(quantite, l.quantite) : l.quantite;
+  if (l.quantite > 1 && !tout && !quantite) {
     qte = await new Promise(resolve => {
       let n = l.quantite;
       const m = modale(html`<h2>Retirer « ${l.libelle} »</h2><p class="muted">Combien ? (sur ${l.quantite})</p>
@@ -1047,6 +1395,7 @@ function ficheProduit(a, C, catDefaut) {
     const v = { nom: a?.nom || '', prix: a ? nb2(a.prix) : '', tva: Number(a?.tva ?? 10), destination: a?.destination || C.categories.find(k => k.id === catDefaut)?.destination || 'cuisine',
       couleur: a?.couleur || '', categorie: a?.categorie ?? catDefaut ?? '', stock_id: a?.stock_id || '', stock_qte: Number(a?.stock_qte || 1), stock_parts: Number(a?.stock_parts || 1), actif: a?.actif ?? true };
     let stock = C.stock;
+    let photo = a ? S.photos[a.id] || '' : '', photoChangee = false;
     const m = modale('<div id="fp"></div>', { large: true, onClose: () => resolve(null) });
     const zone = m.querySelector('#fp');
     const dessiner = () => {
@@ -1054,6 +1403,9 @@ function ficheProduit(a, C, catDefaut) {
       zone.innerHTML = html`<h2>${a ? 'Modifier le produit' : 'Nouveau produit'}</h2>
         <div class="fp-ligne"><label class="fp-nom">Nom<input id="fp-nom" maxlength="40" value="${v.nom}" placeholder="ex. Verre de Côtes du Rhône"></label>
           <label class="fp-prix">Prix TTC<input id="fp-prix" inputmode="decimal" value="${v.prix}" placeholder="0,00"></label></div>
+        <h3>Photo</h3><div class="fp-photo">${photo ? html`<img src="${photo}" alt="">` : html`<span class="fp-sans">${icone('photo')}</span>`}
+          <label class="btn">${icone('photo')} ${photo ? 'Changer' : 'Ajouter une photo'}<input type="file" accept="image/*" id="fp-fichier" hidden></label>
+          ${photo ? brut('<button class="btn ghost" data-x="sans-photo">Retirer</button>') : ''}</div>
         <h3>TVA</h3><div class="segment">${[10, 20, 5.5, 2.1, 0].map(t => html`<button class="${v.tva === t ? 'actif' : ''}" data-tva="${t}">${String(t).replace('.', ',')} %</button>`)}</div>
         <p class="muted small">10 % : nourriture et boissons sans alcool sur place · 20 % : boissons alcoolisées · 5,5 % : à emporter (hors alcool)</p>
         <h3>Envoyé en</h3><div class="segment">${[...S.postes.map(p => [p.code, p.nom]), ['aucune', 'Nulle part']].map(([k, l]) => html`<button class="${v.destination === k ? 'actif' : ''}" data-dest="${k}">${l}</button>`)}</div>
@@ -1075,7 +1427,13 @@ function ficheProduit(a, C, catDefaut) {
       v.nom = zone.querySelector('#fp-nom')?.value ?? v.nom; v.prix = zone.querySelector('#fp-prix')?.value ?? v.prix;
       if (zone.querySelector('#fp-q')) { v.stock_qte = Number(zone.querySelector('#fp-q').value.replace(',', '.')) || 1; v.stock_parts = Math.max(1, parseInt(zone.querySelector('#fp-p').value, 10) || 1); }
     };
-    zone.addEventListener('change', e => { if (e.target.id === 'fp-stock') { lire(); v.stock_id = e.target.value; dessiner(); } });
+    zone.addEventListener('change', async e => {
+      if (e.target.id === 'fp-stock') { lire(); v.stock_id = e.target.value; dessiner(); }
+      if (e.target.id === 'fp-fichier' && e.target.files[0]) {
+        lire();
+        try { photo = await reduirePhoto(e.target.files[0]); photoChangee = true; dessiner(); } catch (err) { toast(err.message, 'err'); }
+      }
+    });
     zone.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
       lire();
@@ -1086,6 +1444,7 @@ function ficheProduit(a, C, catDefaut) {
       if (b.dataset.frac) { const [q, p] = b.dataset.frac.split('/').map(Number); v.stock_qte = q; v.stock_parts = p; return dessiner(); }
       if (b.dataset.x === 'nouveau-stock') { const r = await ficheStock(null); if (r) { stock = r.stock; v.stock_id = r.id; C.stock = r.stock; } return dessiner(); }
       if (b.dataset.x === 'actif') { v.actif = !v.actif; return dessiner(); }
+      if (b.dataset.x === 'sans-photo') { photo = ''; photoChangee = true; return dessiner(); }
       if (b.dataset.x === 'ok') {
         const prix = Number(String(v.prix).replace(',', '.'));
         if (!v.nom.trim()) return toast('Donne un nom au produit.', 'err');
@@ -1093,12 +1452,33 @@ function ficheProduit(a, C, catDefaut) {
         try {
           const r = await appel('caisse_carte_article', { p_article: { id: a?.id || '', nom: v.nom.trim(), prix, tva: v.tva, destination: v.destination, couleur: v.couleur,
             categorie: v.categorie, stock_id: v.stock_id, stock_qte: v.stock_qte, stock_parts: v.stock_parts, actif: v.actif } });
+          if (photoChangee) {
+            const idArt = a?.id || r.articles.find(x => !C.articles.some(y => y.id === x.id))?.id;
+            try { await appel('caisse_photo_article', { p_article: idArt, p_photo: photo }); if (photo) S.photos[idArt] = photo; else delete S.photos[idArt]; }
+            catch (err) { toast(/caisse_photo_article|function/i.test(err.message) ? 'Photo non enregistrée : installe supabase/caisse_photos.sql.' : err.message, 'err'); }
+          }
           resolve(r); m.closest('.modale-fond').remove(); toast(a ? 'Produit modifié ✓' : 'Produit ajouté ✓');
         } catch (err) { toast(err.message, 'err'); }
       }
     });
     dessiner();
     if (!a) setTimeout(() => zone.querySelector('#fp-nom')?.focus(), 60);
+  });
+}
+
+// Photo d'un plat : recadrée en carré et réduite (≈ 30 Ko) pour que la carte se charge vite
+function reduirePhoto(fichier, cote = 360) {
+  return new Promise((ok, ko) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = Math.min(img.width, img.height);
+      const cv = Object.assign(document.createElement('canvas'), { width: cote, height: cote });
+      cv.getContext('2d').drawImage(img, (img.width - c) / 2, (img.height - c) / 2, c, c, 0, 0, cote, cote);
+      URL.revokeObjectURL(img.src);
+      ok(cv.toDataURL('image/jpeg', 0.78));
+    };
+    img.onerror = () => ko(new Error('Image illisible.'));
+    img.src = URL.createObjectURL(fichier);
   });
 }
 
@@ -1289,7 +1669,14 @@ async function ecranProfils() {
 // ------------------------------------------------------------------ Actions de la note
 function menuPlus() {
   const c = S.cmd;
+  const tel = estTel(); const s = suiteAReclamer(c);
   const m = modale(html`<h2>${c.table ? 'Table ' + c.table : c.libelle || 'Comptoir'}</h2><div class="menu-actions">
+    ${tel ? html`<button data-x="diviser" ${brut(c.lignes.length ? '' : 'disabled')}>${icone('diviser')} Diviser l'addition</button>
+      <button data-x="remise" ${brut(c.lignes.length ? '' : 'disabled')}>${icone('remise')} Appliquer une remise</button>
+      ${s != null ? html`<button data-x="reclamer">${icone('toque')} Réclamer ${nomSuite(s)}</button>` : ''}
+      <button data-x="addition" ${brut(c.lignes.length ? '' : 'disabled')}>${icone('imprimer')} Imprimer l'addition</button>
+      <button data-x="encaisser" ${brut(c.lignes.length && peut('encaisser') ? '' : 'disabled')}>${icone('carte')} Encaisser</button>` : ''}
+    <button data-x="client">${icone('etoile')} ${c.client ? 'Client : ' + c.client : 'Carte fidélité / nouveau fidèle'}</button>
     <button data-x="payer-articles" ${brut(c.lignes.length ? '' : 'disabled')}>💳 Payer une partie (par articles)</button>
     ${avecPlaces() ? html`<button data-x="payer-place" ${brut(c.lignes.some(l => l.place) ? '' : 'disabled')}>🪑 Payer par place</button>` : ''}
     <button data-x="addition-separee" ${brut(c.lignes.length ? '' : 'disabled')}>🧾 Imprimer une addition séparée</button>
@@ -1306,10 +1693,100 @@ function menuPlus() {
     if (b.dataset.x === 'transferer') transferer();
     if (b.dataset.x === 'addition-separee') choisirArticles('Addition séparée', 'Imprimer').then(sel => sel && additionSeparee(sel));
     if (b.dataset.x === 'infos') infosCommande();
+    if (b.dataset.x === 'diviser') menuDiviser();
+    if (b.dataset.x === 'remise') remiseTable();
+    if (b.dataset.x === 'reclamer') reclamer(s);
+    if (b.dataset.x === 'addition') addition();
+    if (b.dataset.x === 'encaisser') encaisser();
+    if (b.dataset.x === 'client') ouvrirClient();
     if (b.dataset.x === 'abandonner') {
+      if (!(await confirmer('Supprimer cette commande vide ?', { ok: 'Supprimer', danger: true }))) return;
       try { await appel('caisse_commande_abandonner', { p_commande: c.id }); S.cmd = null; S.vue = 'salle'; rafraichir(); } catch (err) { toast(err.message, 'err'); }
     }
   });
+}
+
+// Diviser l'addition : par personne (parts égales), par montant, par articles ou par place
+function menuDiviser() {
+  const c = S.cmd; if (!c) return;
+  const m = modale(html`<h2>Diviser l'addition</h2><p class="muted">${titreCmd(c)} · ${eur(totalAffiche())}</p><div class="menu-actions">
+    <button data-x="personne">${icone('couverts')} Par personne (parts égales)</button>
+    <button data-x="montant">${icone('especes')} Par montant</button>
+    <button data-x="articles">${icone('liste')} Par articles</button>
+    ${avecPlaces() ? html`<button data-x="place" ${brut(c.lignes.some(l => l.place) ? '' : 'disabled')}>🪑 Par place</button>` : ''}
+    <button data-x="separee">${icone('imprimer')} Imprimer une addition séparée</button>
+  </div><div class="actions"><button class="btn" data-fermer>Fermer</button></div>`);
+  m.addEventListener('click', async e => {
+    const b = e.target.closest('[data-x]'); if (!b) return;
+    m.fermer();
+    try { await vider(); } catch { return; }
+    const x = b.dataset.x;
+    if (x === 'personne') encaisser(null, { choix: 'part', parts: Math.max(2, Number(S.cmd.couverts) || 2) });
+    if (x === 'montant') encaisser(null, { choix: 'libre' });
+    if (x === 'articles') choisirArticles('Payer une partie', 'Encaisser la sélection').then(sel => sel && encaisser(sel));
+    if (x === 'place') choisirArticles('Payer par place', 'Encaisser la sélection', { parPlace: true }).then(sel => sel && encaisser(sel));
+    if (x === 'separee') choisirArticles('Addition séparée', 'Imprimer').then(sel => sel && additionSeparee(sel));
+  });
+}
+
+// Remise ou offert sur plusieurs lignes d'un coup (droit « remise », tracé dans le journal par la base)
+async function remiseTable() {
+  try { await vider(); } catch { return; }
+  const c = S.cmd; if (!c?.lignes.length) return toast('Rien sur la note.', 'err');
+  if (!peut('remise')) return toast('Ton profil ne permet pas les remises ni les offerts.', 'err');
+  let taux = 10; const sel = new Set(c.lignes.map(l => l.id));
+  const m = modale('<div id="rm"></div>', { large: true });
+  const zone = m.querySelector('#rm');
+  const dessiner = () => {
+    const base = c.lignes.filter(l => sel.has(l.id)).reduce((t, l) => t + Number(l.prix) * l.quantite, 0);
+    zone.innerHTML = html`<h2>Appliquer une remise</h2>
+      <div class="choix-remise">${[[10, '−10 %'], [15, '−15 %'], [20, '−20 %'], [50, '−50 %'], [100, 'Offert'], [0, 'Sans remise']].map(([r, l]) => html`<button class="puce ${taux === r ? 'actif' : ''}" data-r="${r}">${l}</button>`)}</div>
+      <p class="muted small">Sur les articles cochés :</p>
+      <div class="selection">${c.lignes.map(l => html`<button class="sel-ligne ${sel.has(l.id) ? 'choisie' : ''}" data-l="${l.id}"><span>${l.quantite} × ${l.libelle}${Number(l.remise) ? html` <small class="offert">(${Number(l.remise) === 100 ? 'offert' : '−' + nb2(l.remise).replace(',00', '') + ' %'})</small>` : ''}</span><b>${eur(Number(l.prix) * l.quantite)}</b></button>`)}</div>
+      <div class="actions"><button class="btn" data-fermer>Annuler</button><button class="btn primary grand" data-ok ${brut(sel.size ? '' : 'disabled')}>Appliquer · ${taux ? '− ' + eur(arrondi(base * taux / 100)) : 'prix normal'}</button></div>`;
+  };
+  zone.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.r != null) { taux = Number(b.dataset.r); return dessiner(); }
+    if (b.dataset.l) { sel.has(b.dataset.l) ? sel.delete(b.dataset.l) : sel.add(b.dataset.l); return dessiner(); }
+    if (b.hasAttribute('data-ok')) {
+      m.classList.add('occupe');
+      try {
+        let r = null;
+        for (const l of c.lignes.filter(x => sel.has(x.id) && Number(x.remise) !== taux)) {
+          r = await appel('caisse_ligne_modifier', { p_ligne: l.id, p_quantite: l.quantite, p_remise: taux, p_note: l.note, p_suite: l.suite });
+        }
+        if (r) majCommande(r);
+        m.fermer(); toast(taux ? (taux === 100 ? 'Offert ✓' : `Remise de ${taux} % appliquée ✓`) : 'Prix normal rétabli');
+      } catch (err) { m.classList.remove('occupe'); toast(err.message, 'err'); }
+    }
+  });
+  dessiner();
+}
+
+// Boutons − et + d'une ligne du ticket
+async function changerQuantite(type, ref, delta) {
+  if (type === 'attente') {
+    const a = S.attente[Number(ref)]; if (!a) return;
+    a.quantite += delta;
+    if (a.quantite <= 0) S.attente.splice(Number(ref), 1);
+    clearTimeout(minuteurAttente); minuteurAttente = setTimeout(viderPlusTard, 900);
+    if (navigator.vibrate) navigator.vibrate(8);
+    return rendre();
+  }
+  const l = S.cmd?.lignes.find(x => x.id === ref); if (!l) return;
+  try { await vider(); } catch { return; }
+  if (delta > 0 && l.envoye) {
+    // Déjà en cuisine : on ajoute un nouvel article identique, qui partira au prochain envoi
+    const a = S.init.articles.find(x => x.id === l.article);
+    S.attente.push({ article: l.article, nom: l.libelle, prix: Number(l.prix), destination: l.destination || a?.destination, quantite: 1, note: l.note || '', suite: Number(l.suite) || 0, place: Number(l.place) || 0, options: l.options || [] });
+    rendre(); retourVisuel(l.article);
+    clearTimeout(minuteurAttente); minuteurAttente = setTimeout(viderPlusTard, 900);
+    return;
+  }
+  if (delta < 0 && (l.envoye || l.quantite <= 1)) return annulerLigne(l, { quantite: 1 });
+  try { majCommande(await appel('caisse_ligne_modifier', { p_ligne: l.id, p_quantite: l.quantite + delta, p_remise: Number(l.remise), p_note: l.note, p_suite: l.suite })); }
+  catch (e) { toast(e.message, 'err'); }
 }
 
 // Sélection d'articles (avec quantités) pour payer ou transférer une partie de la note
@@ -1470,15 +1947,15 @@ const ICONES_MODES = { cb: '💳', especes: '💶', titre_resto: '🎫', cheque:
 const prixU = l => Number(l.prix) * (1 - Number(l.remise || 0) / 100);
 const montantSel = (l, q) => (q >= l.quantite ? Number(l.montant) : arrondi(prixU(l) * q));
 
-async function encaisser(preselection = null) {
+async function encaisser(preselection = null, depart = {}) {
   try { await vider(); } catch { return; }
   if (!S.cmd?.lignes.length) return toast('Rien à encaisser.', 'err');
   const cmdId = S.cmd.id;
-  const E = { sel: {}, regs: [], saisie: '', choix: 'reste', parts: 2, occupe: false };
+  const E = { sel: {}, regs: [], saisie: '', choix: depart.choix || 'reste', parts: depart.parts || 2, occupe: false, articles: false };
   for (const x of preselection || []) E.sel[x.id] = x.quantite;
   const faits = (S.reglesCmd[cmdId] ||= []);
   const fond = document.createElement('div');
-  fond.className = 'enc3-fond';
+  fond.className = 'enc3-fond' + (estTel() ? ' enc-tel' : '');
   document.body.appendChild(fond);
   const fermer = () => { S.surMaj = null; fond.remove(); if (S.vue === 'commande') rendre(); };
   S.surMaj = () => {
@@ -1500,8 +1977,59 @@ async function encaisser(preselection = null) {
   const toutPris = () => lignes().every(l => pris(l) >= l.quantite);
   const detailLigne = l => brut(`${avecPlaces() && l.place ? `<em class="pl">P${l.place}</em>` : ''}${esc(l.libelle)}${l.options?.length ? `<small>${esc(libOptions(l.options))}</small>` : ''}${Number(l.remise) === 100 ? '<small class="offert">Offert</small>' : Number(l.remise) ? `<small class="offert">Remise ${nb2(l.remise).replace(',00', '')} %</small>` : ''}`);
 
+  // Téléphone : un seul écran simple (total, déjà réglé, reste, grands boutons de paiement), actions en bas
+  const dessinerTel = () => {
+    const defil = fond.querySelector('.enc-corps')?.scrollTop || 0;
+    const ts = totalSel(), r = reste();
+    const total = Number(c().total) + Number(c().regle || 0);
+    const gauche = lignes().filter(l => l.quantite - pris(l) > 0);
+    const montant = ts ? aPayer() : (E.choix === 'part' ? Math.ceil(Number(c().total) / E.parts * 100) / 100 : E.choix === 'libre' ? Number(E.saisie || 0) : Number(c().total));
+    const solde = ts > 0 && r <= 0;
+    fond.innerHTML = html`<header class="tel-tete"><button class="mp-icone" data-x="fermer" aria-label="Retour">${icone('retour')}</button>
+        <div class="tel-titre"><b>Encaisser · ${titreCmd(c())}</b><small>${sousTitreCmd(c())}</small></div>
+        <button class="mp-icone ${c().client ? 'actif' : ''}" data-x="client" ${brut(E.regs.length ? 'disabled' : '')} aria-label="Carte fidélité">${icone('etoile')}</button></header>
+      <div class="enc-corps ${E.occupe ? 'occupe' : ''}">
+        <div class="enc-resume">
+          <div><span>Total</span><b>${eur(total)}</b></div>
+          <div><span>Déjà réglé</span><b>${eur(Number(c().regle || 0) + paye())}</b></div>
+          <div class="reste"><span>Reste à payer</span><b>${eur(Math.max(0, Number(c().total) - paye()))}</b></div>
+        </div>
+        ${E.regs.length ? html`<div class="enc-regs">${E.regs.map((x, i) => html`<div class="reg"><span>${ICONES_MODES[x.mode]} ${MODES[x.mode]}</span><strong>${eur(x.montant)}</strong><button class="lien" data-suppr="${i}">retirer</button></div>`)}</div>` : ''}
+        ${solde ? '' : html`
+        <div class="segment large" role="tablist">
+          <button class="${E.choix === 'reste' && !E.articles ? 'actif' : ''}" data-choix="reste">${ts && E.regs.length ? 'Le reste' : 'Tout'}</button>
+          <button class="${E.choix === 'part' ? 'actif' : ''}" data-choix="part">Par personne</button>
+          <button class="${E.choix === 'libre' ? 'actif' : ''}" data-choix="libre">Montant</button>
+          <button class="${E.articles ? 'actif' : ''}" data-x="articles" ${brut(E.regs.length ? 'disabled' : '')}>Articles</button>
+        </div>
+        ${E.choix === 'part' ? html`<div class="enc-parts"><button class="rond" data-parts="-1">−</button><div><b>${E.parts}</b><small>personnes</small></div><button class="rond" data-parts="1">+</button></div>` : ''}
+        ${E.choix === 'libre' ? html`<div class="pave">${['7', '8', '9', '4', '5', '6', '1', '2', '3', ',', '0', '⌫'].map(k => html`<button data-k="${k}">${k}</button>`)}</div>
+          <div class="billets">${[5, 10, 20, 50, 100].map(b => html`<button class="puce" data-billet="${b}">${b} €</button>`)}</div>` : ''}
+        ${E.articles ? html`<div class="enc-articles"><p class="muted small">Touchez les articles payés maintenant${milieuTel().length ? '' : ' (aucun pour l\'instant)'} :</p>
+          ${gauche.map(l => { const n = l.quantite - pris(l); return html`<button class="e3-lib" data-prendre="${l.id}"><span class="q">${n}x</span><span class="lib">${detailLigne(l)}</span><span class="m">${nb2(n >= l.quantite ? l.montant : arrondi(prixU(l) * n))}</span></button>`; })}
+          ${milieuTel().length ? html`<p class="titre-section">Sur ce paiement</p>${milieuTel().map(l => html`<button class="e3-lib pris" data-rendre="${l.id}"><span class="q">${pris(l)}x</span><span class="lib">${detailLigne(l)}</span><span class="m">${nb2(montantSel(l, pris(l)))}</span></button>`)}` : ''}
+        </div>` : ''}`}
+        ${faits.length ? html`<p class="titre-section">Justificatifs</p>${faits.map((f, i) => html`<div class="e3-ticket"><div><b>Ticket n°${f.ticket.numero}</b><small>${f.ticket.reglements.map(x => MODES[x.mode] + ' ' + nb2(x.montant)).join(' + ')}</small></div><strong>${eur(f.ticket.total_ttc)}</strong>
+            <div class="e3-imp"><button class="puce" data-imp="${i}">🧾 Note${f.imprime ? ' (duplicata)' : ''}</button><button class="puce" data-imp-repas="${i}">🍽 Repas complet</button></div></div>`)}` : ''}
+      </div>
+      <div class="barre-tel enc">
+        ${solde ? html`<div class="bt-ligne"><span>${r < 0 ? 'À rendre' : 'Soldé'}</span><b class="${r < 0 ? 'rendu' : ''}">${r < 0 ? eur(-r) : eur(ts)}</b></div>
+            <button class="mp-btn primaire large" data-x="valider">${icone('coche')}<span>Valider l'encaissement · ${eur(ts)}</span></button>`
+          : html`<div class="bt-ligne"><span>${E.choix === 'part' ? `1 part sur ${E.parts}` : ts && E.regs.length ? 'Reste' : 'À encaisser'}</span><b>${eur(montant)}</b></div>
+            <div class="modes-tel">
+              <button class="mode-tel" data-mode="especes">${icone('especes')}<span>Espèces</span></button>
+              <button class="mode-tel" data-mode="cb">${icone('carte')}<span>Carte bancaire</span></button>
+              <button class="mode-tel" data-mode="titre_resto">${icone('titre')}<span>Titres restaurant</span></button>
+              <button class="mode-tel" data-x="autre-mode">${icone('autres')}<span>Autre moyen</span></button>
+            </div>`}
+      </div>`;
+    const corps = fond.querySelector('.enc-corps'); if (corps) corps.scrollTop = defil;
+  };
+  const milieuTel = () => lignes().filter(l => pris(l) > 0);
+
   const dessiner = () => {
     if (!c()) return fermer();
+    if (estTel()) return dessinerTel();
     const defil = [...fond.querySelectorAll('[data-defil]')].map(x => [x.dataset.defil, x.scrollTop]);
     const gauche = lignes().filter(l => l.quantite - pris(l) > 0);
     const milieu = lignes().filter(l => pris(l) > 0);
@@ -1569,13 +2097,21 @@ async function encaisser(preselection = null) {
   };
 
   const ligne = id => lignes().find(l => l.id === id);
-  const ajouter = (mode, montant) => {
+  const ajouter = async (mode, montant) => {
+    const avant = { ...E.sel };
     if (!selection().length) { lignes().forEach(l => { E.sel[l.id] = l.quantite; }); } // aucun article choisi : toute la table
     if (E.choix === 'part' || E.choix === 'reste') montant = aPayer();
     montant = arrondi(montant);
-    if (!(montant > 0)) return toast('Indique un montant.', 'err');
-    if (mode !== 'especes' && montant > reste() + 0.001) return toast('Seules les espèces peuvent dépasser le montant dû.', 'err');
+    if (!(montant > 0)) { E.sel = avant; return toast('Indique un montant.', 'err'); }
+    if (mode !== 'especes' && montant > reste() + 0.001) { E.sel = avant; return toast('Seules les espèces peuvent dépasser le montant dû.', 'err'); }
+    // Terminal de paiement connecté (plus tard) : on attend son accord ; aujourd'hui, saisie manuelle sur le TPE
+    E.occupe = true; dessiner();
+    const t = await payerAuTerminal({ montant, mode, reference: cmdId });
+    E.occupe = false;
+    if (!t.ok) { toast(t.message, 'err'); return dessiner(); }
     E.regs.push({ mode, montant }); E.saisie = ''; if (E.choix === 'libre') E.choix = 'reste';
+    E.articles = false;
+    if (navigator.vibrate) navigator.vibrate(12);
     dessiner();
   };
 
@@ -1608,6 +2144,16 @@ async function encaisser(preselection = null) {
       return fermer();
     }
     if (d.x === 'client') return ouvrirClient();
+    if (d.x === 'articles') { E.articles = !E.articles; return dessiner(); }
+    if (d.x === 'autre-mode') {
+      const mode = await new Promise(resolve => {
+        const m = modale(html`<h2>Autre moyen de paiement</h2><div class="menu-actions">${Object.entries(MODES).filter(([k]) => !['especes', 'cb', 'titre_resto'].includes(k)).map(([k, v]) => html`<button data-mode="${k}">${ICONES_MODES[k]} ${v}</button>`)}</div>
+          <div class="actions"><button class="btn" data-fermer>Annuler</button></div>`, { onClose: () => resolve(null) });
+        m.addEventListener('click', ev => { const x = ev.target.closest('[data-mode]'); if (x) { resolve(x.dataset.mode); m.closest('.modale-fond').remove(); } });
+      });
+      if (mode) return ajouter(mode, aPayer());
+      return;
+    }
     if (d.x === 'tout') { lignes().forEach(l => { E.sel[l.id] = l.quantite; }); return dessiner(); }
     if (d.x === 'vider-sel') { E.sel = {}; return dessiner(); }
     if (d.x === 'valider') return valider();
@@ -1624,7 +2170,7 @@ async function encaisser(preselection = null) {
       return dessiner();
     }
     if (d.parts) { E.parts = Math.max(2, Math.min(50, E.parts + Number(d.parts))); E.choix = 'part'; return dessiner(); }
-    if (d.choix) { E.choix = d.choix; return dessiner(); }
+    if (d.choix) { E.choix = d.choix; if (estTel()) E.articles = false; return dessiner(); }
     if (d.k) {
       const k = d.k;
       if (k === '⌫') E.saisie = E.saisie.slice(0, -1);
@@ -1917,7 +2463,7 @@ async function rapportX() {
 let balaye = null, ignorerClicLigne = false;
 const SEUIL_BALAYAGE = 110;
 app.addEventListener('pointerdown', e => {
-  const ligne = e.target.closest('.ligne2'); if (!ligne || S.vue !== 'commande' || e.button > 0) return;
+  const ligne = e.target.closest('.ligne2'); if (!ligne || S.vue !== 'commande' || e.button > 0 || e.target.closest('.stepper-mp')) return;
   balaye = { ligne, x0: e.clientX, y0: e.clientY, dx: 0, actif: false };
 });
 app.addEventListener('pointermove', e => {
@@ -1939,7 +2485,7 @@ const finBalayage = async () => {
   ignorerClicLigne = true; setTimeout(() => { ignorerClicLigne = false; }, 350);
   if (dx >= -SEUIL_BALAYAGE) { ligne.style.transform = ''; ligne.classList.remove('balayage', 'pret'); return; }
   ligne.style.transform = 'translateX(-110%)'; ligne.classList.add('part');
-  if (ligne.dataset.a === 'attente') {
+  if (ligne.dataset.type === 'attente') {
     S.attente.splice(Number(ligne.dataset.i), 1); setTimeout(rendre, 150); return;
   }
   const l = S.cmd?.lignes.find(x => x.id === ligne.dataset.id);
@@ -1954,7 +2500,7 @@ app.addEventListener('pointercancel', () => { if (balaye) { balaye.ligne.style.t
 // ------------------------------------------------------------------ Appui long + glisser : déplacer ou réunir des tables
 let glisse = null, ignorerClic = false;
 app.addEventListener('pointerdown', e => {
-  const t = e.target.closest('.t'); if (!t || S.vue !== 'salle') return;
+  const t = e.target.closest('.t'); if (!t || (S.vue !== 'salle' && S.vue !== 'commande')) return;
   const c = S.commandes.find(x => x.table_id === t.dataset.id); if (!c) return;
   glisse = { t, c, x0: e.clientX, y0: e.clientY, actif: false };
   glisse.minuteur = setTimeout(() => {
@@ -2017,24 +2563,42 @@ async function deplacerTable(c, dest) {
 app.addEventListener('click', async e => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
   if (ignorerClic && b.dataset.a === 'table') return;
-  if (ignorerClicLigne && (b.dataset.a === 'ligne' || b.dataset.a === 'attente')) return;
-  const a = b.dataset.a, id = b.dataset.id;
+  if (ignorerClicLigne && ['ligne', 'attente', 'qte-moins', 'qte-plus'].includes(b.dataset.a)) return;
+  agir(b.dataset.a, b);
+});
+
+// Toutes les actions des écrans (boutons data-a), aussi appelées depuis le menu des outils
+async function agir(a, b) {
+  const id = b.dataset.id;
   if (a === 'recharger') location.reload();
+  if (a === 'menu') menuOutils();
+  if (a === 'nav') { S.mob = b.dataset.o; localStorage.setItem('caisse-mob', S.mob); if (S.vue === 'commande') { try { await vider(); } catch { return; } S.cmd = null; S.vue = 'salle'; } rendre(); app.querySelector('.mob')?.scrollTo(0, 0); }
+  if (a === 'filtre-tel') { S.filtreTel = b.dataset.f; rendre(); }
+  if (a === 'servi') { try { S.prets = await appel('caisse_bon_servi', { p_bon: id }); toast('Servi ✓'); rendre(); chargerPrets(); } catch (err) { toast(err.message, 'err'); } }
+  if (a === 'encaisser-cmd') { const c = S.commandes.find(x => x.id === id); if (c) { afficherCommande(c); encaisser(); } }
+  if (a === 'qte-plus' || a === 'qte-moins') changerQuantite(b.dataset.type, b.dataset.type === 'attente' ? b.dataset.i : id, a === 'qte-plus' ? 1 : -1);
+  if (a === 'diviser') menuDiviser();
+  if (a === 'choisir-suite') choisirSuiteModale();
+  if (a === 'remise') remiseTable();
+  if (a === 'ajouter-article') { if (estTel()) { S.ongletTel = 'carte'; rendre(); } else { S.rechercheOuverte = true; rendre(); setTimeout(() => document.getElementById('recherche-article')?.focus(), 30); } }
   if (a === 'perso') { const emp = S.init.equipe.find(x => x.id === id); if (emp.code_defini) pavePin(emp); else toast(`${emp.prenom} doit d'abord créer son code dans Schedule (onglet Compte).`, 'err'); }
   if (a === 'verrouiller') { try { await vider(); } catch {} verrouiller(); }
   if (a === 'salle') { S.salle = b.dataset.s; localStorage.setItem('caisse-salle', S.salle); rendre(); }
-  if (a === 'table') ouvrirTable(S.init.tables.find(t => t.id === id));
+  if (a === 'table') {
+    if (S.cmd && S.vue === 'commande') { if (S.cmd.table_id === id) return; try { await vider(); } catch { return; } }
+    ouvrirTable(S.init.tables.find(t => t.id === id));
+  }
   if (a === 'comptoir') venteComptoir();
-  if (a === 'ouvrir-cmd') afficherCommande(S.commandes.find(c => c.id === id));
-  if (a === 'cat') { S.categorie = id; app.querySelectorAll('.rc').forEach(x => x.classList.toggle('actif', x === b)); document.getElementById('sec-' + (id || 'divers'))?.scrollIntoView({ behavior: 'smooth', block: 'start' }); if (estTel()) { S.ongletTel = 'carte'; } }
-  if (a === 'suite') { const s = Number(b.dataset.s); S.suiteForcee = S.suiteForcee === s ? null : s; rendre(); }
+  if (a === 'ouvrir-cmd') { if (S.cmd && S.vue === 'commande' && S.cmd.id !== id) { try { await vider(); } catch { return; } } afficherCommande(S.commandes.find(c => c.id === id)); }
+  if (a === 'cat') { S.categorie = id; S.rechercheArticle = ''; S.rechercheOuverte = false; rendre(); app.querySelector('#produits')?.scrollTo(0, 0); b.scrollIntoView?.({ inline: 'nearest', block: 'nearest' }); }
+  if (a === 'suite') { const s = b.dataset.s === 'auto' ? null : Number(b.dataset.s); S.suiteForcee = s; rendre(); }
   if (a === 'mode-salle') { S.modeSalle = b.dataset.m; localStorage.setItem('caisse-mode', S.modeSalle); rendre(); }
   if (a === 'chercher-article') { S.rechercheOuverte = !S.rechercheOuverte; if (!S.rechercheOuverte) S.rechercheArticle = ''; rendre(); setTimeout(() => document.getElementById('recherche-article')?.focus(), 30); }
   if (a === 'fermer-recherche') { S.rechercheOuverte = false; S.rechercheArticle = ''; rendre(); }
   if (a === 'client') ouvrirClient();
   if (a === 'place') { S.place = Number(b.dataset.p); rendre(); }
   if (a === 'place-plus') { S.placesEnPlus++; S.place = nbPlaces(); rendre(); }
-  if (a === 'art') ajouterArticle(id);
+  if (a === 'art') { if (!S.cmd || S.vue !== 'commande') { toast('Choisis d\'abord une table (ou « Sans table »).', 'err'); app.querySelector('.col-salle')?.classList.add('secoue'); setTimeout(() => app.querySelector('.col-salle')?.classList.remove('secoue'), 400); return; } ajouterArticle(id); }
   if (a === 'attente') editerAttente(Number(b.dataset.i));
   if (a === 'ligne') editerLigne(id);
   if (a === 'retour') { try { await vider(); } catch { return; } S.cmd = null; S.vue = 'salle'; rafraichir(); }
@@ -2056,7 +2620,7 @@ app.addEventListener('click', async e => {
   if (a === 'editeur-carte') editeurCarte();
   if (a === 'stock') ecranStock();
   if (a === 'prets') ecranPrets();
-});
+}
 
 app.addEventListener('input', e => {
   if (e.target.id === 'recherche-table') { S.recherche = e.target.value; filtrerTables(); }
@@ -2093,7 +2657,7 @@ async function chargerPrets() {
     if (navigator.vibrate) navigator.vibrate([60, 60, 60]);
   }
   if (avant !== prets.length || nouveaux.length) {
-    rendreBarre();
+    if (estTel() && S.vue === 'salle') rendre(); else rendreBarre();
     document.querySelector('.modale-prets')?.dispatchEvent(new Event('maj'));
   }
 }
@@ -2125,10 +2689,20 @@ function rendreBarre() {
 setInterval(chargerPrets, 10000);
 
 // Actualisation régulière (commandes prises sur les autres appareils, minuteurs des tables)
-setInterval(() => { if (S.op && S.vue === 'salle' && !document.querySelector('.modale-fond')) rafraichir(); }, 15000);
+setInterval(() => {
+  if (!S.op || document.querySelector('.modale-fond, .enc3-fond')) return;
+  if (S.vue === 'salle' || (S.vue === 'commande' && !S.attente.length && !estTel())) rafraichir();
+}, 15000);
+// Horloge de l'en-tête
+setInterval(() => { const t = horloge(); app.querySelectorAll('[data-horloge]').forEach(x => { x.textContent = t.h; }); }, 20000);
+// Réseau : bandeau quand la connexion tombe, envoi des articles gardés quand elle revient
+window.addEventListener('offline', () => { S.horsLigne = true; if (S.op) rendre(); });
+window.addEventListener('online', () => { S.horsLigne = false; if (!S.op) return; if (S.attente.length) vider().catch(() => {}); rafraichir(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.op && S.vue !== 'commande') rafraichir(); });
 let minuteurResize;
-window.addEventListener('resize', () => { clearTimeout(minuteurResize); minuteurResize = setTimeout(() => { if (S.vue === 'commande') rendre(); if (S.vue === 'salle') ajusterPlan(); }, 120); });
+window.addEventListener('resize', () => { clearTimeout(minuteurResize); minuteurResize = setTimeout(() => {
+  if ((S.vue === 'salle' || S.vue === 'commande') && app.dataset.ecran !== (estTel() ? 'tel' : 'tablette')) rendre(); else ajusterPlan();
+}, 120); });
 
 // Verrouillage automatique après 5 minutes sans activité (iPad partagé)
 let derniereAction = Date.now();
