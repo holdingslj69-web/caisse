@@ -90,7 +90,8 @@ export const nomSuite = n => (Number(n) ? `Suite ${n}` : 'Direct');
 
 // Bon de fabrication : regroupé par suite ; les suites suivantes partent « en attente » jusqu'à la réclame
 export function docBon(dest, bon) {
-  const d = [texte(dest === 'bar' ? 'BAR' : 'CUISINE', { align: 'center', gras: true, grand: true })];
+  // en-tête : nom du poste de production (Cuisine, Bar, Cave…)
+  const d = [texte(String(bon.poste || (dest === 'bar' ? 'Bar' : dest === 'cuisine' ? 'Cuisine' : dest)).toUpperCase(), { align: 'center', gras: true, grand: true })];
   if (bon.reclame) d.push(texte(`*** RÉCLAME ${nomSuite(bon.reclame).toUpperCase()} ***`, { align: 'center', gras: true, grand: true }));
   d.push(texte(`${bon.table ? 'Table ' + bon.table : 'Comptoir'}${bon.couverts ? ' - ' + bon.couverts + ' cvts' : ''}`, { gras: true, grand: true }),
     texte(`${heure(bon.heure)} - ${bon.serveur}`));

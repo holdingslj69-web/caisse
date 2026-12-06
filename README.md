@@ -24,7 +24,7 @@ Logiciel de caisse maison du Bistrot, sur le modèle de L'Addition : appli web i
 - Depuis la loi de finances pour 2026, l'attestation individuelle de l'éditeur est de nouveau admise : pour une caisse développée en interne, c'est l'exploitant (éditeur de son propre logiciel) qui la rédige.
 
 ## Installation (gratuite)
-1. **Base** : dans Supabase (projet de Schedule) › SQL Editor, exécuter `supabase/caisse_v1.sql` puis `supabase/caisse_v2.sql`. Schedule doit être à jour (v15).
+1. **Base** : dans Supabase (projet de Schedule) › SQL Editor, exécuter dans l'ordre les scripts `supabase/caisse_v1.sql` à `supabase/caisse_v11.sql` (il n'y a pas de v7). Schedule doit être à jour (v15).
 2. **Fichiers** : GitHub Pages (ce dépôt). Paramètres dans `js/config.js`.
 3. **Espace gérant** : se connecter avec le compte de Schedule, remplir Réglages (mentions légales), créer la carte et les tables.
 4. **Appareils** : onglet **📱 Appareils** de l'espace gérant › « Créer un code », puis taper le code sur le téléphone ou l'iPad (sur téléphone, l'espace gérant affiche un bouton « Autoriser un autre appareil (code) »). Pour l'ordinateur lui-même : « Utiliser cet ordinateur comme caisse ». Installer ensuite l'appli sur l'écran d'accueil.
@@ -73,3 +73,11 @@ Bouton 🌙 **Fermeture** sur la caisse (droit « Fermer la caisse ») : 1. tabl
 - 📦 **Stock** : produits de stock en continu ou par service (bouton « Nouveau service »), entrées, pertes, inventaires, historique, alerte et blocage quand c'est épuisé. Chaque produit de la carte peut retirer une fraction d'un produit de stock (1 verre = 1/6 de bouteille, 1 demi = 1/50 de fût). Décompte automatique à la commande, remis en stock si l'article est annulé. Badges « reste 2 » / « Épuisé » sur la carte.
 - Lien avec l'appli des factures : référence externe sur chaque produit de stock et fonction `caisse_stock_facture` pour faire entrer une livraison facturée.
 - Script : `supabase/caisse_v10.sql`.
+
+## Nouveautés v11 : postes de production et écran cuisine
+
+- **Postes de production** (Espace gérant › Réglages) : Cuisine et Bar au départ, ajoute Cave, Pizza, Pâtisserie… Chaque produit part vers un poste (ou nulle part). Une imprimante par poste, facultative.
+- **Écran cuisine** `cuisine.html` (tablette en cuisine ou au bar, autorisée avec un code d'appairage, sans code serveur) : les bons arrivent tout seuls avec un bip, du plus ancien au plus récent. Table, couverts, serveur, heure, minuteur (orange après 10 min, rouge après 20 min), suites, options, notes, places. On touche une ligne pour la barrer, puis « Commencer », « Prêt ✓ », « Servi ». Filtre par poste, mode clair ou sombre, rappel des bons servis.
+- **Compléments sans effacer l'historique** : réclame d'une suite, annulation après envoi (avec motif), quantité ajoutée, note changée, articles transférés : chaque cas crée un nouveau bon au poste concerné. Si la table change, les bons affichés suivent (« T 9 (ex 5) »).
+- **Sur la caisse** : bouton 🔔 « N prêts » quand la cuisine a fini un bon, liste des plats à servir et bouton « Servi ✓ ».
+- Script : `supabase/caisse_v11.sql`. Tant qu'il n'est pas exécuté, la caisse continue de marcher comme avant (Cuisine et Bar, bons imprimés).

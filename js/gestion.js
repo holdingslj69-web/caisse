@@ -58,7 +58,7 @@ function estTactile() {
 }
 
 async function charger() {
-  const [cats, arts, tables, params, salles, decors, options] = await Promise.all([
+  const [cats, arts, tables, params, salles, decors, options, postes] = await Promise.all([
     sb.from('caisse_categories').select('*').order('ordre').order('nom').then(check),
     sb.from('caisse_articles').select('*').order('ordre').order('nom').then(check),
     sb.from('caisse_tables').select('*').order('ordre').order('nom').then(check),
@@ -66,8 +66,10 @@ async function charger() {
     sb.from('caisse_salles').select('*').order('ordre').order('nom').then(check),
     sb.from('caisse_decors').select('*').then(check),
     sb.from('caisse_options').select('*').order('ordre').order('nom').then(check),
+    // postes de production (base v11) ; sans eux : Cuisine et Bar
+    sb.from('caisse_postes').select('*').order('ordre').order('nom').then(r => (r.error ? null : r.data)),
   ]);
-  Object.assign(G, { cats, arts, tables, params: params || {}, salles, decors, options });
+  Object.assign(G, { cats, arts, tables, params: params || {}, salles, decors, options, postes });
   if (!G.catSel || !cats.some(c => c.id === G.catSel)) G.catSel = cats[0]?.id || null;
   document.getElementById('etab').textContent = G.params.enseigne || 'Le Bistrot';
 }
@@ -109,7 +111,7 @@ function vueCarte() {
         <input name="nom" placeholder="Nouvel article (ex. Croque-monsieur)" maxlength="40" required>
         <input name="prix" placeholder="Prix TTC" inputmode="decimal" required class="prix">
         <select name="tva" title="TVA">${TVA.map(t => html`<option value="${t}" ${brut(t === dernierTaux() ? 'selected' : '')}>${String(t).replace('.', ',')} %</option>`)}</select>
-        <select name="destination" title="Imprimé en">${Object.entries(DESTINATIONS).map(([k, v]) => html`<option value="${k}" ${brut(k === derniereDest() ? 'selected' : '')}>${v}</option>`)}</select>
+        <select name="destination" title="Imprimé en">${Object.entries(destinations()).map(([k, v]) => html`<option value="${k}" ${brut(k === derniereDest() ? 'selected' : '')}>${v}</option>`)}</select>
         <button class="btn primary">Ajouter</button>
       </form>` : ''}
       <table class="tableau articles">
@@ -118,7 +120,7 @@ function vueCarte() {
           <td><input data-champ="nom" value="${a.nom}" maxlength="40" ${brut(G.admin ? '' : 'disabled')}>${(a.options || []).length ? html`<small class="opts">${a.options.map(id => G.options.find(o => o.id === id)?.nom).filter(Boolean).join(' · ')}</small>` : ''}</td>
           <td><input data-champ="prix" value="${nb2(a.prix)}" inputmode="decimal" class="prix" ${brut(G.admin ? '' : 'disabled')}></td>
           <td><select data-champ="tva" ${brut(G.admin ? '' : 'disabled')}>${TVA.map(t => html`<option value="${t}" ${brut(Number(a.tva) === t ? 'selected' : '')}>${String(t).replace('.', ',')} %</option>`)}</select></td>
-          <td><select data-champ="destination" ${brut(G.admin ? '' : 'disabled')}>${Object.entries(DESTINATIONS).map(([k, v]) => html`<option value="${k}" ${brut(a.destination === k ? 'selected' : '')}>${v}</option>`)}</select></td>
+          <td><select data-champ="destination" ${brut(G.admin ? '' : 'disabled')}>${Object.entries(destinations(a.destination)).map(([k, v]) => html`<option value="${k}" ${brut(a.destination === k ? 'selected' : '')}>${v}</option>`)}</select></td>
           <td><label class="interrupteur"><input type="checkbox" data-champ="actif" ${brut(a.actif ? 'checked' : '')} ${brut(G.admin ? '' : 'disabled')}><span></span></label></td>
           <td class="fleches">${G.admin ? brut('<button class="icone" data-a="monter" title="Monter">↑</button><button class="icone" data-a="plus-art" title="Plus d\'options">⋯</button>') : ''}</td>
         </tr>`)}</tbody>
@@ -129,6 +131,12 @@ function vueCarte() {
   </div>`;
 }
 const dernierTaux = () => Number(G.arts.filter(a => a.categorie_id === G.catSel).slice(-1)[0]?.tva ?? 10);
+// Postes où un produit peut être envoyé (+ « Aucune ») ; garde le poste actuel même s'il a été retiré
+function destinations(actuel) {
+  if (!G.postes) return DESTINATIONS;
+  const d = Object.fromEntries(G.postes.filter(p => p.actif || p.code === actuel).map(p => [p.code, p.nom]));
+  return { ...d, aucune: 'Aucune' };
+}
 const derniereDest = () => G.arts.filter(a => a.categorie_id === G.catSel).slice(-1)[0]?.destination ?? 'cuisine';
 const lirePrix = v => { const n = Number(String(v).replace(/\s|€/g, '').replace(',', '.')); return Number.isFinite(n) && n >= 0 ? arrondi(n) : null; };
 
@@ -538,14 +546,16 @@ async function vueReglages() {
   <form class="bloc" id="f-imp"><h2>Imprimantes et tiroir</h2>
     <p class="muted small">Imprimantes Epson réseau compatibles ePOS (ex. TM-m30III, TM-T20IV-L). Indique leur adresse IP fixe. Le tiroir-caisse se branche sur l'imprimante de la salle. Sans imprimante salle, la note passe par l'impression AirPrint de l'iPad.</p>
     <div class="row"><label>Salle (notes + tiroir)<input name="ticket" value="${imp.ticket || ''}" placeholder="192.168.1.50" ${brut(dis)}></label>
-      <label>Cuisine<input name="cuisine" value="${imp.cuisine || ''}" placeholder="192.168.1.51" ${brut(dis)}></label>
-      <label>Bar<input name="bar" value="${imp.bar || ''}" placeholder="192.168.1.52" ${brut(dis)}></label></div>
+      ${postesImpression().map((p, i) => html`<label>${p.nom}<input name="imp-${p.code}" data-poste="${p.code}" value="${imp[p.code] || ''}" placeholder="192.168.1.${51 + i}" ${brut(dis)}></label>`)}</div>
+    <p class="muted small">Un poste sans imprimante reçoit ses bons uniquement sur l'écran cuisine (<code>cuisine.html</code>).</p>
     <div class="row"><label class="check"><input type="checkbox" name="https" ${brut(imp.https !== false ? 'checked' : '')} ${brut(dis)}> Connexion sécurisée (HTTPS) — nécessaire depuis la caisse en ligne</label>
       <label>Largeur du papier<select name="largeur" ${brut(dis)}><option value="48" ${brut(Number(imp.largeur || 48) === 48 ? 'selected' : '')}>80 mm</option><option value="32" ${brut(Number(imp.largeur) === 32 ? 'selected' : '')}>58 mm</option></select></label></div>
     <div class="actions gauche">${G.admin ? brut('<button class="btn primary">Enregistrer</button>') : ''}
-      <button type="button" class="btn" data-test="ticket">Test salle</button><button type="button" class="btn" data-test="cuisine">Test cuisine</button><button type="button" class="btn" data-test="bar">Test bar</button></div>
+      <button type="button" class="btn" data-test="ticket">Test salle</button>${postesImpression().map(p => html`<button type="button" class="btn" data-test="${p.code}">Test ${p.nom.toLowerCase()}</button>`)}</div>
     <p class="muted small">Première fois sur un iPad : ouvre <code>https://adresse-de-l-imprimante</code> dans Safari et accepte le certificat, sinon l'impression sera refusée.</p>
   </form>
+
+  ${blocPostes(dis)}
 
   ${G.admin ? html`<form class="bloc" id="f-fid"><h2>Liaison Les Fidèles du Bistrot</h2>
     <p class="muted small">Relie la caisse à l'appli fidélité : scan de la carte client, points crédités à chaque encaissement (retirés en cas d'avoir), café de l'abonnement et cadeaux offerts sur la note.</p>
@@ -573,8 +583,10 @@ async function vueReglages() {
   };
   document.getElementById('f-imp').onsubmit = async e => {
     e.preventDefault(); const f = e.target;
-    await enregistrerParams({ imprimantes: { ticket: f.ticket.value.trim(), cuisine: f.cuisine.value.trim(), bar: f.bar.value.trim(), https: f.https.checked, largeur: Number(f.largeur.value) } });
+    const postes = Object.fromEntries([...f.querySelectorAll('[data-poste]')].map(i => [i.dataset.poste, i.value.trim()]));
+    await enregistrerParams({ imprimantes: { ...(G.params.imprimantes || {}), ...postes, ticket: f.ticket.value.trim(), https: f.https.checked, largeur: Number(f.largeur.value) } });
   };
+  brancherPostes();
   const ff = document.getElementById('f-fid');
   if (ff) {
     ff.onsubmit = async e => {
@@ -589,6 +601,57 @@ async function vueReglages() {
       toast(data?.ok ? `Liaison OK ✓ (${data.points_par_euro} pt par euro)` : `Échec : ${data?.message || 'inconnu'}`, data?.ok ? '' : 'err');
     };
   }
+}
+
+// ------------------------------------------------------------------ Postes de production (Cuisine, Bar, Cave…)
+const postesImpression = () => (G.postes || [{ code: 'cuisine', nom: 'Cuisine', actif: true }, { code: 'bar', nom: 'Bar', actif: true }]).filter(p => p.actif);
+
+function blocPostes(dis) {
+  if (!G.postes) return html`<section class="bloc"><h2>Postes de production</h2><p class="muted small">Exécute <code>supabase/caisse_v11.sql</code> pour créer d'autres postes (Cave, Pizza…) et utiliser l'écran cuisine.</p></section>`;
+  const nb = code => G.arts.filter(a => a.destination === code && a.actif !== false).length;
+  return html`<section class="bloc" id="b-postes"><h2>Postes de production</h2>
+    <p class="muted small">Chaque produit part vers un poste à l'envoi : bon imprimé si le poste a une imprimante, et affiché sur l'écran cuisine
+      (<a href="cuisine.html">cuisine.html</a>, sur une tablette autorisée avec un code d'appairage).</p>
+    <table class="tableau compact"><thead><tr><th>Poste</th><th>Couleur</th><th>Produits</th><th></th></tr></thead><tbody>
+    ${G.postes.map(p => html`<tr class="${p.actif ? '' : 'archive'}"><td><input data-poste-nom="${p.id}" value="${p.nom}" maxlength="20" ${brut(dis)}></td>
+      <td><input type="color" data-poste-couleur="${p.id}" value="${p.couleur}" ${brut(dis)}></td><td>${nb(p.code)}</td>
+      <td>${G.admin ? (p.actif ? html`<button class="btn petit" data-poste-actif="${p.id}" data-v="0">Retirer</button>` : html`<button class="btn petit" data-poste-actif="${p.id}" data-v="1">Remettre</button>`) : ''}</td></tr>`)}
+    </tbody></table>
+    ${G.admin ? brut('<div class="actions gauche"><button class="btn" data-a="poste-ajouter">＋ Ajouter un poste</button></div>') : ''}
+  </section>`;
+}
+
+function brancherPostes() {
+  const b = document.getElementById('b-postes'); if (!b || !G.admin) return;
+  const maj = async (id, v) => {
+    try { check(await sb.from('caisse_postes').update(v).eq('id', id)); await charger(); toast('Enregistré ✓'); vueReglages(); }
+    catch (e) { toast(e.message, 'err'); }
+  };
+  b.addEventListener('change', e => {
+    const t = e.target;
+    if (t.dataset.posteNom) { const nom = t.value.trim(); if (nom) maj(t.dataset.posteNom, { nom }); }
+    if (t.dataset.posteCouleur) maj(t.dataset.posteCouleur, { couleur: t.value });
+  });
+  b.addEventListener('click', async e => {
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.posteActif) {
+      const p = G.postes.find(x => x.id === t.dataset.posteActif);
+      const n = G.arts.filter(a => a.destination === p.code && a.actif !== false).length;
+      if (t.dataset.v === '0' && n) return toast(`${n} produit(s) partent encore vers « ${p.nom} » : change-les d'abord dans la carte.`, 'err');
+      return maj(p.id, { actif: t.dataset.v === '1' });
+    }
+    if (t.dataset.a === 'poste-ajouter') {
+      const nom = await demander('Nom du poste (ex. Cave, Pizza, Pâtisserie)', { ok: 'Ajouter', obligatoire: true });
+      if (!nom) return;
+      let code = nom.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 20) || 'poste';
+      if (['aucune', 'ticket'].includes(code)) code += '_1';
+      while (G.postes.some(p => p.code === code)) code = (code.slice(0, 17) + '_' + Math.floor(Math.random() * 99));
+      try {
+        check(await sb.from('caisse_postes').insert({ code, nom: nom.slice(0, 20), ordre: G.postes.length, couleur: '#7b5cc4' }));
+        await charger(); toast(`Poste « ${nom} » ajouté ✓`); vueReglages();
+      } catch (e) { toast(e.message, 'err'); }
+    }
+  });
 }
 
 async function enregistrerParams(v) {
