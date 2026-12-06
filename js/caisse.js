@@ -137,7 +137,7 @@ const vueErreur = () => html`<div class="centre carte-msg"><h2>Caisse indisponib
 function vueAppairage() {
   return html`<div class="centre"><form class="carte-msg" id="f-appairage">
     <div class="logo">C</div><h2>Autoriser cet appareil</h2>
-    <p class="muted">Sur l'ordinateur, dans l'espace gérant (Réglages › Appareils), crée un code d'appairage puis tape-le ici.</p>
+    <p class="muted">Dans l'espace gérant, onglet <b>📱 Appareils</b> › « Créer un code » (sur téléphone : bouton « Autoriser un autre appareil »), puis tape le code ici.</p>
     <input name="code" placeholder="Code à 8 caractères" autocapitalize="characters" autocomplete="off" maxlength="12" required class="code-input">
     <button class="btn primary grand">Autoriser</button>
     <p class="erreur" id="err-appairage"></p>

@@ -27,7 +27,7 @@ Logiciel de caisse maison du Bistrot, sur le modèle de L'Addition : appli web i
 1. **Base** : dans Supabase (projet de Schedule) › SQL Editor, exécuter `supabase/caisse_v1.sql` puis `supabase/caisse_v2.sql`. Schedule doit être à jour (v15).
 2. **Fichiers** : GitHub Pages (ce dépôt). Paramètres dans `js/config.js`.
 3. **Espace gérant** : se connecter avec le compte de Schedule, remplir Réglages (mentions légales), créer la carte et les tables.
-4. **iPad maître** : Réglages › Appareils › « Utiliser cet appareil comme caisse ». **Téléphones** : « Autoriser un autre appareil (code) », puis taper le code sur le téléphone. Installer ensuite l'appli sur l'écran d'accueil.
+4. **Appareils** : onglet **📱 Appareils** de l'espace gérant › « Créer un code », puis taper le code sur le téléphone ou l'iPad (sur téléphone, l'espace gérant affiche un bouton « Autoriser un autre appareil (code) »). Pour l'ordinateur lui-même : « Utiliser cet ordinateur comme caisse ». Installer ensuite l'appli sur l'écran d'accueil.
 
 ## Matériel conseillé
 - Imprimantes thermiques **Epson réseau compatibles ePOS** (ex. TM-m30III en salle, TM-T20IV-L ou TM-m30III en cuisine et au bar), adresse IP fixe. Impression directe depuis l'iPad, sans pilote.
