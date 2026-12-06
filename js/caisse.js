@@ -26,6 +26,8 @@ const S = {
   salle: localStorage.getItem('caisse-salle'),
   vue: 'chargement',
   reglesCmd: {},       // tickets déjà réglés par commande pendant la session (colonne de droite de l'encaissement)
+  postes: [{ code: 'cuisine', nom: 'Cuisine' }, { code: 'bar', nom: 'Bar' }],  // postes de production (Cuisine, Bar, Cave…)
+  prets: [],           // bons marqués « prêts » sur l'écran cuisine, à servir
 };
 // Droits du profil connecté (Administrateur, Directeur, Manager, Serveur — réglables dans « Profils »)
 const DROITS_RESPONSABLE = ['encaisser', 'transferer', 'remise', 'annuler_envoye', 'autoriser', 'avoir', 'tiroir', 'rapport_x', 'profils'];
@@ -73,6 +75,7 @@ async function demarrer() {
   catch (e) { S.vue = 'erreur'; S.erreur = e.message; return rendre(); }
   if (!S.init) return oublierAppareil();
   S.init.salles ||= []; S.init.decors ||= []; S.init.options ||= [];
+  try { const p = await rpc('caisse_postes', { p_token: S.jeton }); if (p?.length) S.postes = p; } catch {}  // base pas encore en v11 : Cuisine et Bar
   if (!ongletsSalles().some(o => o.id === S.salle)) S.salle = ongletsSalles()[0]?.id || null;
   if (S.op) { S.vue = 'salle'; await chargerDroits(); await rafraichir(); } else { S.vue = 'equipe'; rendre(); }
 }
@@ -88,6 +91,7 @@ async function rechargerCarte() {
 
 async function rafraichir() {
   chargerStockArticles();
+  chargerPrets();
   try {
     const e = await appel('caisse_etat');
     S.commandes = e.commandes;
@@ -149,6 +153,7 @@ function topbar(titre = '') {
   return html`<header class="topbar">
     <div class="brand"><span class="logo sm">C</span><div><strong>${params().enseigne || 'Le Bistrot'}</strong><small>${titre || S.init?.appareil || ''}</small></div></div>
     <div class="outils">
+      ${S.prets.length ? html`<button class="btn-top prets" data-a="prets">🔔<span>${S.prets.length} prêt${S.prets.length > 1 ? 's' : ''}</span></button>` : ''}
       <button class="btn-top" data-a="tickets">🧾<span>Tickets</span></button>
       ${brut(peut('tiroir') ? '<button class="btn-top" data-a="tiroir">💶<span>Tiroir</span></button>' : '')}
       ${brut(peut('rapport_x') ? '<button class="btn-top" data-a="rapport-x">📊<span>Rapport X</span></button>' : '')}
@@ -952,7 +957,7 @@ function ficheProduit(a, C, catDefaut) {
           <label class="fp-prix">Prix TTC<input id="fp-prix" inputmode="decimal" value="${v.prix}" placeholder="0,00"></label></div>
         <h3>TVA</h3><div class="segment">${[10, 20, 5.5, 2.1, 0].map(t => html`<button class="${v.tva === t ? 'actif' : ''}" data-tva="${t}">${String(t).replace('.', ',')} %</button>`)}</div>
         <p class="muted small">10 % : nourriture et boissons sans alcool sur place · 20 % : boissons alcoolisées · 5,5 % : à emporter (hors alcool)</p>
-        <h3>Envoyé en</h3><div class="segment">${Object.entries({ cuisine: '🍳 Cuisine', bar: '🍸 Bar', aucune: 'Nulle part' }).map(([k, l]) => html`<button class="${v.destination === k ? 'actif' : ''}" data-dest="${k}">${l}</button>`)}</div>
+        <h3>Envoyé en</h3><div class="segment">${[...S.postes.map(p => [p.code, p.nom]), ['aucune', 'Nulle part']].map(([k, l]) => html`<button class="${v.destination === k ? 'actif' : ''}" data-dest="${k}">${l}</button>`)}</div>
         <h3>Catégorie</h3><div class="fp-cats">${C.categories.map(k => html`<button class="puce ${v.categorie === k.id ? 'actif' : ''}" data-cat="${k.id}">${k.nom}</button>`)}</div>
         <h3>Couleur du bouton</h3><div class="fp-couleurs"><button class="pastille ${v.couleur ? '' : 'actif'} auto" data-coul="">auto</button>${COULEURS.map(c => html`<button class="pastille ${v.couleur === c ? 'actif' : ''}" data-coul="${c}" style="background:${c}"></button>`)}</div>
         <h3>Stock</h3>
@@ -1294,10 +1299,12 @@ async function infosCommande() {
 }
 
 // ------------------------------------------------------------------ Envoi, réclame, addition
+const nomPoste = code => S.postes.find(p => p.code === code)?.nom || code;
+
 async function imprimerBons(bons, base) {
   const erreurs = [];
   for (const [dest, lignes] of Object.entries(bons || {})) {
-    const doc = docBon(dest, { ...base, lignes });
+    const doc = docBon(dest, { ...base, lignes, poste: nomPoste(dest) });
     const res = await imprimer(dest, doc, imprimantes());
     if (!res.ok && !res.absente) erreurs.push({ dest, doc, message: res.message });
   }
@@ -1947,6 +1954,7 @@ app.addEventListener('click', async e => {
   if (a === 'fermeture') fermetureCaisse();
   if (a === 'editeur-carte') editeurCarte();
   if (a === 'stock') ecranStock();
+  if (a === 'prets') ecranPrets();
 });
 
 app.addEventListener('input', e => {
@@ -1971,6 +1979,49 @@ app.addEventListener('submit', async e => {
     demarrer();
   } catch (ex) { err.textContent = ex.message; }
 });
+
+// ------------------------------------------------------------------ Bons prêts (écran cuisine) : à servir
+async function chargerPrets() {
+  if (!S.op) return;
+  let prets;
+  try { prets = await appel('caisse_prets'); } catch { return; }   // base pas encore en v11 : rien à afficher
+  const nouveaux = prets.filter(b => !S.prets.some(x => x.id === b.id));
+  const avant = S.prets.length; S.prets = prets;
+  if (nouveaux.length) {
+    toast(`🔔 Prêt : ${nouveaux.map(b => (b.table === 'Comptoir' ? 'Comptoir' : 'T ' + b.table) + ' (' + nomPoste(b.poste) + ')').join(', ')}`);
+    if (navigator.vibrate) navigator.vibrate([60, 60, 60]);
+  }
+  if (avant !== prets.length || nouveaux.length) {
+    rendreBarre();
+    document.querySelector('.modale-prets')?.dispatchEvent(new Event('maj'));
+  }
+}
+
+function ecranPrets() {
+  const m = modale('<div class="modale-prets"></div>', { large: true });
+  const zone = m.querySelector('.modale-prets');
+  const dessiner = () => {
+    zone.innerHTML = html`<h2>Prêts à servir</h2>
+      ${S.prets.length ? '' : brut('<p class="muted">Rien à servir pour l\'instant.</p>')}
+      <div class="prets-liste">${S.prets.map(b => html`<div class="pret-bon">
+        <div><strong>${b.table === 'Comptoir' ? 'Comptoir' : 'Table ' + b.table}</strong> <span class="muted small">· ${nomPoste(b.poste)} · prêt à ${heure(b.pret_le)}${b.serveur ? ' · ' + b.serveur : ''}</span>
+          <p class="small">${b.lignes.map(l => `${l.quantite} × ${l.libelle}`).join(', ')}</p></div>
+        <button class="btn primary" data-servi="${b.id}">Servi ✓</button></div>`)}</div>
+      <div class="actions"><a class="btn ghost" href="cuisine.html">🍳 Ouvrir l'écran cuisine</a><button class="btn" data-fermer>Fermer</button></div>`;
+  };
+  dessiner();
+  zone.addEventListener('maj', dessiner);
+  zone.addEventListener('click', async e => {
+    const b = e.target.closest('[data-servi]'); if (!b) return;
+    try { S.prets = await appel('caisse_bon_servi', { p_bon: b.dataset.servi }); dessiner(); chargerPrets(); rendreBarre(); }
+    catch (err) { toast(err.message, 'err'); }
+  });
+}
+function rendreBarre() {
+  const barre = app.querySelector('.topbar'); if (!barre) return;
+  const tpl = document.createElement('template'); tpl.innerHTML = String(topbar()); barre.replaceWith(tpl.content);
+}
+setInterval(chargerPrets, 10000);
 
 // Actualisation régulière (commandes prises sur les autres appareils, minuteurs des tables)
 setInterval(() => { if (S.op && S.vue === 'salle' && !document.querySelector('.modale-fond')) rafraichir(); }, 15000);

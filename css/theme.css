@@ -142,3 +142,11 @@ em.pl { background: var(--ciel); color: var(--bleu); border-radius: 6px; }
 body.glisse-en-cours, body.glisse-en-cours * { cursor: grabbing !important; }
 .astuce { font-size: .78rem; color: var(--gris); background: var(--papier); border-radius: var(--r-sm); padding: .55rem .7rem; margin: 0; line-height: 1.35; }
 .diviser-libre input, .diviser input { width: 92px; padding: .45rem .6rem; border-radius: 999px; text-align: center; }
+
+/* Bons prêts en cuisine (bouton 🔔 de la barre) */
+.btn-top.prets { background: var(--ok); color: #fff; animation: pret-pulse 1.6s ease-in-out infinite; }
+.btn-top.prets span { display: inline !important; }
+@keyframes pret-pulse { 50% { box-shadow: 0 0 0 6px rgba(62,142,99,.25); } }
+.prets-liste { display: grid; gap: .6rem; margin: .8rem 0; max-height: 60vh; overflow-y: auto; }
+.pret-bon { display: flex; gap: .8rem; align-items: center; justify-content: space-between; padding: .7rem .9rem; border: 1px solid var(--ligne); border-radius: var(--r-sm); background: var(--papier); }
+.pret-bon p { margin: .25rem 0 0; }

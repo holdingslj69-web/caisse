@@ -1,0 +1,57 @@
+/* =====================================================================
+   Écran cuisine / bar : gros caractères, lisible à 2 mètres, mode sombre par défaut
+   ===================================================================== */
+body.kds { --fond: var(--creme); --carte: #fff; --texte: var(--encre); --doux: var(--gris); --trait: var(--ligne);
+  min-height: 100vh; background: var(--fond); color: var(--texte); }
+body.kds.sombre { --fond: #15171b; --carte: #23262d; --texte: #f2f2f2; --doux: #a3a8b3; --trait: #363a43; color-scheme: dark; }
+body.kds.sombre .carte-msg { background: var(--carte); border-color: var(--trait); color: var(--texte); }
+body.kds.sombre .btn { background: #2e323a; border-color: var(--trait); color: var(--texte); }
+body.kds.sombre .btn.primary { background: var(--vert); border-color: var(--vert); color: #fff; }
+body.kds.sombre .puce { background: #2e323a; border-color: var(--trait); color: var(--texte); }
+body.kds.sombre .puce.actif { background: #2f5a4c; color: #fff; border-color: #2f5a4c; }
+
+.kds-tete { position: sticky; top: 0; z-index: 2; background: var(--fond); display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; padding: .6rem .9rem; border-bottom: 1px solid var(--trait);
+  padding-top: max(.6rem, env(safe-area-inset-top)); }
+.kds-postes, .kds-outils { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
+.kds-postes .puce, .kds-outils .puce { padding: .55rem .95rem; font-size: 1rem; border: 1px solid var(--trait); cursor: pointer; font: inherit; font-weight: 600; }
+.kds-postes .puce[style] { box-shadow: inset 4px 0 0 var(--c); }
+.kds-compteurs { display: flex; gap: .4rem; margin-left: auto; }
+.kc { padding: .35rem .7rem; border-radius: 999px; font-weight: 700; font-size: .9rem; }
+.kc.a_faire { background: #fde9de; color: #8a3c1d; } .kc.en_cours { background: #fbf3d6; color: #6e5410; } .kc.pret { background: #e4f3ec; color: #24604c; }
+.kds-heure { font-size: 1.3rem; font-variant-numeric: tabular-nums; margin-left: .3rem; }
+.kds-hors { background: var(--err); color: #fff; text-align: center; padding: .5rem; font-weight: 600; }
+
+/* Les bons se rangent du plus ancien (en haut à gauche) au plus récent */
+body.kds { overflow: auto; }
+.kds-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .8rem; padding: .8rem; align-items: start; }
+.kds-vide { grid-column: 1 / -1; text-align: center; color: var(--doux); font-size: 1.3rem; margin-top: 20vh; }
+
+.bon { background: var(--carte); border-radius: 18px; border: 2px solid var(--trait); display: flex; flex-direction: column; overflow: hidden; }
+.bon > header { display: flex; justify-content: space-between; align-items: center; padding: .6rem .8rem; background: var(--c); color: #fff; }
+.bon > header small { margin-left: .4rem; opacity: .9; font-size: .9rem; }
+.bon-table { font-size: 1.6rem; }
+.bon-temps { text-align: right; line-height: 1.1; } .bon-temps b { display: block; font-size: 1.15rem; } .bon-temps small { opacity: .85; margin: 0; }
+.bon-sous { display: flex; justify-content: space-between; padding: .3rem .8rem; color: var(--doux); font-size: .9rem; border-bottom: 1px solid var(--trait); }
+.bon-type { padding: .4rem .8rem; font-weight: 800; letter-spacing: .03em; background: #fbf3d6; color: #6e5410; }
+.type-annulation .bon-type { background: #fbe5ec; color: #a3283b; }
+.type-annulation .bon-ligne b { text-decoration: line-through; }
+.type-reclame .bon-type { background: #eee8fa; color: #5b3fa6; }
+.bon-lignes { list-style: none; margin: 0; padding: .3rem 0; flex: 1; }
+.bon-suite { padding: .35rem .8rem .1rem; font-size: .8rem; font-weight: 800; text-transform: uppercase; color: var(--doux); letter-spacing: .05em; }
+.bon-ligne { display: flex; gap: .6rem; padding: .45rem .8rem; cursor: pointer; font-size: 1.15rem; align-items: flex-start; }
+.bon-ligne .q { font-weight: 800; min-width: 1.6em; text-align: right; }
+.bon-ligne small { display: block; font-size: .95rem; font-weight: 600; }
+.bon-ligne .k-opt { color: var(--bleu); } .bon-ligne .k-note { color: var(--terre); } .bon-ligne .k-info { color: var(--doux); }
+.bon-ligne.fait { opacity: .4; } .bon-ligne.fait b { text-decoration: line-through; }
+.bon-ligne.attente { opacity: .55; font-style: italic; }
+.bon > footer { display: flex; gap: .5rem; padding: .6rem; border-top: 1px solid var(--trait); }
+.bon > footer .btn.grand { flex: 1; font-size: 1.15rem; padding: .9rem; }
+
+/* États et retards */
+.bon.en_cours { border-color: var(--ambre); }
+.bon.pret { border-color: var(--ok); } .bon.pret > header { filter: saturate(.6); }
+.bon.pret footer .btn.primary { background: #2e323a; border-color: var(--ok); color: var(--ok); }
+body.kds:not(.sombre) .bon.pret footer .btn.primary { background: #fff; }
+.bon.en-retard .bon-temps b { color: #ffe7a3; }
+.bon.tres-en-retard { box-shadow: 0 0 0 3px var(--err); }
+.bon.tres-en-retard .bon-temps b { color: #fff; background: var(--err); border-radius: 8px; padding: 0 .35rem; }
