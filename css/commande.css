@@ -271,3 +271,43 @@
 .coche { width: 34px; height: 34px; border-radius: 10px; border: 2px solid var(--ligne); background: #fff; font: inherit; font-weight: 800; color: #fff; cursor: pointer; }
 .coche.oui { background: var(--vert); border-color: var(--vert); }
 .coche:disabled { opacity: .55; cursor: default; }
+
+/* ---------------------------------------------------------------- Fermeture de caisse */
+.ferm-etapes { display: flex; gap: .3rem; list-style: none; margin: 0; padding: 0; flex-wrap: wrap; }
+.ferm-etapes li { display: flex; align-items: center; gap: .35rem; padding: .35rem .7rem; border-radius: 999px; font-size: .82rem; font-weight: 600; color: var(--gris); }
+.ferm-etapes li i { font-style: normal; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--creme); font-size: .75rem; }
+.ferm-etapes li.actif { background: var(--menthe); color: var(--vert); } .ferm-etapes li.actif i { background: var(--vert); color: #fff; }
+.ferm-etapes li.fait i { background: var(--vert-2); color: #fff; }
+.ferm-corps { flex: 1; min-height: 0; overflow-y: auto; padding: 1rem; }
+.ferm-corps.occupe { opacity: .6; pointer-events: none; }
+.ferm-carte { max-width: 900px; margin: 0 auto; background: #fff; border-radius: 20px; box-shadow: var(--ombre); padding: 1.3rem; display: grid; gap: 1rem; }
+.ferm-pied { display: flex; gap: .6rem; padding: .8rem 1rem; padding-bottom: max(.8rem, env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--ligne); }
+.ferm-pied .espace { flex: 1; }
+.ferm-resume { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: .7rem; }
+.ferm-resume > div { background: var(--creme); border-radius: 16px; padding: .9rem 1rem; display: grid; }
+.ferm-resume small { color: var(--gris); } .ferm-resume b { font-size: 1.6rem; }
+.ferm-alerte { background: var(--peche); border-radius: 16px; padding: .9rem 1.1rem; }
+.ferm-alerte p { margin: .3rem 0; } .ferm-alerte ul { margin: .3rem 0 0; padding-left: 1.2rem; }
+.ferm-ok { background: var(--menthe); color: var(--vert); border-radius: 16px; padding: .9rem 1.1rem; font-weight: 700; margin: 0; }
+.bandeau-info { background: var(--ciel); border-radius: 12px; padding: .6rem .9rem; margin: 0; }
+.ferm-ligne { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .7rem; align-items: end; }
+.ferm-mode { justify-self: start; }
+.billets-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .55rem; }
+.billet { border-radius: 16px; padding: .6rem; display: grid; gap: .35rem; justify-items: center; border: 1px solid var(--ligne); }
+.billet.papier { background: #f3f8f4; } .billet.piece { background: #fbf6ea; }
+.billet .valeur { font-weight: 800; font-size: 1.05rem; }
+.billet input { width: 56px; text-align: center; font-size: 1.15rem; font-weight: 700; padding: .35rem .2rem; }
+.billet small { color: var(--gris); min-height: 1em; }
+.ferm-soustotal, .ferm-banque { display: flex; justify-content: space-between; align-items: baseline; background: var(--creme); border-radius: 16px; padding: .9rem 1.1rem; }
+.ferm-soustotal b, .ferm-banque b { font-size: 1.6rem; }
+.ferm-banque { flex-direction: column; } 
+.ferm-total input { font-size: 1.6rem; font-weight: 700; max-width: 260px; }
+.ferm-modes { display: grid; gap: .6rem; }
+.ferm-mode-ligne { display: grid; grid-template-columns: 1fr 200px; align-items: center; gap: 1rem; font-weight: 600; color: var(--encre); font-size: 1.02rem; }
+.ferm-mode-ligne input { font-size: 1.3rem; font-weight: 700; text-align: right; }
+.ferm-tableau { width: 100%; border-collapse: collapse; font-size: 1.05rem; }
+.ferm-tableau th { text-align: right; color: var(--gris); font-size: .8rem; text-transform: uppercase; padding: .4rem; }
+.ferm-tableau td { padding: .7rem .4rem; border-top: 1px solid #f2eee7; text-align: right; font-variant-numeric: tabular-nums; }
+.ferm-tableau td:first-child { text-align: left; font-weight: 600; }
+.ferm-tableau td.ok { color: var(--ok); font-weight: 800; } .ferm-tableau td.plus { color: var(--bleu); font-weight: 800; } .ferm-tableau td.moins { color: var(--err); font-weight: 800; }
+@media (max-width: 760px) { .ferm-etapes li:not(.actif) { display: none; } .ferm-resume { grid-template-columns: 1fr 1fr; } .ferm-resume > div:first-child { grid-column: 1 / -1; } .ferm-mode-ligne { grid-template-columns: 1fr; } }

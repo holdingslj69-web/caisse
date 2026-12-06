@@ -3,7 +3,7 @@
 // L'appareil est autorisé une fois par le gérant ; chaque serveur s'identifie avec son code (le même que la pointeuse).
 import { CONFIG } from './config.js';
 import { rpc, eur, nb2, arrondi, heure, esc, html, brut, toast, modale, demander, confirmer, MODES, enregistrerSW } from './outils.js';
-import { imprimer, ouvrirTiroir, docTicket, docBon, docAnnulation, docAnnulationSignee, docRapport, docAddition, nomSuite, versHtml } from './impression.js';
+import { imprimer, ouvrirTiroir, docTicket, docBon, docAnnulation, docAnnulationSignee, docFermeture, VALEURS_ESPECES, docRapport, docAddition, nomSuite, versHtml } from './impression.js';
 
 const app = document.getElementById('app');
 const S = {
@@ -142,6 +142,7 @@ function topbar(titre = '') {
       <button class="btn-top" data-a="tickets">🧾<span>Tickets</span></button>
       ${brut(peut('tiroir') ? '<button class="btn-top" data-a="tiroir">💶<span>Tiroir</span></button>' : '')}
       ${brut(peut('rapport_x') ? '<button class="btn-top" data-a="rapport-x">📊<span>Rapport X</span></button>' : '')}
+      ${brut(peut('fermeture') ? '<button class="btn-top" data-a="fermeture">🌙<span>Fermeture</span></button>' : '')}
       ${brut(peut('profils') ? '<button class="btn-top" data-a="profils">👥<span>Profils</span></button>' : '')}
       <button class="btn-top moi" data-a="verrouiller">🔒<span>${S.moi?.prenom || ''}</span></button>
     </div>
@@ -680,6 +681,139 @@ async function demanderAutorisation(droit, quoi) {
       if (b.dataset.n != null && code.length < 4) { code += b.dataset.n; maj(); if (code.length === 4) valider(); }
       if (b.hasAttribute('data-eff')) { code = code.slice(0, -1); maj(); }
     });
+  });
+}
+
+// ------------------------------------------------------------------ Fermeture de caisse (fin de journée, façon L'Addition)
+// 1. Avant de fermer (tables ouvertes)  2. Compter le tiroir (à l'aveugle)  3. Les autres paiements  4. Résultat et validation
+async function fermetureCaisse() {
+  let prep;
+  try { prep = await appel('caisse_fermeture_preparer'); } catch (e) { return toast(e.message, 'err'); }
+  const tot = prep.totaux || {};
+  const F = { etape: 1, fond: String(prep.fond_initial ?? 0), billets: {}, totalDirect: '', modeTotal: false, sorties: '', sortiesLib: '',
+    compte: { cb: '', titre_resto: '', cheque: '', autre: '' }, fondLaisse: null, commentaire: '', occupe: false };
+  const num = v => Number(String(v ?? '').replace(',', '.').replace(/[^\d.]/g, '')) || 0;
+  const especesComptees = () => F.modeTotal ? num(F.totalDirect) : VALEURS_ESPECES.reduce((t, v) => t + Number(v) * (F.billets[v] || 0), 0);
+  const regl = m => Number(tot.reglements?.[m] || 0);
+  const theo = m => m === 'especes' ? arrondi(num(F.fond) + regl('especes') - num(F.sorties)) : regl(m);
+  const compte = m => m === 'especes' ? arrondi(especesComptees()) : (F.compte[m] === '' ? regl(m) : num(F.compte[m]));
+  const modesUtiles = ['cb', 'titre_resto', 'cheque', 'autre'].filter(m => regl(m) || F.compte[m] !== '' || m !== 'autre');
+  const fond = document.createElement('div'); fond.className = 'enc3-fond ferm-fond'; document.body.appendChild(fond);
+  const fermer = () => fond.remove();
+  const etapes = ['Avant de fermer', 'Compter le tiroir', 'Les autres paiements', 'Résultat'];
+
+  const dessiner = () => {
+    const defil = fond.querySelector('.ferm-corps')?.scrollTop || 0;
+    const e = F.etape;
+    let corps = '';
+    if (e === 1) corps = html`
+      <div class="ferm-resume"><div><small>Chiffre d'affaires du jour</small><b>${eur(tot.total_ttc)}</b></div>
+        <div><small>Tickets</small><b>${tot.nb_tickets || 0}</b></div><div><small>Couverts</small><b>${tot.couverts || 0}</b></div></div>
+      ${prep.deja_aujourdhui ? html`<p class="bandeau-info">Déjà ${prep.deja_aujourdhui} fermeture(s) aujourd'hui : celle-ci reprend toute la journée.</p>` : ''}
+      ${prep.tables_ouvertes.length ? html`<div class="ferm-alerte"><b>⚠️ ${prep.tables_ouvertes.length} table(s) encore ouverte(s)</b>
+          <p>Encaisse-les avant de fermer : elles ne sont pas dans le chiffre du jour.</p>
+          <ul>${prep.tables_ouvertes.map(t => html`<li>${/^\d/.test(t.nom) ? 'Table ' + t.nom : t.nom} · ${t.serveur} · <b>${eur(t.total)}</b></li>`)}</ul></div>`
+        : brut('<p class="ferm-ok">✓ Toutes les tables sont encaissées.</p>')}
+      <p class="muted">La fermeture se fait en 3 étapes : tu comptes le tiroir, tu notes le total de la carte bleue, la caisse calcule les écarts et imprime le ticket de fermeture.</p>
+      <button class="lien" data-f="historique">Revoir les dernières fermetures</button>`;
+    if (e === 2) corps = html`
+      <div class="ferm-ligne"><label>Fond de caisse du matin<input data-champ="fond" inputmode="decimal" value="${F.fond}"></label>
+        <label>Sorties d'espèces (achats, avances…)<input data-champ="sorties" inputmode="decimal" placeholder="0" value="${F.sorties}"></label>
+        <label>Pour quoi ?<input data-champ="sortiesLib" maxlength="60" placeholder="ex. pain, glaçons" value="${F.sortiesLib}"></label></div>
+      <div class="segment ferm-mode"><button class="${F.modeTotal ? '' : 'actif'}" data-f="mode-billets">Je compte billet par billet</button><button class="${F.modeTotal ? 'actif' : ''}" data-f="mode-total">Je tape le total</button></div>
+      ${F.modeTotal ? html`<label class="ferm-total">Total des espèces dans le tiroir<input data-champ="totalDirect" inputmode="decimal" value="${F.totalDirect}" placeholder="0,00"></label>`
+        : html`<div class="billets-grille">${VALEURS_ESPECES.map(v => html`<div class="billet ${Number(v) >= 5 ? 'papier' : 'piece'}">
+            <span class="valeur">${nb2(v).replace(',00', '')} €</span>
+            <div class="stepper"><button class="rond petit" data-moins="${v}">−</button><input data-billet="${v}" inputmode="numeric" value="${F.billets[v] || ''}" placeholder="0"><button class="rond petit" data-plus="${v}">+</button></div>
+            <small>${F.billets[v] ? nb2(Number(v) * F.billets[v]) + ' €' : ''}</small></div>`)}</div>`}
+      <div class="ferm-soustotal"><span>Espèces comptées</span><b id="ferm-especes">${eur(especesComptees())}</b></div>`;
+    if (e === 3) corps = html`
+      <p class="muted">Tape les montants lus sur le ticket de fin de journée du terminal CB et ceux que tu as comptés. Laisse vide si c'est exactement le montant de la caisse.</p>
+      <div class="ferm-modes">${modesUtiles.map(m => html`<label class="ferm-mode-ligne"><span>${ICONES_MODES[m]} ${MODES[m]}${m === 'cb' ? ' (total du TPE)' : ''}</span>
+        <input data-compte="${m}" inputmode="decimal" placeholder="${nb2(regl(m))}" value="${F.compte[m]}"></label>`)}</div>`;
+    if (e === 4) {
+      const fl = F.fondLaisse == null ? Math.min(especesComptees(), num(F.fond)) : num(F.fondLaisse);
+      corps = html`
+      <table class="ferm-tableau"><thead><tr><th></th><th>Attendu</th><th>Compté</th><th>Écart</th></tr></thead><tbody>
+        ${['especes', ...modesUtiles].map(m => { const ec = arrondi(compte(m) - theo(m)); return html`<tr><td>${ICONES_MODES[m]} ${MODES[m]}</td><td>${nb2(theo(m))}</td><td>${nb2(compte(m))}</td>
+          <td class="${Math.abs(ec) < 0.01 ? 'ok' : ec > 0 ? 'plus' : 'moins'}">${Math.abs(ec) < 0.01 ? '✓' : (ec > 0 ? '+' : '') + nb2(ec)}</td></tr>`; })}
+      </tbody></table>
+      <div class="ferm-ligne"><label>Fond laissé dans le tiroir pour demain<input data-champ="fondLaisse" inputmode="decimal" value="${F.fondLaisse == null ? nb2(fl) : F.fondLaisse}"></label>
+        <div class="ferm-banque"><small>À remettre en banque</small><b>${eur(Math.max(0, especesComptees() - fl))}</b></div></div>
+      <label>Note (facultatif)<input data-champ="commentaire" maxlength="200" placeholder="ex. écart expliqué : erreur de rendu table 4" value="${F.commentaire}"></label>`;
+    }
+    fond.innerHTML = html`<header class="enc3-tete"><button class="rond" data-f="fermer" aria-label="Fermer">✕</button>
+        <div><h2>🌙 Fermeture de caisse</h2><small class="muted">Journée du ${new Date(prep.jour + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</small></div>
+        <span class="espace"></span>
+        <ol class="ferm-etapes">${etapes.map((x, i) => html`<li class="${i + 1 === e ? 'actif' : i + 1 < e ? 'fait' : ''}"><i>${i + 1 < e ? '✓' : i + 1}</i>${x}</li>`)}</ol></header>
+      <div class="ferm-corps ${F.occupe ? 'occupe' : ''}"><div class="ferm-carte">${brut(corps)}</div></div>
+      <footer class="ferm-pied">${e > 1 ? brut('<button class="btn grand" data-f="prec">‹ Retour</button>') : ''}<span class="espace"></span>
+        ${e < 4 ? html`<button class="btn primary grand" data-f="suiv">${e === 1 && prep.tables_ouvertes.length ? 'Fermer quand même ›' : 'Continuer ›'}</button>`
+          : brut('<button class="btn primary grand" data-f="valider">✓ Valider et imprimer la fermeture</button>')}</footer>`;
+    const c = fond.querySelector('.ferm-corps'); if (c) c.scrollTop = defil;
+  };
+
+  fond.addEventListener('input', e => {
+    const t = e.target;
+    if (t.dataset.champ) F[t.dataset.champ] = t.value;
+    if (t.dataset.compte) F.compte[t.dataset.compte] = t.value;
+    if (t.dataset.billet) {
+      F.billets[t.dataset.billet] = Math.max(0, parseInt(t.value, 10) || 0);
+      t.closest('.billet').querySelector('small').textContent = F.billets[t.dataset.billet] ? nb2(Number(t.dataset.billet) * F.billets[t.dataset.billet]) + ' €' : '';
+    }
+    const st = fond.querySelector('#ferm-especes'); if (st) st.textContent = eur(especesComptees());
+    if (F.etape === 4 && t.dataset.champ === 'fondLaisse') { const b = fond.querySelector('.ferm-banque b'); if (b) b.textContent = eur(Math.max(0, especesComptees() - num(F.fondLaisse))); }
+  });
+  fond.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b || F.occupe) return;
+    const f = b.dataset.f;
+    if (b.dataset.plus) { F.billets[b.dataset.plus] = (F.billets[b.dataset.plus] || 0) + 1; return dessiner(); }
+    if (b.dataset.moins) { F.billets[b.dataset.moins] = Math.max(0, (F.billets[b.dataset.moins] || 0) - 1); return dessiner(); }
+    if (f === 'fermer') {
+      if (F.etape > 1 && !(await confirmer('Abandonner la fermeture ? Rien n\'est enregistré.', { ok: 'Abandonner' }))) return;
+      return fermer();
+    }
+    if (f === 'mode-billets') { F.modeTotal = false; return dessiner(); }
+    if (f === 'mode-total') { F.modeTotal = true; if (!F.totalDirect && especesComptees()) F.totalDirect = nb2(especesComptees()); return dessiner(); }
+    if (f === 'prec') { F.etape--; return dessiner(); }
+    if (f === 'suiv') { F.etape++; return dessiner(); }
+    if (f === 'historique') return historiqueFermetures();
+    if (f === 'valider') {
+      F.occupe = true; dessiner();
+      try {
+        const r = await appel('caisse_fermeture_valider', { p_donnees: {
+          fond_initial: num(F.fond), sorties: num(F.sorties), sorties_libelle: F.sortiesLib,
+          billets: F.modeTotal ? {} : Object.fromEntries(Object.entries(F.billets).filter(([, n]) => n > 0)),
+          especes_total: F.modeTotal ? num(F.totalDirect) : null,
+          compte: Object.fromEntries(Object.entries(F.compte).filter(([, v]) => v !== '').map(([k, v]) => [k, num(v)])),
+          fond_laisse: F.fondLaisse == null ? Math.min(especesComptees(), num(F.fond)) : num(F.fondLaisse), commentaire: F.commentaire } });
+        fermer();
+        const res = await imprimer('ticket', docFermeture(r, params()), imprimantes());
+        if (!res.ok && !res.absente) toast(res.message, 'err');
+        const m = modale(html`<h2>🌙 Caisse fermée</h2><p>Fermeture n°${r.numero} enregistrée.</p>
+          <p class="rendu">À remettre en banque : <strong>${eur(r.remise_banque)}</strong></p>
+          ${Math.abs(Number(r.ecarts.especes)) >= 0.01 ? html`<p class="erreur">Écart espèces : ${Number(r.ecarts.especes) > 0 ? '+' : ''}${nb2(r.ecarts.especes)} €</p>` : brut('<p class="fid-ok">Pas d\'écart sur les espèces ✓</p>')}
+          <div class="actions"><button class="btn" data-reimp>Réimprimer</button><button class="btn primary" data-fermer>Terminer</button></div>`);
+        m.querySelector('[data-reimp]').onclick = () => imprimer('ticket', docFermeture(r, params()), imprimantes());
+      } catch (err) { F.occupe = false; toast(err.message, 'err'); dessiner(); }
+    }
+  });
+  dessiner();
+}
+
+async function historiqueFermetures() {
+  let liste;
+  try { liste = await appel('caisse_fermetures_liste'); } catch (e) { return toast(e.message, 'err'); }
+  const m = modale(html`<h2>Dernières fermetures</h2>
+    <div class="liste-tickets">${liste.length ? liste.map((f, i) => html`<button class="ticket-ligne" data-i="${i}"><span>n°${f.numero}</span><span>${new Date(f.jour + 'T12:00').toLocaleDateString('fr-FR')}</span>
+      <span>${f.employe_nom}</span><span>${Math.abs(Number(f.ecarts.especes)) >= 0.01 ? 'écart ' + nb2(f.ecarts.especes) : '✓'}</span><strong>${eur(f.totaux.total_ttc)}</strong></button>`) : brut('<p class="muted">Aucune fermeture pour l\'instant.</p>')}</div>
+    <div class="actions"><button class="btn" data-fermer>Fermer</button></div>`, { large: true });
+  m.addEventListener('click', e => {
+    const b = e.target.closest('[data-i]'); if (!b) return;
+    const f = liste[Number(b.dataset.i)];
+    const m2 = modale(html`<div class="apercu">${brut(versHtml(docFermeture(f, params())))}</div>
+      <div class="actions"><button class="btn" data-fermer>Fermer</button><button class="btn primary" data-imp>Réimprimer</button></div>`, { large: true });
+    m2.querySelector('[data-imp]').onclick = () => imprimer('ticket', docFermeture(f, params()), imprimantes());
   });
 }
 
@@ -1479,6 +1613,7 @@ app.addEventListener('click', async e => {
   if (a === 'tiroir') tiroir();
   if (a === 'rapport-x') rapportX();
   if (a === 'profils') ecranProfils();
+  if (a === 'fermeture') fermetureCaisse();
 });
 
 app.addEventListener('input', e => {

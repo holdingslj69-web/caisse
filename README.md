@@ -62,3 +62,7 @@ Logiciel de caisse maison du Bistrot, sur le modèle de L'Addition : appli web i
 - **Nouveau fidèle** depuis la note ou l'encaissement : QR vers l'appli fidélité, le client crée sa carte sur son téléphone, on la scanne et les points de la note sont crédités.
 - **Glisser un article vers la gauche** pour le supprimer. Déjà envoyé en cuisine : motif obligatoire, accord d'un responsable (son code) si le profil ne le permet pas, bon d'annulation en cuisine et **ticket à signer** (serveur, qui a annulé, qui a autorisé).
 - **Profils** sur la caisse (bouton 👥) : Administrateur, Directeur, Manager, Serveur, avec des droits cochables par profil, appliqués aussi côté base. Script : `supabase/caisse_v8.sql`.
+
+## Nouveautés v9 : fermeture de caisse
+
+Bouton 🌙 **Fermeture** sur la caisse (droit « Fermer la caisse ») : 1. tables encore ouvertes, 2. comptage du tiroir billet par billet (ou le total), sorties d'espèces, 3. total du TPE, titres-restaurant, chèques, 4. écarts attendu / compté, fond laissé pour demain et somme à remettre en banque. Ticket de fermeture imprimé, fermetures numérotées et non modifiables, réimpression des 30 dernières. Script : `supabase/caisse_v9.sql`.

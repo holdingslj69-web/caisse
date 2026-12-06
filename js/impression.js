@@ -169,6 +169,39 @@ export function docRapport(titre, r, p) {
   return d;
 }
 
+// Ticket de fermeture de caisse (Z de fin de journée) : ventes, comptage du tiroir, écarts, remise en banque
+export const VALEURS_ESPECES = ['500', '200', '100', '50', '20', '10', '5', '2', '1', '0.5', '0.2', '0.1', '0.05', '0.02', '0.01'];
+export function docFermeture(f, p) {
+  const t = f.totaux || {};
+  const d = [...entete(p), sep(), texte(`FERMETURE DE CAISSE N°${f.numero}`, { align: 'center', gras: true, grand: true }),
+    texte(`Journée du ${new Date(f.jour + 'T12:00').toLocaleDateString('fr-FR')}`, { align: 'center' }),
+    texte(`${dateHeure(f.cree_le)} - ${f.employe_nom}${f.appareil_nom ? ' - ' + f.appareil_nom : ''}`, { align: 'center' }), sep(),
+    texte('VENTES', { gras: true }),
+    cols('Tickets', String(t.nb_tickets ?? 0)), cols('Couverts', String(t.couverts ?? 0)),
+    cols('Total TTC', nb2(t.total_ttc), { gras: true }), cols('Total HT', nb2(t.total_ht)), cols('Total TVA', nb2(t.total_tva))];
+  if (Number(t.avoirs_ttc)) d.push(cols('dont avoirs', nb2(t.avoirs_ttc)));
+  if (Number(t.couverts)) d.push(cols('Ticket moyen / couvert', nb2(Number(t.total_ttc) / Number(t.couverts))));
+  for (const v of t.tva || []) d.push(cols(`  TVA ${nb2(v.taux).replace(',00', '')} %`, `HT ${nb2(v.ht)}  TVA ${nb2(v.tva)}`));
+  d.push(sep(), texte('CONTRÔLE DES PAIEMENTS', { gras: true }), cols('', '  Attendu    Compté    Écart'));
+  for (const m of ['especes', 'cb', 'titre_resto', 'cheque', 'autre']) {
+    const a = Number(f.theorique?.[m] || 0), c = Number(f.compte?.[m] || 0), e = Number(f.ecarts?.[m] || 0);
+    if (!a && !c) continue;
+    d.push(cols(MODES[m], `${nb2(a).padStart(8)} ${nb2(c).padStart(9)} ${(Math.abs(e) < 0.01 ? 'ok' : (e > 0 ? '+' : '') + nb2(e)).padStart(8)}`, { gras: Math.abs(e) >= 0.01 }));
+  }
+  d.push(sep(), texte('ESPÈCES', { gras: true }), cols('Fond de caisse du matin', nb2(f.fond_initial)));
+  if (Number(f.sorties)) d.push(cols(`Sorties${f.sorties_libelle ? ' (' + f.sorties_libelle + ')' : ''}`, '-' + nb2(f.sorties)));
+  const billets = Object.entries(f.billets || {}).sort((a, b) => Number(b[0]) - Number(a[0]));
+  for (const [v, n] of billets) d.push(cols(`  ${n} x ${nb2(v).replace(',00', '')} €`, nb2(Number(v) * n)));
+  d.push(cols('Espèces comptées', nb2(f.compte?.especes), { gras: true }), cols('Fond laissé pour demain', nb2(f.fond_laisse)),
+    cols('À REMETTRE EN BANQUE', nb2(f.remise_banque) + ' €', { gras: true, grand: true }));
+  if (Number(f.tables_ouvertes)) d.push(sep(), texte(`Attention : ${f.tables_ouvertes} table(s) encore ouverte(s) à la fermeture.`, { gras: true }));
+  if (f.commentaire) d.push(sep(), texte('Note : ' + f.commentaire));
+  if (f.cumul != null) d.push(sep(), cols('Grand total perpétuel', nb2(f.cumul)));
+  d.push(sep(), texte('Signature :'), vide(), vide(), texte('_'.repeat(30)), vide(),
+    texte('Fermeture enregistrée et non modifiable.', { align: 'center' }));
+  return d;
+}
+
 // ------------------------------------------------------------------ Imprimante Epson (ePOS-Print XML)
 const xml = s => esc(s).replace(/\n/g, '&#10;');
 
