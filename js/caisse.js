@@ -3,7 +3,7 @@
 // L'appareil est autorisé une fois par le gérant ; chaque serveur s'identifie avec son code (le même que la pointeuse).
 import { CONFIG } from './config.js';
 import { rpc, eur, nb2, arrondi, heure, esc, html, brut, toast, modale, demander, confirmer, MODES, enregistrerSW } from './outils.js';
-import { imprimer, ouvrirTiroir, docTicket, docBon, docAnnulation, docAnnulationSignee, docFermeture, VALEURS_ESPECES, docRapport, docAddition, nomSuite, versHtml } from './impression.js';
+import { imprimer, ouvrirTiroir, docTicket, docBon, docAnnulation, docAnnulationSignee, docFermeture, docOuverture, VALEURS_ESPECES, docRapport, docAddition, nomSuite, versHtml } from './impression.js';
 
 const app = document.getElementById('app');
 const S = {
@@ -28,6 +28,7 @@ const S = {
   reglesCmd: {},       // tickets déjà réglés par commande pendant la session (colonne de droite de l'encaissement)
   postes: [{ code: 'cuisine', nom: 'Cuisine' }, { code: 'bar', nom: 'Bar' }],  // postes de production (Cuisine, Bar, Cave…)
   prets: [],           // bons marqués « prêts » sur l'écran cuisine, à servir
+  jour: null,          // écran « Aujourd'hui » : caisse ouverte ?, fond, connectés, chiffres (base v12)
 };
 // Droits du profil connecté (Administrateur, Directeur, Manager, Serveur — réglables dans « Profils »)
 const DROITS_RESPONSABLE = ['encaisser', 'transferer', 'remise', 'annuler_envoye', 'autoriser', 'avoir', 'tiroir', 'rapport_x', 'profils'];
@@ -89,9 +90,15 @@ async function rechargerCarte() {
   await chargerStockArticles();
 }
 
+// État du jour (base v12) ; sans le script v12, rien ne s'affiche et la caisse marche comme avant
+async function chargerJour() {
+  try { S.jour = await appel('caisse_aujourdhui'); } catch { S.jour = null; }
+}
+
 async function rafraichir() {
   chargerStockArticles();
   chargerPrets();
+  await chargerJour();
   try {
     const e = await appel('caisse_etat');
     S.commandes = e.commandes;
@@ -154,6 +161,7 @@ function topbar(titre = '') {
     <div class="brand"><span class="logo sm">C</span><div><strong>${params().enseigne || 'Le Bistrot'}</strong><small>${titre || S.init?.appareil || ''}</small></div></div>
     <div class="outils">
       ${S.prets.length ? html`<button class="btn-top prets" data-a="prets">🔔<span>${S.prets.length} prêt${S.prets.length > 1 ? 's' : ''}</span></button>` : ''}
+      ${S.jour ? html`<button class="btn-top ${S.jour.ouverture ? '' : 'a-ouvrir'}" data-a="aujourdhui">☀️<span>${S.jour.ouverture ? 'Aujourd\'hui' : 'Ouvrir la caisse'}</span></button>` : ''}
       <button class="btn-top" data-a="tickets">🧾<span>Tickets</span></button>
       ${brut(peut('tiroir') ? '<button class="btn-top" data-a="tiroir">💶<span>Tiroir</span></button>' : '')}
       ${brut(peut('rapport_x') ? '<button class="btn-top" data-a="rapport-x">📊<span>Rapport X</span></button>' : '')}
@@ -228,6 +236,8 @@ function vueSalle() {
   const parTable = Object.fromEntries(S.commandes.filter(c => c.table_id).map(c => [c.table_id, c]));
   const sansTable = S.commandes.filter(c => !c.table_id);
   return topbar() + html`<main class="salle ${liste ? 'mode-liste' : 'mode-plan'}">
+    ${S.jour && !S.jour.ouverture ? html`<div class="bandeau-ouverture"><span>☀️ La caisse n'est pas encore ouverte${S.jour.peut_ouvrir ? '' : ' : demande à un responsable'}.</span>
+      ${S.jour.peut_ouvrir ? brut('<button class="btn primary" data-a="ouvrir-caisse">Ouvrir la caisse</button>') : ''}</div>` : ''}
     ${brut(barreSalle(onglets, salleId, parTable))}
     ${sansTable.length ? html`<div class="sans-table"><span>Sans table</span>${sansTable.map(c => html`<button class="puce-cmd etat-${etatCommande(c)}" data-a="ouvrir-cmd" data-id="${c.id}"><b>${c.libelle || 'Comptoir'}</b> ${eur(c.total)}</button>`)}</div>` : ''}
     ${brut(liste ? listeTables(onglets, salleId, parTable) : planSalle(onglets.find(o => o.id === salleId), parTable))}
@@ -709,6 +719,94 @@ async function demanderAutorisation(droit, quoi) {
 
 // ------------------------------------------------------------------ Fermeture de caisse (fin de journée, façon L'Addition)
 // 1. Avant de fermer (tables ouvertes)  2. Compter le tiroir (à l'aveugle)  3. Les autres paiements  4. Résultat et validation
+// ------------------------------------------------------------------ Aujourd'hui : état de la caisse, équipe connectée, chiffres du jour
+async function ecranAujourdhui() {
+  await chargerJour();
+  const J = S.jour; if (!J) return toast('Mets la base à jour (script caisse_v12.sql).', 'err');
+  const t = J.totaux || {}, o = J.ouverture;
+  const m = modale(html`<h2>☀️ Aujourd'hui · ${new Date(J.jour + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
+    ${o ? html`<p class="jour-etat ouvert">✓ Caisse ouverte à ${heure(o.cree_le)} par ${o.employe_nom} (ouverture n°${o.numero}) · fond ${eur(o.fond_compte)}
+        ${Math.abs(Number(o.ecart)) >= 0.01 ? html` · <span class="erreur">écart ${Number(o.ecart) > 0 ? '+' : ''}${nb2(o.ecart)} €</span>` : ''}</p>`
+      : html`<p class="jour-etat ferme">La caisse n'est pas encore ouverte.${J.fond_attendu != null ? html` Fond attendu dans le tiroir : <b>${eur(J.fond_attendu)}</b>` : ''}</p>`}
+    <div class="ferm-resume"><div><small>CA TTC encaissé</small><b>${eur(t.total_ttc)}</b></div><div><small>Tickets</small><b>${t.nb_tickets || 0}</b></div>
+      <div><small>Couverts</small><b>${t.couverts || 0}</b></div><div><small>En cours</small><b>${eur(J.en_cours.montant)}</b><small>${J.en_cours.tables} table(s)</small></div></div>
+    <h3>Connectés (${J.connectes.length})</h3>
+    <ul class="jour-connectes">${J.connectes.map(c => html`<li><b>${c.prenom}</b>${c.moi ? ' (toi)' : ''} <span class="muted small">· ${c.appareil} · depuis ${heure(c.depuis)}</span></li>`)}</ul>
+    <div class="actions">${!o && J.peut_ouvrir ? brut('<button class="btn primary" data-ouvrir>Ouvrir la caisse</button>') : ''}<button class="btn" data-fermer>Fermer</button></div>`);
+  m.querySelector('[data-ouvrir]')?.addEventListener('click', () => { m.fermer(); ouvertureCaisse(); });
+}
+
+// Ouverture : comptage du fond de caisse (billet par billet ou total), écart avec le fond laissé la veille
+async function ouvertureCaisse() {
+  await chargerJour();
+  const J = S.jour; if (!J) return toast('Mets la base à jour (script caisse_v12.sql).', 'err');
+  if (J.ouverture) { toast('La caisse est déjà ouverte.'); return ecranAujourdhui(); }
+  if (!J.peut_ouvrir) return toast('Ton profil ne permet pas d\'ouvrir la caisse.', 'err');
+  const F = { billets: {}, modeTotal: false, totalDirect: '', commentaire: '', occupe: false };
+  const num = v => Number(String(v ?? '').replace(',', '.').replace(/[^\d.]/g, '')) || 0;
+  const compte = () => arrondi(F.modeTotal ? num(F.totalDirect) : VALEURS_ESPECES.reduce((t, v) => t + Number(v) * (F.billets[v] || 0), 0));
+  const premiere = J.fond_attendu == null;   // jamais de fermeture : pas d'écart à calculer
+  const attendu = Number(J.fond_attendu) || 0;
+  const fond = document.createElement('div'); fond.className = 'enc3-fond ferm-fond'; document.body.appendChild(fond);
+  const ecartHtml = () => { if (premiere) return '<span class="muted">première ouverture</span>'; const ec = arrondi(compte() - attendu); return Math.abs(ec) < 0.01 ? '<b class="ok">✓ pas d\'écart</b>' : `<b class="${ec > 0 ? 'plus' : 'moins'}">${ec > 0 ? '+' : ''}${nb2(ec)} €</b>`; };
+  const dessiner = () => {
+    const defil = fond.querySelector('.ferm-corps')?.scrollTop || 0;
+    fond.innerHTML = html`<header class="enc3-tete"><button class="rond" data-f="fermer" aria-label="Fermer">✕</button>
+        <div><h2>☀️ Ouverture de caisse</h2><small class="muted">${S.moi?.prenom || ''} · ${new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</small></div></header>
+      <div class="ferm-corps ${F.occupe ? 'occupe' : ''}"><div class="ferm-carte">
+        <p class="muted">Compte le fond de caisse dans le tiroir.${premiere ? '' : html` Laissé à la dernière fermeture : <b>${eur(attendu)}</b>.`}</p>
+        <div class="segment ferm-mode"><button class="${F.modeTotal ? '' : 'actif'}" data-f="mode-billets">Je compte billet par billet</button><button class="${F.modeTotal ? 'actif' : ''}" data-f="mode-total">Je tape le total</button></div>
+        ${F.modeTotal ? html`<label class="ferm-total">Total du fond de caisse<input data-champ="totalDirect" inputmode="decimal" value="${F.totalDirect}" placeholder="0,00"></label>`
+          : html`<div class="billets-grille">${VALEURS_ESPECES.map(v => html`<div class="billet ${Number(v) >= 5 ? 'papier' : 'piece'}">
+              <span class="valeur">${nb2(v).replace(',00', '')} €</span>
+              <div class="stepper"><button class="rond petit" data-moins="${v}">−</button><input data-billet="${v}" inputmode="numeric" value="${F.billets[v] || ''}" placeholder="0"><button class="rond petit" data-plus="${v}">+</button></div>
+              <small>${F.billets[v] ? nb2(Number(v) * F.billets[v]) + ' €' : ''}</small></div>`)}</div>`}
+        <div class="ferm-soustotal"><span>Fond compté</span><b id="ouv-compte">${eur(compte())}</b></div>
+        <div class="ferm-soustotal"><span>Écart avec la dernière fermeture</span><span id="ouv-ecart">${brut(ecartHtml())}</span></div>
+        <label>Note (facultatif)<input data-champ="commentaire" maxlength="200" placeholder="ex. 20 € ajoutés pour la monnaie" value="${F.commentaire}"></label>
+      </div></div>
+      <footer class="ferm-pied"><span class="espace"></span><button class="btn primary grand" data-f="valider">✓ Ouvrir la caisse</button></footer>`;
+    const c = fond.querySelector('.ferm-corps'); if (c) c.scrollTop = defil;
+  };
+  const majTotaux = () => {
+    fond.querySelector('#ouv-compte').textContent = eur(compte());
+    fond.querySelector('#ouv-ecart').innerHTML = ecartHtml();
+  };
+  fond.addEventListener('input', e => {
+    const t = e.target;
+    if (t.dataset.champ) F[t.dataset.champ] = t.value;
+    if (t.dataset.billet) {
+      F.billets[t.dataset.billet] = Math.max(0, parseInt(t.value, 10) || 0);
+      t.closest('.billet').querySelector('small').textContent = F.billets[t.dataset.billet] ? nb2(Number(t.dataset.billet) * F.billets[t.dataset.billet]) + ' €' : '';
+    }
+    majTotaux();
+  });
+  fond.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b || F.occupe) return;
+    const f = b.dataset.f;
+    if (b.dataset.plus) { F.billets[b.dataset.plus] = (F.billets[b.dataset.plus] || 0) + 1; return dessiner(); }
+    if (b.dataset.moins) { F.billets[b.dataset.moins] = Math.max(0, (F.billets[b.dataset.moins] || 0) - 1); return dessiner(); }
+    if (f === 'fermer') return fond.remove();
+    if (f === 'mode-billets') { F.modeTotal = false; return dessiner(); }
+    if (f === 'mode-total') { F.modeTotal = true; if (!F.totalDirect && compte()) F.totalDirect = nb2(compte()); return dessiner(); }
+    if (f === 'valider') {
+      if (!F.modeTotal && !compte() && !(await confirmer('Le tiroir est vide (0 €) ? La caisse sera ouverte sans fond.', { ok: 'Ouvrir sans fond' }))) return;
+      F.occupe = true; dessiner();
+      try {
+        const o = await appel('caisse_ouverture_valider', { p_donnees: {
+          billets: F.modeTotal ? {} : Object.fromEntries(Object.entries(F.billets).filter(([, n]) => n > 0)),
+          fond_compte: F.modeTotal || !compte() ? num(F.totalDirect) : null, commentaire: F.commentaire } });
+        fond.remove();
+        const res = await imprimer('ticket', docOuverture(o, params()), imprimantes());
+        if (!res.ok && !res.absente) toast(res.message, 'err');
+        toast(`Caisse ouverte ✓ (n°${o.numero}, fond ${eur(o.fond_compte)})`);
+        rafraichir();
+      } catch (err) { F.occupe = false; toast(err.message, 'err'); dessiner(); }
+    }
+  });
+  dessiner();
+}
+
 async function fermetureCaisse() {
   let prep;
   try { prep = await appel('caisse_fermeture_preparer'); } catch (e) { return toast(e.message, 'err'); }
@@ -813,6 +911,7 @@ async function fermetureCaisse() {
         fermer();
         const res = await imprimer('ticket', docFermeture(r, params()), imprimantes());
         if (!res.ok && !res.absente) toast(res.message, 'err');
+        chargerJour().then(() => { if (S.vue === 'salle') rendre(); });
         const m = modale(html`<h2>🌙 Caisse fermée</h2><p>Fermeture n°${r.numero} enregistrée.</p>
           <p class="rendu">À remettre en banque : <strong>${eur(r.remise_banque)}</strong></p>
           ${Math.abs(Number(r.ecarts.especes)) >= 0.01 ? html`<p class="erreur">Écart espèces : ${Number(r.ecarts.especes) > 0 ? '+' : ''}${nb2(r.ecarts.especes)} €</p>` : brut('<p class="fid-ok">Pas d\'écart sur les espèces ✓</p>')}
@@ -1952,6 +2051,8 @@ app.addEventListener('click', async e => {
   if (a === 'rapport-x') rapportX();
   if (a === 'profils') ecranProfils();
   if (a === 'fermeture') fermetureCaisse();
+  if (a === 'aujourdhui') ecranAujourdhui();
+  if (a === 'ouvrir-caisse') ouvertureCaisse();
   if (a === 'editeur-carte') editeurCarte();
   if (a === 'stock') ecranStock();
   if (a === 'prets') ecranPrets();

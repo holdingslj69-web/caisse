@@ -203,6 +203,21 @@ export function docFermeture(f, p) {
   return d;
 }
 
+// Ticket d'ouverture de caisse : fond compté, écart avec le fond laissé à la dernière fermeture
+export function docOuverture(o, p) {
+  const d = [...entete(p), sep(), texte(`OUVERTURE DE CAISSE N°${o.numero}`, { align: 'center', gras: true, grand: true }),
+    texte(`${dateHeure(o.cree_le)} - ${o.employe_nom}${o.appareil_nom ? ' - ' + o.appareil_nom : ''}`, { align: 'center' }), sep()];
+  const billets = Object.entries(o.billets || {}).sort((a, b) => Number(b[0]) - Number(a[0]));
+  for (const [v, n] of billets) d.push(cols(`  ${n} x ${nb2(v).replace(',00', '')} €`, nb2(Number(v) * n)));
+  const e = Number(o.ecart || 0);
+  d.push(cols('Fond compté', nb2(o.fond_compte) + ' €', { gras: true, grand: true }), cols('Laissé à la dernière fermeture', nb2(o.fond_attendu)),
+    cols('Écart', Math.abs(e) < 0.01 ? 'ok' : (e > 0 ? '+' : '') + nb2(e), { gras: Math.abs(e) >= 0.01 }));
+  if (o.commentaire) d.push(sep(), texte('Note : ' + o.commentaire));
+  d.push(sep(), texte('Signature :'), vide(), vide(), texte('_'.repeat(30)), vide(),
+    texte('Ouverture enregistrée et non modifiable.', { align: 'center' }));
+  return d;
+}
+
 // ------------------------------------------------------------------ Imprimante Epson (ePOS-Print XML)
 const xml = s => esc(s).replace(/\n/g, '&#10;');
 

@@ -67,6 +67,14 @@ Logiciel de caisse maison du Bistrot, sur le modèle de L'Addition : appli web i
 
 Bouton 🌙 **Fermeture** sur la caisse (droit « Fermer la caisse ») : 1. tables encore ouvertes, 2. comptage du tiroir billet par billet (ou le total), sorties d'espèces, 3. total du TPE, titres-restaurant, chèques, 4. écarts attendu / compté, fond laissé pour demain et somme à remettre en banque. Ticket de fermeture imprimé, fermetures numérotées et non modifiables, réimpression des 30 dernières. Script : `supabase/caisse_v9.sql`.
 
+## Nouveautés v12 : ouverture de caisse
+
+- Bandeau « La caisse n'est pas encore ouverte » sur la salle, et bouton ☀️ dans la barre. Le responsable (droit « Ouvrir et fermer la caisse ») compte le fond de caisse billet par billet ou tape le total ; la caisse calcule l'écart avec le fond laissé à la dernière fermeture et imprime un ticket d'ouverture à signer.
+- Ouvertures numérotées, non modifiables, inscrites au journal signé. Une seule ouverture à la fois : il faut fermer avant de rouvrir. La fermeture reprend le fond compté à l'ouverture.
+- Écran ☀️ **Aujourd'hui** (toute l'équipe) : état de la caisse, CA encaissé, tickets, couverts, en cours, et qui est connecté sur quel appareil.
+- L'ouverture n'est pas obligatoire pour prendre des commandes ou encaisser : c'est un contrôle du tiroir, pas un verrou.
+- Script : `supabase/caisse_v12.sql` (après v9 ; indépendant de v10 et v11).
+
 ## Nouveautés v10 : carte et stock sur la caisse
 
 - ✏️ **Carte** (droit « Modifier la carte ») : les produits rangés comme sur l'écran de vente ; toucher pour modifier (nom, prix, TVA, envoi, couleur, catégorie), ＋ pour ajouter, appui long puis glisser pour déplacer, retirer de la vente ; catégories avec logo et couleur.
