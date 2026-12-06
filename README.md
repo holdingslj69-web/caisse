@@ -101,3 +101,7 @@ Une seule identité graphique (vert forêt, sauge, ivoire ; orange pour ce qui a
 - **Réseau** : bandeau quand la connexion tombe ; les articles tapés restent sur l'appareil (même après un rechargement) et partent tout seuls au retour du réseau.
 - **Terminal de paiement** : aucun paiement bancaire n'est simulé. `js/paiement.js` prévoit le branchement d'un TPE connecté plus tard (`brancherTerminal`) ; aujourd'hui le montant se tape sur le TPE indépendant.
 - Fichiers : `css/marge.css` (design system), `js/icones.js` (icônes), `js/paiement.js` ; écrans dans `js/caisse.js` (`vueService` pour la tablette, `vueMobile` et `vueCommandeTel` pour le téléphone).
+
+## Retour aux écrans classiques (v13)
+
+À la demande, la caisse reprend la disposition d'avant, plus rapide en service : plan de salle en plein écran ; prise de commande avec actions à gauche, note, tuiles de couleur et **catégories en colonne à droite** (y compris sur iPhone, onglet Carte). Le **plan est réaliste** : parquet, murs, tables en bois avec leurs chaises selon le nombre de places, nappe colorée selon l'état (corail occupée, ambre à régler), bar, plantes, porte. Palette pastel d'origine. Ce qu'a apporté MARGE+ reste : menu ☰ des outils, photos des plats sur les tuiles, bandeau hors connexion, ouverture de caisse, − / + sur la note, écran cuisine. Styles : `css/salle.css` (chargé en dernier).

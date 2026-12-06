@@ -18,7 +18,7 @@ const S = {
   attente: [],         // articles tapés pas encore enregistrés
   categorie: null,
   suiteForcee: null,   // suite choisie avec « Sélectionner » (sinon : suite par défaut de la catégorie)
-  modeSalle: localStorage.getItem('caisse-mode') || 'liste',   // liste = grille des tables (3 colonnes) ; plan = plan réel en grand
+  modeSalle: localStorage.getItem('caisse-mode') || (matchMedia('(max-width: 760px)').matches ? 'liste' : 'plan'),   // plan = plan réaliste en grand (par défaut sur tablette) ; liste = tables en liste
   recherche: '',
   rechercheArticle: '',
   rechercheOuverte: false,
@@ -129,7 +129,7 @@ async function rafraichir() {
 function rendre() {
   const tel = estTel();
   const vues = { chargement: vueChargement, appairage: vueAppairage, erreur: vueErreur, equipe: vueEquipe,
-    salle: tel ? vueMobile : vueService, commande: tel ? vueCommandeTel : vueService };
+    salle: vueSalle, commande: vueCommande };
   const defil = Object.fromEntries(['.produits', '.lignes2', '.grille-tables', '.zone-plan', '.mob', '.cats-mp'].map(sel => [sel, (sel === '.cats-mp' ? app.querySelector(sel)?.scrollLeft : app.querySelector(sel)?.scrollTop) || 0]));
   const focus = document.activeElement?.id;
   // La carte des produits n'est jamais retirée de l'écran (sinon elle remonte) : on remplace tout autour, et seuls les compteurs des tuiles changent
@@ -320,6 +320,106 @@ function salleCourante(onglets, avecToutes) {
 
 // ------------------------------------------------------------------ Tablette : 3 colonnes
 // Sans table choisie et en mode « Plan », le plan prend la place des produits pour bien voir la salle.
+// ------------------------------------------------------------------ Écrans « classiques » (plan en plein écran, note | carte | catégories à droite)
+function vueSalle() {
+  const onglets = ongletsSalles();
+  const liste = S.modeSalle === 'liste';
+  let salleId = S.salle;
+  if (!(liste && salleId === 'toutes') && !onglets.some(o => o.id === salleId)) salleId = onglets[0]?.id;
+  if (!liste && salleId === 'toutes') salleId = onglets[0]?.id;
+  const parTable = Object.fromEntries(S.commandes.filter(c => c.table_id).map(c => [c.table_id, c]));
+  const sansTable = S.commandes.filter(c => !c.table_id);
+  return topbar() + html`<main class="salle ${liste ? 'mode-liste' : 'mode-plan'}">
+    ${brut(bandeaux())}
+    ${brut(barreSalle(onglets, salleId, parTable))}
+    ${sansTable.length ? html`<div class="sans-table"><span>Sans table</span>${sansTable.map(c => html`<button class="puce-cmd etat-${etatCommande(c)}" data-a="ouvrir-cmd" data-id="${c.id}"><b>${c.libelle || 'Comptoir'}</b> ${eur(c.total)}</button>`)}</div>` : ''}
+    ${brut(liste ? listeTables(onglets, salleId, parTable) : planSalle(onglets.find(o => o.id === salleId), parTable))}
+  </main>`;
+}
+
+function barreSalle(onglets, salleId, parTable) {
+  const liste = S.modeSalle === 'liste';
+  return html`<div class="barre-salles">
+    <div class="bascule-mode"><button class="${liste ? '' : 'actif'}" data-a="mode-salle" data-m="plan">▦ Plan</button><button class="${liste ? 'actif' : ''}" data-a="mode-salle" data-m="liste">☰ Liste</button></div>
+    <div class="onglets-salles">${liste ? html`<button class="onglet ${salleId === 'toutes' ? 'actif' : ''}" data-a="salle" data-s="toutes">Toutes</button>` : ''}
+      ${onglets.map(s => {
+        const n = S.init.tables.filter(t => tableDansSalle(t, s.id) && parTable[t.id]).length;
+        return html`<button class="onglet ${s.id === salleId ? 'actif' : ''}" data-a="salle" data-s="${s.id}">${s.nom}${brut(n ? `<b class="compteur">${n}</b>` : '')}</button>`;
+      })}</div>
+    <label class="recherche"><span>🔍</span><input id="recherche-table" inputmode="numeric" autocomplete="off" placeholder="N° de table" value="${S.recherche}"></label>
+    <button class="btn primary" data-a="comptoir">＋ Sans table</button>
+  </div>`;
+}
+
+function listeTables(onglets, salleId, parTable) {
+  const salles = salleId === 'toutes' ? onglets : onglets.filter(o => o.id === salleId);
+  return html`<div class="liste-tables" id="liste-tables">${salles.map(s => {
+    const tables = S.init.tables.filter(t => tableDansSalle(t, s.id)).sort(triNum);
+    const libres = tables.filter(t => !parTable[t.id]).length;
+    return html`<section class="groupe-tables"><h3><span>${s.nom}</span><small>${libres} libre${libres > 1 ? 's' : ''}</small></h3>
+      ${tables.map(t => {
+        const c = parTable[t.id];
+        return html`<button class="ligne-table etat-${etatCommande(c)}" data-a="table" data-id="${t.id}" data-nom="${String(t.nom).toLowerCase()}">
+          <span class="lt-cv">${c ? c.couverts || '–' : t.places} 🍴</span><span class="lt-nom"><b>${t.nom}</b><small>${s.nom}</small></span>
+          ${c ? html`<span class="lt-info"><b>${eur(c.total)}</b><small>${minutes(c.ouverte_le)} · ${c.serveur}${c.addition_le ? ' · addition' : ''}</small></span>` : brut('<span class="lt-plus">＋</span>')}
+        </button>`;
+      })}</section>`;
+  })}</div>`;
+}
+
+// Recherche : filtre la liste, ou met en avant les tables correspondantes sur le plan
+
+function vueCommande() {
+  const c = S.cmd;
+  const n = comptes();
+  const cats = [...S.init.categories];
+  if (S.init.articles.some(a => !a.categorie)) cats.push({ id: '', nom: 'Divers', couleur: '#8a8f98' });
+  const nonEnvoyes = c.lignes.some(l => !l.envoye && l.destination !== 'aucune') || S.attente.some(a => a.destination !== 'aucune');
+  const titre = c.table ? `Table ${c.table}` : (c.libelle || 'Comptoir');
+  const tel = estTel();
+  const aReclamer = suiteAReclamer(c);
+  const q = (S.rechercheArticle || '').trim().toLowerCase();
+  const parCat = k => S.init.articles.filter(a => (a.categorie || '') === k.id && (!q || a.nom.toLowerCase().includes(q)));
+  const nbCat = k => S.init.articles.filter(a => (a.categorie || '') === k.id).reduce((t, a) => t + (n[a.id] || 0), 0);
+  return html`<main class="commande2 ${tel ? 'tel onglet-' + S.ongletTel : ''}">
+    <aside class="rail">
+      <button class="rail-x" data-a="retour" aria-label="Retour au plan">✕</button>
+      <div class="rail-serveur"><small>Serveur</small><b>${c.serveur}</b></div>
+      <button class="rail-table" data-a="infos-cmd"><b>${titre}</b><small>${heure(c.ouverte_le)} · ${minutes(c.ouverte_le)}</small>
+        <span class="rail-chips"><i>${nb2(totalAffiche())}</i><i>👥 ${c.couverts || 0}</i></span></button>
+      <button class="rail-btn ${c.client ? 'client-ok' : ''}" data-a="client">👤<span>${c.client || 'Client'}</span></button>
+      <button class="rail-btn" data-a="plus">⚙️<span>Actions</span></button>
+      <button class="rail-btn" data-a="envoyer" ${brut(nonEnvoyes ? '' : 'disabled')}>🍳<span>Envoyer</span></button>
+      <button class="rail-btn ${aReclamer != null ? 'a-reclamer' : ''}" data-a="reclamer-suivante" ${brut(aReclamer != null ? '' : 'disabled')}>📣<span>${aReclamer != null ? 'Réclamer S' + aReclamer : 'Réclamer'}</span></button>
+      <button class="rail-btn ${c.addition_le ? 'addition-faite' : ''}" data-a="addition" ${brut(c.lignes.length ? '' : 'disabled')}>🧾<span>Addition</span></button>
+      <button class="rail-btn primaire" data-a="encaisser" ${brut((totalAffiche() > 0 || c.lignes.length) && peut('encaisser') ? '' : 'disabled')}>💳<span>Encaisser</span></button>
+    </aside>
+    <section class="note2">
+      <div class="note2-tete"><h2>${titre}</h2>${c.client ? html`<button class="puce client" data-a="client">👤 ${c.client}</button>` : ''}</div>
+      ${avecPlaces() ? html`<div class="places-barre">${[0, ...Array.from({ length: nbPlaces(c) }, (_, i) => i + 1)].map(p => html`<button class="suite place ${p === S.place ? 'actif' : ''}" data-a="place" data-p="${p}">${nomPlace(p)}</button>`)}<button class="suite place" data-a="place-plus" title="Ajouter une place">＋</button></div>` : ''}
+      <div class="lignes2">${brut(blocLignes(c))}</div>
+      <div class="note2-pied">${Number(c.regle) ? html`<span class="muted">Déjà réglé ${eur(c.regle)}</span>` : ''}<span>${Number(c.regle) ? 'Reste' : 'Total'}</span><strong>${eur(totalAffiche())}</strong></div>
+    </section>
+    <section class="produits" id="produits" data-cle="${c.id}|${S.rechercheOuverte ? 1 : 0}|${q}|${Object.keys(S.photos || {}).length}">
+      ${S.rechercheOuverte ? html`<label class="recherche-art"><span>🔍</span><input id="recherche-article" placeholder="Chercher un produit" value="${S.rechercheArticle || ''}" autocomplete="off"><button class="lien-suite" data-a="fermer-recherche">Fermer</button></label>` : ''}
+      ${cats.map(k => { const arts = parCat(k); return arts.length ? html`<h4 class="sec" id="sec-${k.id || 'divers'}" style="--c:${k.couleur}">${k.logo ? html`<span class="sec-logo">${logoCat(k)}</span>` : brut('<i></i>')}${k.nom}</h4>
+        <div class="grille2">${arts.map(a => { const nb = n[a.id] || 0; const st = S.stockArt?.[a.id]; const reste = st?.reste;
+          const epuise = st && st.reste <= 0;
+          const photo = S.photos?.[a.id];
+          return html`<button class="tuile ${nb ? 'choisie' : ''} ${epuise ? 'epuise' : ''} ${photo ? 'avec-photo' : ''}" style="--c:${a.couleur || k.couleur}" data-a="art" data-id="${a.id}">
+          ${photo ? html`<img class="t-photo" src="${photo}" alt="" loading="lazy" decoding="async">` : ''}<span class="t-nom">${a.nom}</span><span class="t-prix">${a.options?.length ? '⋯ ' : ''}${nb2(a.prix)}</span>${nb ? html`<b class="nb">${nb}</b>` : ''}
+          ${st && (epuise || st.alerte || st.reste <= 5) ? html`<i class="t-stock ${epuise ? 'zero' : 'bas'}">${epuise ? 'Épuisé' : 'reste ' + reste}</i>` : ''}</button>`; })}</div>` : ''; })}
+      ${brut(q && !cats.some(k => parCat(k).length) ? '<p class="muted vide">Aucun produit trouvé.</p>' : '')}
+    </section>
+    <nav class="rail-cats">
+      <button class="rc ${S.rechercheOuverte ? 'actif' : ''}" data-a="chercher-article"><i>🔍</i><span>Recherche</span></button>
+      ${cats.map(k => { const nb = nbCat(k); return html`<button class="rc ${S.categorie === k.id ? 'actif' : ''}" style="--c:${k.couleur}" data-a="cat" data-id="${k.id}"><i class="${k.logo ? 'avec-logo' : ''}">${logoCat(k)}</i><span>${k.nom}</span>${nb ? html`<b class="nb">${nb}</b>` : ''}</button>`; })}
+    </nav>
+    ${tel ? html`<nav class="bascule-tel"><button class="${S.ongletTel === 'carte' ? 'actif' : ''}" data-a="onglet-tel" data-o="carte">Carte</button>
+      <button class="${S.ongletTel === 'note' ? 'actif' : ''}" data-a="onglet-tel" data-o="note">Note · ${eur(totalAffiche())}</button></nav>` : ''}
+  </main>`;
+}
+
 function vueService() {
   const c = S.vue === 'commande' ? S.cmd : null;
   const planLarge = !c && S.modeSalle === 'plan';
@@ -367,17 +467,49 @@ function grilleTables(tables, parTable, c) {
 }
 
 // Plan réel (dessiné dans l'espace gérant), mis à l'échelle de la zone
+// Chaises autour d'une table, réparties selon sa forme et son nombre de places
+function chaises(t) {
+  const n = Math.max(1, Math.min(16, Number(t.places) || 2));
+  const W = Number(t.largeur) || 80, H = Number(t.hauteur) || 80, ch = Math.max(16, Math.min(26, Math.min(W, H) * .3)), ecart = 4;
+  const pos = [];
+  if (t.forme === 'rond') {
+    const rx = W / 2 + ch / 2 + ecart, ry = H / 2 + ch / 2 + ecart;
+    for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (2 * Math.PI * i) / n; pos.push([W / 2 + rx * Math.cos(a), H / 2 + ry * Math.sin(a), a * 180 / Math.PI + 90]); }
+  } else {
+    // en priorité sur les grands côtés, puis aux bouts
+    const horizontal = W >= H;
+    let bouts = n > 4 || (n % 2 === 1) ? Math.min(2, n % 2 === 1 ? 1 : 2) : 0;
+    if (n <= 2) bouts = 0;
+    const parCote = Math.ceil((n - bouts) / 2), autreCote = n - bouts - parCote;
+    const long = horizontal ? W : H;
+    const place = (k, total, cote) => {
+      for (let i = 0; i < total; i++) {
+        const p = long * (i + 1) / (total + 1);
+        if (horizontal) pos.push(cote ? [p, H + ch / 2 + ecart, 180] : [p, -ch / 2 - ecart, 0]);
+        else pos.push(cote ? [W + ch / 2 + ecart, p, 90] : [-ch / 2 - ecart, p, -90]);
+      }
+    };
+    place(0, parCote, 0); place(0, autreCote, 1);
+    for (let i = 0; i < bouts; i++) {
+      if (horizontal) pos.push(i ? [W + ch / 2 + ecart, H / 2, 90] : [-ch / 2 - ecart, H / 2, -90]);
+      else pos.push(i ? [W / 2, H + ch / 2 + ecart, 180] : [W / 2, -ch / 2 - ecart, 0]);
+    }
+  }
+  return pos.map(([x, y, r]) => `<i class="chaise" style="left:${(x - ch / 2).toFixed(1)}px;top:${(y - ch / 2).toFixed(1)}px;width:${ch.toFixed(1)}px;height:${ch.toFixed(1)}px;transform:rotate(${r.toFixed(0)}deg)"></i>`).join('');
+}
+
 function planSalle(salle, parTable, c) {
   if (!salle) return '<p class="carte-msg">Aucune salle : crée ton plan de salle depuis l\'ordinateur (espace gérant › Plan de salle). Tu peux déjà encaisser sans table.</p>';
   const tables = S.init.tables.filter(t => tableDansSalle(t, salle.id));
   const decors = S.init.decors.filter(d => d.salle_id === salle.id);
-  return html`<div class="zone-plan" id="zone-plan"><div class="plan-cadre"><div class="plan" style="width:${salle.largeur}px;height:${salle.hauteur}px">
+  return html`<div class="zone-plan realiste" id="zone-plan"><div class="plan-cadre"><div class="plan" style="width:${salle.largeur}px;height:${salle.hauteur}px">
     ${decors.map(d => html`<div class="decor decor-${d.type}" style="left:${d.x}px;top:${d.y}px;width:${d.largeur}px;height:${d.hauteur}px"><span>${d.libelle}</span></div>`)}
+    ${tables.map(t => html`<div class="chaises etat-${etatCommande(parTable[t.id])}" style="left:${t.x}px;top:${t.y}px;width:${t.largeur}px;height:${t.hauteur}px">${brut(chaises(t))}</div>`)}
     ${tables.map(t => {
       const x = parTable[t.id]; const attente = suiteEnAttente(x);
       return html`<button class="t forme-${t.forme} etat-${etatCommande(x)} ${c?.table_id === t.id ? 'choisie' : ''}" data-a="table" data-id="${t.id}" data-nom="${String(t.nom).toLowerCase()}"
         style="left:${t.x}px;top:${t.y}px;width:${t.largeur}px;height:${t.hauteur}px">
-        <b>${nomTable(t.nom)}</b><small class="cv">${icone('personne')}${x ? x.couverts || '–' : t.places}</small>
+        <b>${nomTable(t.nom)}</b><small class="cv">👤 ${x ? x.couverts || '–' : t.places}</small>
         ${x ? html`<span class="m">${eur(x.total)}</span><small>${minutes(x.ouverte_le)}</small>${attente ? html`<em class="att">S${attente}</em>` : ''}` : ''}
       </button>`;
     })}

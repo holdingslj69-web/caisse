@@ -1,20 +1,20 @@
 :root {
-  /* Palette MARGE+ POS (voir css/marge.css pour le design system complet) */
-  --vert: #244F38;        /* vert forêt : boutons principaux */
-  --vert-2: #4F7A5E;
-  --creme: #F7F5EF;       /* fond ivoire */
+  /* Thème pastel d'origine : fonds doux, accents lisibles, textes bien contrastés */
+  --vert: #3e7c68;        /* sauge profonde : boutons principaux */
+  --vert-2: #5e9c86;
+  --creme: #f7f4ef;       /* fond de l'appli */
   --papier: #ffffff;      /* cartes */
-  --encre: #252923;
-  --gris: #777C75;
-  --ligne: #E7E3D9;
-  --terre: #E58B7E;       /* rouge doux : tables occupées, alertes */
-  --ok: #3F7A52;
-  --err: #C0503F;
-  --menthe: #E8EFE5; --peche: #F9E1DC; --lavande: #FBEBD1; --ciel: #E5EEF3; --beurre: #FBEBD1; --rose: #F9E1DC;
-  --violet: #7A5313; --bleu: #3F6E8C; --ambre: #E9A64B;
-  --ombre: 0 1px 2px rgba(37, 41, 35, .04), 0 4px 14px rgba(37, 41, 35, .05);
+  --encre: #2b2d33;
+  --gris: #767a84;
+  --ligne: #ebe5da;
+  --terre: #e07b53;       /* corail : tables occupées */
+  --ok: #3e8e63;
+  --err: #c2414b;
+  --menthe: #e4f3ec; --peche: #fde9de; --lavande: #eee8fa; --ciel: #e5effa; --beurre: #fbf3d6; --rose: #fbe5ec;
+  --violet: #7b5cc4; --bleu: #4f7fc0; --ambre: #c98a1c;
+  --ombre: 0 1px 2px rgba(43, 45, 51, .05), 0 6px 18px rgba(43, 45, 51, .06);
   --r: 16px; --r-sm: 12px;
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--creme); color: var(--encre); font-family: var(--font); font-size: 15px; }
