@@ -49,7 +49,7 @@ const estTel = () => window.matchMedia('(max-width: 760px)').matches;
 const params = () => S.init?.parametres || {};
 const imprimantes = () => params().imprimantes || {};
 const SUITES = [0, 1, 2, 3, 4];
-const avecPlaces = () => !!params().numeros_places;
+const avecPlaces = () => !!params().numeros_places || S.place > 0 || S.placesEnPlus > 0 || (S.cmd?.lignes || []).some(l => Number(l.place) > 0) || (S.attente || []).some(a => a.place > 0);
 const nomPlace = n => (Number(n) ? `P${n}` : 'Table');
 function nbPlaces(c = S.cmd) {
   const utilisees = Math.max(0, ...(c?.lignes || []).map(l => Number(l.place) || 0), ...S.attente.map(a => a.place || 0));
@@ -330,24 +330,29 @@ function vueSalle() {
   const parTable = Object.fromEntries(S.commandes.filter(c => c.table_id).map(c => [c.table_id, c]));
   const sansTable = S.commandes.filter(c => !c.table_id);
   return topbar() + html`<main class="salle ${liste ? 'mode-liste' : 'mode-plan'}">
-    ${brut(bandeaux())}
-    ${brut(barreSalle(onglets, salleId, parTable))}
-    ${sansTable.length ? html`<div class="sans-table"><span>Sans table</span>${sansTable.map(c => html`<button class="puce-cmd etat-${etatCommande(c)}" data-a="ouvrir-cmd" data-id="${c.id}"><b>${c.libelle || 'Comptoir'}</b> ${eur(c.total)}</button>`)}</div>` : ''}
-    ${brut(liste ? listeTables(onglets, salleId, parTable) : planSalle(onglets.find(o => o.id === salleId), parTable))}
+    <aside class="salle-cote">
+      ${brut(barreSalle(onglets, salleId, parTable))}
+      ${sansTable.length ? html`<div class="sans-table"><span>Sans table</span>${sansTable.map(c => html`<button class="puce-cmd etat-${etatCommande(c)}" data-a="ouvrir-cmd" data-id="${c.id}"><b>${c.libelle || 'Comptoir'}</b> ${eur(c.total)}</button>`)}</div>` : ''}
+    </aside>
+    <div class="salle-zone">
+      ${S.horsLigne ? html`<div class="bandeau-reseau">📡 <span>Pas de connexion : les articles tapés partiront au retour du réseau.</span></div>` : ''}
+      ${brut(liste ? listeTables(onglets, salleId, parTable) : planSalle(onglets.find(o => o.id === salleId), parTable))}
+    </div>
   </main>`;
 }
 
 function barreSalle(onglets, salleId, parTable) {
   const liste = S.modeSalle === 'liste';
   return html`<div class="barre-salles">
-    <div class="bascule-mode"><button class="${liste ? '' : 'actif'}" data-a="mode-salle" data-m="plan">▦ Plan</button><button class="${liste ? 'actif' : ''}" data-a="mode-salle" data-m="liste">☰ Liste</button></div>
+    ${S.jour && !S.jour.ouverture && S.jour.peut_ouvrir ? brut('<button class="sc-btn ouvrir" data-a="ouvrir-caisse"><i>☀️</i><span>Ouvrir la caisse</span></button>') : ''}
+    <button class="sc-btn principal" data-a="comptoir"><i>＋</i><span>Sans table</span></button>
+    <div class="bascule-mode"><button class="${liste ? '' : 'actif'}" data-a="mode-salle" data-m="plan" title="Plan">▦<span>Plan</span></button><button class="${liste ? 'actif' : ''}" data-a="mode-salle" data-m="liste" title="Liste">☰<span>Liste</span></button></div>
+    <label class="recherche"><span>🔍</span><input id="recherche-table" inputmode="numeric" autocomplete="off" placeholder="N°" value="${S.recherche}"></label>
     <div class="onglets-salles">${liste ? html`<button class="onglet ${salleId === 'toutes' ? 'actif' : ''}" data-a="salle" data-s="toutes">Toutes</button>` : ''}
       ${onglets.map(s => {
         const n = S.init.tables.filter(t => tableDansSalle(t, s.id) && parTable[t.id]).length;
         return html`<button class="onglet ${s.id === salleId ? 'actif' : ''}" data-a="salle" data-s="${s.id}">${s.nom}${brut(n ? `<b class="compteur">${n}</b>` : '')}</button>`;
       })}</div>
-    <label class="recherche"><span>🔍</span><input id="recherche-table" inputmode="numeric" autocomplete="off" placeholder="N° de table" value="${S.recherche}"></label>
-    <button class="btn primary" data-a="comptoir">＋ Sans table</button>
   </div>`;
 }
 
@@ -396,7 +401,6 @@ function vueCommande() {
     </aside>
     <section class="note2">
       <div class="note2-tete"><h2>${titre}</h2>${c.client ? html`<button class="puce client" data-a="client">👤 ${c.client}</button>` : ''}</div>
-      ${avecPlaces() ? html`<div class="places-barre">${[0, ...Array.from({ length: nbPlaces(c) }, (_, i) => i + 1)].map(p => html`<button class="suite place ${p === S.place ? 'actif' : ''}" data-a="place" data-p="${p}">${nomPlace(p)}</button>`)}<button class="suite place" data-a="place-plus" title="Ajouter une place">＋</button></div>` : ''}
       <div class="lignes2">${brut(blocLignes(c))}</div>
       <div class="note2-pied">${Number(c.regle) ? html`<span class="muted">Déjà réglé ${eur(c.regle)}</span>` : ''}<span>${Number(c.regle) ? 'Reste' : 'Total'}</span><strong>${eur(totalAffiche())}</strong></div>
     </section>
@@ -411,6 +415,14 @@ function vueCommande() {
           ${st && (epuise || st.alerte || st.reste <= 5) ? html`<i class="t-stock ${epuise ? 'zero' : 'bas'}">${epuise ? 'Épuisé' : 'reste ' + reste}</i>` : ''}</button>`; })}</div>` : ''; })}
       ${brut(q && !cats.some(k => parCat(k).length) ? '<p class="muted vide">Aucun produit trouvé.</p>' : '')}
     </section>
+    <nav class="rail-envoi" aria-label="Suite et place des prochains articles">
+      <small class="re-titre">Envoi</small>
+      <button class="re ${S.suiteForcee == null ? 'actif' : ''}" data-a="suite" data-s="auto"><b>Auto</b><span>selon la carte</span></button>
+      ${SUITES.map(s => html`<button class="re s${s} ${S.suiteForcee === s ? 'actif' : ''}" data-a="suite" data-s="${s}"><b>${s === 0 ? 'Direct' : s}</b><span>${s === 0 ? 'tout de suite' : 'à suivre'}</span></button>`)}
+      <small class="re-titre">Place</small>
+      ${[0, ...Array.from({ length: nbPlaces(c) }, (_, i) => i + 1)].map(p => html`<button class="re place ${p === S.place ? 'actif' : ''}" data-a="place" data-p="${p}"><b>${p ? 'P' + p : '🍽'}</b><span>${p ? 'place ' + p : 'table'}</span></button>`)}
+      <button class="re place plus" data-a="place-plus" title="Ajouter une place"><b>＋</b><span>place</span></button>
+    </nav>
     <nav class="rail-cats">
       <button class="rc ${S.rechercheOuverte ? 'actif' : ''}" data-a="chercher-article"><i>🔍</i><span>Recherche</span></button>
       ${cats.map(k => { const nb = nbCat(k); return html`<button class="rc ${S.categorie === k.id ? 'actif' : ''}" style="--c:${k.couleur}" data-a="cat" data-id="${k.id}"><i class="${k.logo ? 'avec-logo' : ''}">${logoCat(k)}</i><span>${k.nom}</span>${nb ? html`<b class="nb">${nb}</b>` : ''}</button>`; })}
@@ -530,8 +542,8 @@ function ajusterPlan() {
   const zone = document.getElementById('zone-plan'); const cadre = zone?.querySelector('.plan-cadre'); const plan = zone?.querySelector('.plan');
   if (!plan) return;
   const W = plan.offsetWidth, H = plan.offsetHeight;
-  const dispoL = zone.clientWidth - 16, dispoH = zone.clientHeight - 16;
-  const s = Math.max(0.2, Math.min(dispoL / W, dispoH / H, 1.6));
+  const dispoL = zone.clientWidth - 8, dispoH = zone.clientHeight - 8;
+  const s = Math.max(0.2, Math.min(dispoL / W, dispoH / H, 2.5));
   plan.style.transform = `scale(${s})`;
   cadre.style.width = `${W * s}px`; cadre.style.height = `${H * s}px`;
 }
@@ -957,7 +969,7 @@ function ajouterArticle(id) {
   const suite = suiteDe(a);
   const deja = S.attente.find(x => x.article === id && !x.note && !x.options?.length && x.suite === suite && x.place === S.place);
   if (deja) deja.quantite++;
-  else S.attente.push({ article: id, nom: a.nom, prix: Number(a.prix), destination: a.destination, quantite: 1, note: '', suite, place: avecPlaces() ? S.place : 0, options: [] });
+  else S.attente.push({ article: id, nom: a.nom, prix: Number(a.prix), destination: a.destination, quantite: 1, note: '', suite, place: S.place || 0, options: [] });
   if (navigator.vibrate) navigator.vibrate(10);
   rendre();
   retourVisuel(id);
@@ -1004,7 +1016,7 @@ function choisirOptions(a, groupes) {
       const manque = groupes.find(g => sel[g.id].length < g.min);
       if (manque) { m.querySelector('#opt-err').textContent = `Choisis : ${manque.nom.toLowerCase()}.`; return; }
       const options = groupes.flatMap(g => sel[g.id].map(n => ({ groupe: g.id, nom: n, prix: Number(g.choix.find(c => c.nom === n)?.prix || 0) })));
-      S.attente.push({ article: a.id, nom: a.nom, prix: prixUnitaire(), destination: a.destination, quantite: q, note: m.querySelector('#note').value.trim(), suite: suiteDe(a), place: avecPlaces() ? S.place : 0, options });
+      S.attente.push({ article: a.id, nom: a.nom, prix: prixUnitaire(), destination: a.destination, quantite: q, note: m.querySelector('#note').value.trim(), suite: suiteDe(a), place: S.place || 0, options });
       m.fermer(); rendre(); retourVisuel(a.id);
       clearTimeout(minuteurAttente); minuteurAttente = setTimeout(viderPlusTard, 600);
     }

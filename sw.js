@@ -1,5 +1,5 @@
 // Cache de l'interface pour un chargement rapide ; les données passent toujours par le réseau.
-const CACHE = 'caisse-v13';
+const CACHE = 'caisse-v14';
 const FICHIERS = ['./', 'index.html', 'caisse.html', 'cuisine.html', 'css/cuisine.css', 'js/cuisine.js', 'manifest-cuisine.webmanifest', 'css/commun.css', 'css/caisse.css', 'css/gestion.css', 'css/theme.css', 'css/commande.css', 'css/marge.css', 'css/salle.css', 'js/icones.js', 'js/paiement.js', 'js/config.js', 'js/outils.js',
   'js/impression.js', 'js/caisse.js', 'js/gestion.js', 'js/plan-editeur.js', 'js/vendor/supabase.js', 'js/vendor/qrcode.js', 'manifest.webmanifest', 'manifest-caisse.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHIERS)).then(() => self.skipWaiting())); });
