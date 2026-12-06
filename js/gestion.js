@@ -73,12 +73,12 @@ async function charger() {
 }
 
 // ------------------------------------------------------------------ Navigation
-const ONGLETS = [['carte', 'Carte', '🍽'], ['plan', 'Plan de salle', '🪑'], ['ventes', 'Ventes', '📊'], ['journal', 'Journal', '🗒'], ['reglages', 'Réglages', '⚙️']];
+const ONGLETS = [['carte', 'Carte', '🍽'], ['plan', 'Plan de salle', '🪑'], ['ventes', 'Ventes', '📊'], ['journal', 'Journal', '🗒'], ['appareils', 'Appareils', '📱'], ['reglages', 'Réglages', '⚙️']];
 function afficher() {
   document.getElementById('tabs').innerHTML = ONGLETS.map(([k, l, i]) => `<button class="${k === G.onglet ? 'actif' : ''}" data-onglet="${k}"><span>${i}</span>${l}</button>`).join('');
   // l'éditeur de plan pose ses propres gestionnaires : on les retire en changeant d'onglet
   vue.onclick = vue.onchange = vue.onpointerdown = vue.onpointermove = vue.onpointerup = null;
-  ({ carte: vueCarte, plan: () => editeurPlan(vue, G, { recharger: charger }), ventes: vueVentes, journal: vueJournal, reglages: vueReglages })[G.onglet]();
+  ({ carte: vueCarte, plan: () => editeurPlan(vue, G, { recharger: charger }), ventes: vueVentes, journal: vueJournal, appareils: vueAppareils, reglages: vueReglages })[G.onglet]();
 }
 document.getElementById('tabs').addEventListener('click', e => {
   const b = e.target.closest('[data-onglet]'); if (!b) return;
@@ -279,7 +279,7 @@ async function vueChiffres() {
   vue.innerHTML = html`<div class="chiffres-cles">
     <div class="tete-section"><div><h2>Chiffres clés</h2><p class="muted small">${dateCourte(c.jour)} · comparé au même jour la semaine dernière</p></div>
       <div class="actions gauche"><button class="btn" data-a="rafraichir-chiffres">Actualiser</button>
-        ${G.admin ? brut('<button class="btn" data-a="cet-appareil">Utiliser cet appareil comme caisse</button>') : ''}<a class="btn primary" href="caisse.html">Ouvrir la caisse</a></div></div>
+        ${G.admin ? brut('<button class="btn" data-a="code-appairage">📱 Autoriser un autre appareil (code)</button><button class="btn" data-a="cet-appareil">Utiliser cet appareil comme caisse</button>') : ''}<a class="btn primary" href="caisse.html">Ouvrir la caisse</a></div></div>
     <div class="chiffres grands">
       <div><small>CA TTC du jour</small><strong>${eur(a.total_ttc)}</strong>${evol(a.total_ttc, s.total_ttc)}</div>
       <div><small>En cours (non encaissé)</small><strong>${eur(c.en_cours.montant)}</strong><span class="muted small">${c.en_cours.tables} commande(s) · ${c.en_cours.couverts} cvt</span></div>
@@ -470,9 +470,8 @@ async function vueJournal() {
 // ------------------------------------------------------------------ Réglages : établissement, imprimantes, appareils
 async function vueReglages() {
   const p = G.params, imp = p.imprimantes || {};
-  let appareils = [], fid = null;
+  let fid = null;
   try { fid = (await sb.rpc('caisse_fidelite_etat')).data; } catch {}
-  try { appareils = G.admin ? check(await sb.from('caisse_appareils').select('id,nom,active,created_at,derniere_utilisation').order('created_at')) : []; } catch {}
   const dis = G.admin ? '' : 'disabled';
   vue.innerHTML = html`${brut(lectureSeule())}
   <form class="bloc" id="f-etab"><h2>Établissement</h2><p class="muted small">Ces mentions s'impriment en haut de chaque note.</p>
@@ -517,13 +516,7 @@ async function vueReglages() {
     <div class="actions gauche"><button class="btn primary">Enregistrer</button><button type="button" class="btn" data-a="tester-fid">Tester la liaison</button></div>
   </form>` : ''}
 
-  ${G.admin ? html`<section class="bloc"><div class="tete-section"><h2>Appareils de caisse</h2></div>
-    <p class="muted small">Chaque iPad ou téléphone doit être autorisé une fois. Ensuite, chaque serveur s'identifie avec son code personnel (celui de la pointeuse Schedule).</p>
-    <table class="tableau compact"><thead><tr><th>Appareil</th><th>Autorisé le</th><th>Dernière utilisation</th><th></th></tr></thead><tbody>
-    ${appareils.map(a => html`<tr class="${a.active ? '' : 'archive'}"><td>${a.nom}</td><td>${dateHeure(a.created_at)}</td><td>${a.derniere_utilisation ? dateHeure(a.derniere_utilisation) : '—'}</td>
-      <td>${a.active ? html`<button class="btn danger petit" data-revoquer="${a.id}">Retirer</button>` : 'retiré'}</td></tr>`)}</tbody></table>
-    <div class="actions gauche"><button class="btn primary" data-a="cet-appareil">Utiliser cet appareil comme caisse</button><button class="btn" data-a="code-appairage">Autoriser un autre appareil (code)</button></div>
-  </section>` : ''}
+  <section class="bloc"><h2>Appareils de caisse</h2><p class="muted small">Les iPad et téléphones s'autorisent maintenant depuis l'onglet <button class="lien" data-onglet-aller="appareils">📱 Appareils</button>.</p></section>
 
   <section class="bloc"><h2>À propos</h2><p class="muted small">${CONFIG.logiciel} v${CONFIG.version}. Connecté en tant que ${G.niveau === 'proprietaire' ? 'gérant' : G.niveau}.</p>
     <div class="actions gauche"><a class="btn" href="caisse.html">Ouvrir la caisse</a><button class="btn" data-a="deconnexion">Se déconnecter</button></div></section>`;
@@ -579,6 +572,32 @@ async function cetAppareil() {
   catch (e) { toast(e.message, 'err'); }
 }
 
+// ------------------------------------------------------------------ Appareils : autoriser un iPad ou un téléphone
+async function vueAppareils() {
+  if (!G.admin) {
+    vue.innerHTML = html`<section class="bloc"><h2>Appareils de caisse</h2><p>Seuls le gérant et les administrateurs peuvent autoriser un appareil. Demande-leur un code d'appairage.</p></section>`;
+    return;
+  }
+  let appareils = [];
+  try { appareils = check(await sb.from('caisse_appareils').select('id,nom,active,created_at,derniere_utilisation').order('created_at')); } catch (e) { toast(e.message, 'err'); }
+  const url = new URL('caisse.html', location.href).href;
+  vue.innerHTML = html`<section class="bloc"><h2>Autoriser un nouvel appareil</h2>
+    <ol class="etapes">
+      <li>Clique sur <b>Créer un code</b> et donne un nom à l'appareil.</li>
+      <li>Sur le téléphone ou l'iPad, ouvre <b>${url}</b>.</li>
+      <li>Tape le code affiché (valable 15 minutes, une seule fois).</li>
+    </ol>
+    <div class="actions gauche"><button class="btn primary grand" data-a="code-appairage">📱 Créer un code</button>
+      <button class="btn" data-a="cet-appareil">Utiliser cet ordinateur comme caisse</button></div>
+  </section>
+  <section class="bloc"><h2>Appareils autorisés</h2>
+    <p class="muted small">Chaque serveur s'identifie ensuite avec son code personnel (celui de la pointeuse Schedule).</p>
+    ${appareils.length ? html`<table class="tableau compact"><thead><tr><th>Appareil</th><th>Autorisé le</th><th>Dernière utilisation</th><th></th></tr></thead><tbody>
+    ${appareils.map(a => html`<tr class="${a.active ? '' : 'archive'}"><td>${a.nom}</td><td>${dateHeure(a.created_at)}</td><td>${a.derniere_utilisation ? dateHeure(a.derniere_utilisation) : '—'}</td>
+      <td>${a.active ? html`<button class="btn danger petit" data-revoquer="${a.id}">Retirer</button>` : 'retiré'}</td></tr>`)}</tbody></table>` : html`<p class="muted">Aucun appareil pour l'instant.</p>`}
+  </section>`;
+}
+
 async function codeAppairage() {
   const nom = await demander('Nom de l\'appareil à autoriser', { placeholder: 'ex. Téléphone de Léa, iPhone terrasse', obligatoire: true, ok: 'Créer le code' });
   if (!nom) return;
@@ -603,9 +622,10 @@ vue.addEventListener('click', async e => {
   const rev = e.target.closest('[data-revoquer]');
   if (rev) {
     if (!(await confirmer('Retirer cet appareil ? Il ne pourra plus encaisser.', { ok: 'Retirer', danger: true }))) return;
-    try { check(await sb.from('caisse_appareils').update({ active: false }).eq('id', rev.dataset.revoquer)); vueReglages(); } catch (ex) { toast(ex.message, 'err'); }
+    try { check(await sb.from('caisse_appareils').update({ active: false }).eq('id', rev.dataset.revoquer)); vueAppareils(); } catch (ex) { toast(ex.message, 'err'); }
     return;
   }
+  const aller = e.target.closest('[data-onglet-aller]'); if (aller) { G.onglet = aller.dataset.ongletAller; afficher(); window.scrollTo(0, 0); return; }
   const b = e.target.closest('[data-a]'); if (!b) return;
   const a = b.dataset.a, tr = b.closest('[data-art]');
   if (a === 'nouvelle-cat') editerCategorie(null);

@@ -123,3 +123,4 @@ code { background: var(--creme); padding: .1rem .3rem; border-radius: 4px; }
 .liste-cats { grid-template-columns: minmax(0, 1fr); }
 #f-opt .choix-ligne { display: grid; grid-template-columns: 1fr 120px 32px; gap: .5rem; align-items: end; }
 #f-opt .choix-ligne label { margin: .2rem 0; }
+.etapes { margin: .4rem 0 1rem 1.2rem; line-height: 1.7; }
