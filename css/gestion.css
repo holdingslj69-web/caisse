@@ -123,3 +123,17 @@ code { background: var(--creme); padding: .1rem .3rem; border-radius: 4px; }
 .liste-cats { grid-template-columns: minmax(0, 1fr); }
 #f-opt .choix-ligne { display: grid; grid-template-columns: 1fr 120px 32px; gap: .5rem; align-items: end; }
 #f-opt .choix-ligne label { margin: .2rem 0; }
+
+/* Logos de catégories */
+.cat-g i.logo-cat { width: 22px; height: 22px; border-radius: 7px; background: color-mix(in srgb, var(--c) 22%, white); display: grid; place-items: center; font-style: normal; font-size: .9rem; overflow: hidden; }
+.cat-g i.logo-cat img { width: 100%; height: 100%; object-fit: cover; }
+.cat-g:has(i.logo-cat) { grid-template-columns: 22px 1fr auto; }
+.champ-logo { display: grid; gap: .5rem; margin: .4rem 0 .8rem; }
+.champ-logo .etiquette { font-size: .9rem; color: var(--gris); }
+.logo-apercu { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; font-size: 1.8rem; overflow: hidden; background: color-mix(in srgb, var(--c) 22%, white); }
+.logo-apercu img { width: 100%; height: 100%; object-fit: cover; }
+.logo-apercu small { font-size: .75rem; color: var(--gris); }
+.emojis { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: .3rem; }
+.emoji { height: 38px; border: 1px solid var(--ligne); background: #fff; border-radius: 10px; font-size: 1.2rem; cursor: pointer; }
+.emoji:hover { background: var(--creme); }
+.logo-actions { display: flex; gap: .5rem; flex-wrap: wrap; }

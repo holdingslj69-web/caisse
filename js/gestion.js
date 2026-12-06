@@ -96,7 +96,7 @@ function vueCarte() {
     <aside class="liste-cats">
       <h3>Catégories</h3>
       ${G.cats.map(c => html`<button class="cat-g ${c.id === G.catSel ? 'actif' : ''} ${c.actif ? '' : 'archive'}" data-cat="${c.id}" style="--c:${c.couleur}">
-        <i></i><span>${c.nom}</span><small>${G.arts.filter(a => a.categorie_id === c.id && a.actif).length}</small></button>`)}
+        ${c.logo ? html`<i class="logo-cat">${logoCat(c)}</i>` : brut('<i></i>')}<span>${c.nom}</span><small>${G.arts.filter(a => a.categorie_id === c.id && a.actif).length}</small></button>`)}
       ${orphelins ? html`<button class="cat-g ${!G.catSel ? 'actif' : ''}" data-cat=""><i></i><span>Sans catégorie</span></button>` : ''}
       ${G.admin ? brut('<button class="btn ghost" data-a="nouvelle-cat">＋ Catégorie</button><button class="btn" data-a="options">Options (cuisson, suppléments…)</button>') : ''}
     </aside>
@@ -154,17 +154,60 @@ vue.addEventListener('change', e => {
   }
 });
 
+// Logo d'une catégorie : emoji ou petite image (réduite à 96 px et gardée dans la base, rien à héberger)
+const EMOJIS_CATS = ['☕', '🍵', '🥤', '🧃', '🍺', '🍷', '🥂', '🍸', '🍹', '🥃', '🍾', '💧', '🥐', '🥗', '🍳', '🥩', '🍗', '🐟', '🍝', '🍔', '🍕', '🥪', '🧀', '🍟', '🍰', '🍨', '🍮', '🍫', '🧒', '⭐', '🌿', '🔥'];
+function logoCat(k) {
+  const l = k.logo || '';
+  if (/^data:image\/(png|jpeg|webp|gif);base64,/.test(l)) return brut(`<img src="${esc(l)}" alt="">`);
+  return l || (k.nom || '?').slice(0, 1);
+}
+function reduireImage(fichier, cote = 96) {
+  return new Promise((resolve, reject) => {
+    if (!/^image\//.test(fichier.type)) return reject(new Error('Choisis une image (PNG, JPG…).'));
+    const img = new Image(), url = URL.createObjectURL(fichier);
+    img.onload = () => {
+      const cv = document.createElement('canvas'); cv.width = cv.height = cote;
+      const x = cv.getContext('2d'), r = Math.max(cote / img.width, cote / img.height);
+      const w = img.width * r, h = img.height * r;
+      x.drawImage(img, (cote - w) / 2, (cote - h) / 2, w, h);
+      URL.revokeObjectURL(url);
+      const webp = cv.toDataURL('image/webp', .85);
+      resolve(webp.startsWith('data:image/webp') ? webp : cv.toDataURL('image/png'));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Image illisible.')); };
+    img.src = url;
+  });
+}
+
 async function editerCategorie(c) {
+  let logo = c?.logo || '';
   const m = modale(html`<form><h2>${c ? 'Modifier la catégorie' : 'Nouvelle catégorie'}</h2>
     <label>Nom<input name="nom" value="${c?.nom || ''}" maxlength="30" required placeholder="ex. Entrées, Vins, Softs"></label>
     <label>Couleur<input name="couleur" type="color" value="${c?.couleur || '#2f6f4f'}"></label>
+    <div class="champ-logo"><span class="etiquette">Logo sur la caisse</span>
+      <div class="logo-apercu" id="logo-apercu" style="--c:${c?.couleur || '#2f6f4f'}"></div>
+      <div class="emojis">${EMOJIS_CATS.map(e => html`<button type="button" class="emoji" data-emoji="${e}">${e}</button>`)}</div>
+      <div class="logo-actions"><label class="btn">Choisir une image…<input type="file" accept="image/*" id="logo-fichier" hidden></label>
+        <button type="button" class="btn ghost" data-sans-logo>Sans logo</button></div></div>
     <label>Envoi en cuisine par défaut<select name="suite">${[0, 1, 2, 3, 4].map(n => html`<option value="${n}" ${brut((c?.suite ?? 0) === n ? 'selected' : '')}>${n ? 'Suite ' + n + (n === 1 ? ' (ex. entrées)' : n === 2 ? ' (ex. plats)' : n === 3 ? ' (ex. desserts)' : '') : 'Direct (boissons, cafés…)'}</option>`)}</select></label>
     ${c ? html`<label class="check"><input type="checkbox" name="actif" ${brut(c.actif ? 'checked' : '')}> Visible sur la caisse</label>` : ''}
     <div class="actions"><button type="button" class="btn" data-fermer>Annuler</button><button class="btn primary">Enregistrer</button></div></form>`);
+  const apercu = () => { const r = logoCat({ logo }); m.querySelector('#logo-apercu').innerHTML = !logo ? '<small>aucun</small>' : typeof r === 'string' ? esc(r) : String(r); };
+  apercu();
+  m.querySelector('[name="couleur"]').oninput = e => m.querySelector('#logo-apercu').style.setProperty('--c', e.target.value);
+  m.addEventListener('click', e => {
+    const b = e.target.closest('[data-emoji], [data-sans-logo]'); if (!b) return;
+    logo = b.dataset.emoji || ''; apercu();
+  });
+  m.querySelector('#logo-fichier').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { logo = await reduireImage(f); apercu(); } catch (ex) { toast(ex.message, 'err'); }
+  };
   m.querySelector('form').onsubmit = async e => {
     e.preventDefault();
     const f = e.target;
     const v = { nom: f.nom.value.trim(), couleur: f.couleur.value, suite: Number(f.suite.value) };
+    if (logo !== (c?.logo || '')) v.logo = logo || null;
     if (c) v.actif = f.actif.checked; else v.ordre = G.cats.length;
     try {
       const [r] = check(c ? await sb.from('caisse_categories').update(v).eq('id', c.id).select() : await sb.from('caisse_categories').insert(v).select());

@@ -52,16 +52,22 @@ function entete(p) {
   return d;
 }
 
-export function docTicket(t, p) {
+// Option repas : la note reprend le ticket (numéro, total, TVA, règlements, empreinte) mais présente
+// les consommations en « N x Repas complet » (note de frais), N = nombre de couverts choisi après le règlement.
+export function docTicket(t, p, { repas = 0 } = {}) {
   const d = [...entete(p), sep()];
   if (t.type === 'avoir') d.push(texte(`AVOIR - annule le ticket n°${t.origine}`, { align: 'center', gras: true }));
   else d.push(texte('NOTE', { align: 'center', gras: true }));
   if (t.duplicata) d.push(texte(`DUPLICATA n°${t.duplicata}`, { align: 'center', gras: true }));
   d.push(cols(`Ticket n°${t.numero}`, dateHeure(t.date)));
-  const info = [t.table && `Table ${t.table}`, t.couverts ? `${t.couverts} couvert${t.couverts > 1 ? 's' : ''}` : '', t.serveur && `Serveur : ${t.serveur}`].filter(Boolean).join(' - ');
+  const cv = repas || t.couverts;
+  const info = [t.table && `Table ${t.table}`, cv ? `${cv} couvert${cv > 1 ? 's' : ''}` : '', t.serveur && `Serveur : ${t.serveur}`].filter(Boolean).join(' - ');
   if (info) d.push(texte(info));
   d.push(sep());
-  for (const l of t.lignes) {
+  if (repas) {
+    d.push(cols(`${repas} x Repas complet`, nb2(t.total_ttc)));
+    if (repas > 1) d.push(texte(`    soit ${nb2(Number(t.total_ttc) / repas)} € par couvert`));
+  } else for (const l of t.lignes) {
     d.push(cols(`${l.quantite} x ${l.libelle}`, nb2(l.montant)));
     if (l.options) d.push(texte(`    ${l.options}`));
     if (Math.abs(l.quantite) > 1 || Number(l.remise)) d.push(texte(`    ${nb2(l.prix)} €/u${Number(l.remise) === 100 ? ' - offert' : Number(l.remise) ? ` - remise ${nb2(l.remise).replace(',00', '')} %` : ''}`));

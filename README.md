@@ -47,3 +47,12 @@ Logiciel de caisse maison du Bistrot, sur le modèle de L'Addition : appli web i
   - Scripts : `supabase/caisse_v5.sql` (projet caisse/Schedule) et `supabase/fidelite_pont_caisse.sql` (projet fidélité).
   - Liaison : Espace gérant › Réglages › « Liaison Les Fidèles du Bistrot » (clé publique + code obtenu par `select pont_caisse_nouveau_code();`). Aucune clé n'est stockée dans ce dépôt.
 - Écrans façon L'Addition : salle en plan ou en liste avec recherche par numéro, prise de commande avec colonne d'actions, suites « Direct / Suite 1 / Suite 2 », tuiles colorées avec compteur, catégories à droite, encaissement par suggestions (le restant, une part, montant libre, sélection de produits).
+
+## Nouveautés v6
+
+- **Encaissement en 3 colonnes** : à gauche la note de la table, au milieu la note partielle (on y met les articles un par un, « Tout », ou par place) avec dessous les paiements (le restant, parts égales, montant libre, billets) et la division d'un article (✂), à droite ce qui a déjà été réglé (tickets de la table, réimpression).
+  Sans rien choisir, toucher un moyen de paiement règle toute la table.
+- **Note « repas complet »** : après le règlement, choix entre note détaillée et note « N x Repas complet » (nombre de couverts choisi à ce moment-là), pour les notes de frais. Le ticket fiscal ne change pas ; toute réimpression est un duplicata tracé.
+- **Raccourci « Réclamer »** dans la colonne d'actions : réclame en un geste la prochaine suite en attente.
+- **Logos des catégories** (emoji ou image) : Espace gérant › Carte › Modifier la catégorie. Script : `supabase/caisse_v6.sql`.
+- La carte ne remonte plus quand on ajoute un produit.

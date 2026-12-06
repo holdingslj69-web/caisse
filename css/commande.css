@@ -83,7 +83,7 @@
 .note2-pied span:not(.muted) { flex: 1; text-align: right; color: var(--gris); }
 .note2-pied strong { font-size: 1.55rem; }
 
-.produits { overflow-y: auto; padding: .4rem .9rem 2rem; scroll-behavior: smooth; }
+.produits { overflow-y: auto; padding: .4rem .9rem 2rem; overflow-anchor: none; overscroll-behavior: contain; }
 .sec { position: sticky; top: -1px; z-index: 1; background: var(--creme); margin: 0; padding: .7rem 0 .45rem; font-size: .95rem; display: flex; align-items: center; gap: .45rem; }
 .sec i { width: 12px; height: 12px; border-radius: 4px; background: var(--c); }
 .grille2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); grid-auto-rows: 96px; gap: .55rem; margin-bottom: .6rem; }
@@ -163,3 +163,67 @@
 .cadeau { display: flex; justify-content: space-between; border: 1px solid var(--ligne); background: #fff; border-radius: 14px; padding: .7rem .9rem; font: inherit; cursor: pointer; }
 .cadeau.impossible { opacity: .45; }
 .fid-ok { color: var(--vert); font-weight: 600; }
+
+/* ---------------------------------------------------------------- Logos de catégories */
+.rc i.avec-logo { font-size: 1.35rem; font-weight: 400; overflow: hidden; }
+.rc i img, .sec-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sec-logo { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; overflow: hidden; font-size: 1.1rem;
+  background: color-mix(in srgb, var(--c, #8a8f98) 22%, white); }
+.rail-btn.a-reclamer { background: var(--beurre); color: #8a5d0c; box-shadow: 0 0 0 2px #e9c46a inset; }
+
+/* ---------------------------------------------------------------- Encaissement en 3 colonnes */
+.enc3-fond { position: fixed; inset: 0; z-index: 40; background: var(--creme); display: flex; flex-direction: column; animation: apparait .12s ease-out; }
+.enc3-tete { display: flex; align-items: center; gap: .9rem; padding: .7rem 1rem; padding-top: max(.7rem, env(safe-area-inset-top)); background: #fff; border-bottom: 1px solid var(--ligne); }
+.enc3-tete h2 { margin: 0; font-size: 1.25rem; } .enc3-tete .espace { flex: 1; }
+.enc3-total { text-align: right; display: grid; } .enc3-total small { color: var(--gris); } .enc3-total b { font-size: 1.3rem; }
+.enc3 { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: .8rem; padding: .8rem; padding-bottom: max(.8rem, env(safe-area-inset-bottom)); }
+.enc3.occupe { opacity: .6; pointer-events: none; }
+.e3-col { background: #fff; border-radius: 18px; box-shadow: var(--ombre); display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.e3-titre { display: flex; align-items: center; gap: .5rem; padding: .8rem 1rem .5rem; border-bottom: 1px solid #f2eee7; }
+.e3-titre h3 { margin: 0; font-size: .82rem; text-transform: uppercase; letter-spacing: .05em; color: var(--gris); }
+.e3-titre .espace { flex: 1; }
+.e3-places { display: flex; gap: .3rem; flex-wrap: wrap; padding: .5rem 1rem 0; }
+.e3-liste { flex: 1; min-height: 0; overflow-y: auto; padding: .3rem .4rem; }
+.e3-partielle .e3-liste.courte { flex: 0 1 auto; min-height: 90px; }
+.e3-ligne { display: flex; align-items: stretch; gap: .2rem; }
+.e3-lib { flex: 1; width: 100%; display: grid; grid-template-columns: 2.2rem 1fr auto; gap: .35rem; align-items: start; padding: .55rem .6rem; border: 0; border-radius: 12px; background: none; font: inherit; text-align: left; cursor: pointer; color: var(--encre); }
+.e3-lib:active:not(:disabled) { background: var(--menthe); }
+.e3-lib:disabled { cursor: default; opacity: .7; }
+.e3-lib .q { color: var(--gris); } .e3-lib .m { font-variant-numeric: tabular-nums; font-weight: 600; }
+.e3-lib .lib small { display: block; color: var(--gris); font-size: .8rem; } .e3-lib .lib small.offert { color: #c4582f; font-weight: 600; }
+.e3-partielle .e3-lib { background: var(--menthe); margin-bottom: .25rem; }
+.e3-mini { border: 1px solid var(--ligne); background: #fff; border-radius: 10px; width: 38px; font: inherit; font-size: 1rem; cursor: pointer; color: var(--gris); }
+.e3-mini:active { background: var(--creme); }
+.e3-vide { text-align: center; padding: 1.2rem .8rem; line-height: 1.5; }
+.e3-pied { display: flex; justify-content: space-between; align-items: baseline; padding: .7rem 1rem; border-top: 1px solid #f2eee7; color: var(--gris); }
+.e3-pied b { color: var(--encre); font-size: 1.1rem; }
+.e3-pied.fort b { font-size: 1.45rem; }
+.e3-paiement { flex: 0 1 auto; overflow-y: auto; padding: .6rem .9rem .9rem; background: #f6f3ee; display: grid; gap: .55rem; align-content: start; }
+.suggestions.compactes .sugg { padding: .65rem .9rem; }
+.e3-paiement .pave button { height: 46px; font-size: 1.25rem; }
+.e3-paiement .montant-courant { background: #fff; }
+.e3-paiement .montant-courant b { font-size: 1.5rem; }
+.e3-paiement .modes2 { display: grid; grid-template-columns: repeat(5, 1fr); gap: .4rem; }
+.e3-paiement .mode2 { padding: .65rem .2rem; }
+.e3-paiement .mode2 span { font-size: .74rem; }
+.e3-paiement .solde-ok { margin: .4rem 0; }
+.e3-paiement .solde-ok .rendu { color: var(--terre); font-size: 1.4rem; }
+.e3-ticket { display: grid; grid-template-columns: 1fr auto; gap: .25rem .6rem; padding: .7rem .7rem; border-bottom: 1px dashed var(--ligne); }
+.e3-ticket small { display: block; color: var(--gris); font-size: .8rem; }
+.e3-ticket strong { font-variant-numeric: tabular-nums; }
+.e3-ticket.ancien { background: #faf8f4; border-radius: 12px; }
+.e3-imp { grid-column: 1 / -1; display: flex; gap: .35rem; flex-wrap: wrap; }
+.titre-note { margin: 1rem 0 .4rem; font-size: .82rem; text-transform: uppercase; letter-spacing: .05em; color: var(--gris); }
+.choix-note { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.choix-n { border: 1px solid var(--ligne); background: #fff; border-radius: 16px; padding: .9rem .7rem; font: inherit; text-align: center; display: grid; gap: .35rem; justify-items: center; align-content: start; cursor: pointer; color: var(--encre); }
+.choix-n:not(.repas) { align-content: center; }
+.choix-n small { color: var(--gris); font-size: .8rem; }
+.choix-n.repas { cursor: default; background: var(--beurre); }
+@media (max-width: 1000px) { .e3-paiement .modes2 { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 760px) {
+  .enc3 { grid-template-columns: 1fr; overflow-y: auto; align-content: start; }
+  .e3-col { overflow: visible; }
+  .e3-liste { max-height: 40vh; }
+  .e3-paiement { overflow: visible; }
+  .choix-note { grid-template-columns: 1fr; }
+}
