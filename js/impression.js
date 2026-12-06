@@ -139,6 +139,23 @@ export function docAnnulation(dest, a) {
     ...((a.options || []).length ? [texte('   + ' + a.options.map(o => o.nom).join(', '), { gras: true })] : [])];
 }
 
+// Ticket d'annulation à signer (article déjà envoyé) : serveur, qui a annulé, qui a autorisé, motif
+export function docAnnulationSignee(a, p) {
+  const d = [texte(p.enseigne || 'Le Bistrot', { align: 'center', gras: true }),
+    texte('ANNULATION APRÈS ENVOI', { align: 'center', gras: true, grand: true }),
+    texte('Document interne - à signer et à garder', { align: 'center' }), sep(),
+    cols(a.table ? `Table ${a.table}` : 'Comptoir', dateHeure(a.heure || new Date())), sep(),
+    cols(`${a.quantite} x ${a.libelle}`, nb2(a.montant) + ' €', { gras: true })];
+  if ((a.options || []).length) d.push(texte('    ' + a.options.map(o => o.nom).join(', ')));
+  if (a.envoye_le) d.push(texte(`Envoyé en cuisine à ${heure(a.envoye_le)}`));
+  d.push(texte('Motif : ' + (a.motif || '-'), { gras: true }), sep(),
+    cols('Serveur de la table', a.serveur || '-'), cols('Annulé par', a.annule_par || '-'), cols('Autorisé par', a.autorise_par || '-', { gras: true }), vide(),
+    texte('Signature serveur :'), vide(), vide(), texte('_'.repeat(30)), vide(),
+    texte(`Signature ${a.autorise_par || 'responsable'} :`), vide(), vide(), texte('_'.repeat(30)), vide(),
+    texte('Annulation enregistrée dans le journal de la caisse.', { align: 'center' }));
+  return d;
+}
+
 export function docRapport(titre, r, p) {
   const t = r.totaux;
   const d = [...entete(p), sep(), texte(titre, { align: 'center', gras: true }), texte(dateHeure(new Date()), { align: 'center' }), sep(),

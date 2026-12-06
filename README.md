@@ -56,3 +56,9 @@ Logiciel de caisse maison du Bistrot, sur le modèle de L'Addition : appli web i
 - **Raccourci « Réclamer »** dans la colonne d'actions : réclame en un geste la prochaine suite en attente.
 - **Logos des catégories** (emoji ou image) : Espace gérant › Carte › Modifier la catégorie. Script : `supabase/caisse_v6.sql`.
 - La carte ne remonte plus quand on ajoute un produit.
+
+## Nouveautés v7–v8
+
+- **Nouveau fidèle** depuis la note ou l'encaissement : QR vers l'appli fidélité, le client crée sa carte sur son téléphone, on la scanne et les points de la note sont crédités.
+- **Glisser un article vers la gauche** pour le supprimer. Déjà envoyé en cuisine : motif obligatoire, accord d'un responsable (son code) si le profil ne le permet pas, bon d'annulation en cuisine et **ticket à signer** (serveur, qui a annulé, qui a autorisé).
+- **Profils** sur la caisse (bouton 👥) : Administrateur, Directeur, Manager, Serveur, avec des droits cochables par profil, appliqués aussi côté base. Script : `supabase/caisse_v8.sql`.

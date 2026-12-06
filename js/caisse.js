@@ -3,7 +3,7 @@
 // L'appareil est autorisé une fois par le gérant ; chaque serveur s'identifie avec son code (le même que la pointeuse).
 import { CONFIG } from './config.js';
 import { rpc, eur, nb2, arrondi, heure, esc, html, brut, toast, modale, demander, confirmer, MODES, enregistrerSW } from './outils.js';
-import { imprimer, ouvrirTiroir, docTicket, docBon, docAnnulation, docRapport, docAddition, nomSuite, versHtml } from './impression.js';
+import { imprimer, ouvrirTiroir, docTicket, docBon, docAnnulation, docAnnulationSignee, docRapport, docAddition, nomSuite, versHtml } from './impression.js';
 
 const app = document.getElementById('app');
 const S = {
@@ -27,6 +27,14 @@ const S = {
   vue: 'chargement',
   reglesCmd: {},       // tickets déjà réglés par commande pendant la session (colonne de droite de l'encaissement)
 };
+// Droits du profil connecté (Administrateur, Directeur, Manager, Serveur — réglables dans « Profils »)
+const DROITS_RESPONSABLE = ['encaisser', 'transferer', 'remise', 'annuler_envoye', 'autoriser', 'avoir', 'tiroir', 'rapport_x', 'profils'];
+const peut = d => (S.moi?.droits || (S.moi?.responsable ? DROITS_RESPONSABLE : ['encaisser', 'transferer', 'remise', 'tiroir'])).includes(d);
+const NOMS_PROFILS = { administrateur: 'Administrateur', directeur: 'Directeur', manager: 'Manager', serveur: 'Serveur' };
+async function chargerDroits() {
+  try { const r = await appel('caisse_moi'); S.moi = { ...S.moi, profil: r.profil, droits: r.droits }; localStorage.setItem('caisse-moi', JSON.stringify(S.moi)); }
+  catch { /* base pas encore à jour : droits déduits de « responsable » */ }
+}
 const estTel = () => window.matchMedia('(max-width: 760px)').matches;
 const params = () => S.init?.parametres || {};
 const imprimantes = () => params().imprimantes || {};
@@ -66,7 +74,7 @@ async function demarrer() {
   if (!S.init) return oublierAppareil();
   S.init.salles ||= []; S.init.decors ||= []; S.init.options ||= [];
   if (!ongletsSalles().some(o => o.id === S.salle)) S.salle = ongletsSalles()[0]?.id || null;
-  if (S.op) { S.vue = 'salle'; await rafraichir(); } else { S.vue = 'equipe'; rendre(); }
+  if (S.op) { S.vue = 'salle'; await chargerDroits(); await rafraichir(); } else { S.vue = 'equipe'; rendre(); }
 }
 
 async function rafraichir() {
@@ -128,13 +136,13 @@ function vueAppairage() {
 }
 
 function topbar(titre = '') {
-  const resp = S.moi?.responsable;
   return html`<header class="topbar">
     <div class="brand"><span class="logo sm">C</span><div><strong>${params().enseigne || 'Le Bistrot'}</strong><small>${titre || S.init?.appareil || ''}</small></div></div>
     <div class="outils">
       <button class="btn-top" data-a="tickets">🧾<span>Tickets</span></button>
-      <button class="btn-top" data-a="tiroir">💶<span>Tiroir</span></button>
-      ${brut(resp ? '<button class="btn-top" data-a="rapport-x">📊<span>Rapport X</span></button>' : '')}
+      ${brut(peut('tiroir') ? '<button class="btn-top" data-a="tiroir">💶<span>Tiroir</span></button>' : '')}
+      ${brut(peut('rapport_x') ? '<button class="btn-top" data-a="rapport-x">📊<span>Rapport X</span></button>' : '')}
+      ${brut(peut('profils') ? '<button class="btn-top" data-a="profils">👥<span>Profils</span></button>' : '')}
       <button class="btn-top moi" data-a="verrouiller">🔒<span>${S.moi?.prenom || ''}</span></button>
     </div>
   </header>`;
@@ -338,7 +346,7 @@ function vueCommande() {
       <button class="rail-btn" data-a="envoyer" ${brut(nonEnvoyes ? '' : 'disabled')}>🍳<span>Envoyer</span></button>
       <button class="rail-btn ${aReclamer != null ? 'a-reclamer' : ''}" data-a="reclamer-suivante" ${brut(aReclamer != null ? '' : 'disabled')}>📣<span>${aReclamer != null ? 'Réclamer S' + aReclamer : 'Réclamer'}</span></button>
       <button class="rail-btn ${c.addition_le ? 'addition-faite' : ''}" data-a="addition" ${brut(c.lignes.length ? '' : 'disabled')}>🧾<span>Addition</span></button>
-      <button class="rail-btn primaire" data-a="encaisser" ${brut(totalAffiche() > 0 || c.lignes.length ? '' : 'disabled')}>💳<span>Encaisser</span></button>
+      <button class="rail-btn primaire" data-a="encaisser" ${brut((totalAffiche() > 0 || c.lignes.length) && peut('encaisser') ? '' : 'disabled')}>💳<span>Encaisser</span></button>
     </aside>
     <section class="note2">
       <div class="note2-tete"><h2>${titre}</h2>${c.client ? html`<button class="puce client" data-a="client">👤 ${c.client}</button>` : ''}</div>
@@ -380,7 +388,7 @@ function pavePin(employe) {
       if (!r.ok) { code = ''; maj(); m.querySelector('#pin-err').textContent = r.message; m.classList.add('secoue'); setTimeout(() => m.classList.remove('secoue'), 400); return; }
       S.op = r.op; S.moi = { id: employe.id, prenom: r.prenom, responsable: r.responsable };
       localStorage.setItem('caisse-op', S.op); localStorage.setItem('caisse-moi', JSON.stringify(S.moi));
-      m.fermer(); S.vue = 'salle'; await rafraichir();
+      m.fermer(); S.vue = 'salle'; await chargerDroits(); await rafraichir();
     } catch (e) { m.querySelector('#pin-err').textContent = e.message; code = ''; maj(); }
     finally { m.classList.remove('occupe'); }
   };
@@ -541,7 +549,7 @@ function editerLigne(id) {
   const m = modale(html`<h2>${l.libelle}</h2><p class="muted">${nb2(l.prix)} € l'unité${l.options?.length ? ' · ' + libOptions(l.options) : ''}${l.envoye ? ' · déjà envoyé' : ''}</p>
     ${l.envoye ? '' : html`<div class="qte"><button class="rond" data-q="-1">−</button><strong id="q">${q}</strong><button class="rond" data-q="1">+</button></div><h3>Envoi</h3>${choixSuites(suite)}`}
     ${avecPlaces() ? html`<h3>Place</h3>${choixPlaces(place)}` : ''}
-    <h3>Prix</h3><div class="choix-remise">${[0, 10, 20, 50, 100].map(r => html`<button class="puce ${r === remise ? 'actif' : ''}" data-r="${r}">${r === 0 ? 'Prix normal' : r === 100 ? 'Offert' : '−' + r + ' %'}</button>`)}</div>
+    ${peut('remise') || remise ? '' : brut('<!--')}<h3>Prix</h3><div class="choix-remise">${[0, 10, 20, 50, 100].map(r => html`<button class="puce ${r === remise ? 'actif' : ''}" data-r="${r}">${r === 0 ? 'Prix normal' : r === 100 ? 'Offert' : '−' + r + ' %'}</button>`)}</div>${peut('remise') || remise ? '' : brut('-->')}
     <label>Note${l.envoye ? ' (déjà partie en cuisine)' : ''}<input id="note" maxlength="60" value="${l.note}"></label>
     ${/\(1\/\d+\)$/.test(l.libelle) ? '' : html`<h3>Partager cet article</h3><div class="choix-remise diviser-libre">${[2, 3, 4].map(n => html`<button class="puce" data-div="${n}">÷ ${n}</button>`)}
       <input type="number" id="nb-div" min="2" max="30" inputmode="numeric" placeholder="Nombre"><button class="puce" data-div-libre>Diviser</button></div>
@@ -571,26 +579,142 @@ function editerLigne(id) {
   });
 }
 
-async function annulerLigne(l) {
+// Annuler un article. Pas encore envoyé : supprimé tout de suite. Déjà envoyé : motif, puis accord d'un responsable
+// (son code) si le profil du serveur ne le permet pas ; bon d'annulation en cuisine + ticket à signer en salle.
+const MOTIFS = ['Erreur de saisie', 'Client parti', 'Plat refusé', 'Trop d\'attente', 'Casse / renversé'];
+async function annulerLigne(l, { tout = false } = {}) {
   let qte = l.quantite;
-  if (l.quantite > 1) {
-    const r = await demander(`Combien de « ${l.libelle} » retirer ? (sur ${l.quantite})`, { valeur: String(l.quantite), ok: 'Continuer' });
-    if (r == null) return;
-    qte = Math.max(1, Math.min(l.quantite, parseInt(r, 10) || l.quantite));
+  if (l.quantite > 1 && !tout) {
+    qte = await new Promise(resolve => {
+      let n = l.quantite;
+      const m = modale(html`<h2>Retirer « ${l.libelle} »</h2><p class="muted">Combien ? (sur ${l.quantite})</p>
+        <div class="qte"><button class="rond" data-q="-1">−</button><strong id="q">${n}</strong><button class="rond" data-q="1">+</button></div>
+        <div class="actions"><button class="btn" data-fermer>Annuler</button><button class="btn danger grand" data-ok>Retirer</button></div>`, { onClose: () => resolve(null) });
+      m.addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        if (b.dataset.q) { n = Math.max(1, Math.min(l.quantite, n + Number(b.dataset.q))); m.querySelector('#q').textContent = n; }
+        if (b.hasAttribute('data-ok')) { resolve(n); m.closest('.modale-fond').remove(); }
+      });
+    });
+    if (qte == null) return;
   }
   let motif = '';
   if (l.envoye) {
-    motif = await demander('Motif de l\'annulation (gardé dans le journal)', { placeholder: 'ex. erreur de saisie, client parti…', obligatoire: true, ok: 'Annuler l\'article' });
-    if (motif == null) return;
+    motif = await choisirMotif(l, qte);
+    if (!motif) return;
   }
-  try {
-    const r = await appel('caisse_ligne_annuler', { p_ligne: l.id, p_quantite: qte, p_motif: motif });
-    majCommande(r.commande);
-    if (r.annulation_envoyee && r.bon.destination !== 'aucune') {
-      const res = await imprimer(r.bon.destination, docAnnulation(r.bon.destination, { ...r.bon, table: S.cmd.table || S.cmd.libelle, serveur: S.moi.prenom }), imprimantes());
-      if (!res.ok && !res.absente) toast(res.message, 'err');
+  let autorisation = null;
+  for (let essai = 0; essai < 2; essai++) {
+    try {
+      const r = await appel('caisse_annuler_article', { p_ligne: l.id, p_quantite: qte, p_motif: motif, p_autorisation: autorisation });
+      majCommande(r.commande);
+      if (navigator.vibrate) navigator.vibrate(15);
+      if (r.annulation_envoyee) {
+        const bon = { ...r.bon, table: r.bon.table || S.cmd?.table || S.cmd?.libelle, serveur: r.bon.annule_par };
+        if (bon.destination !== 'aucune') {
+          const res = await imprimer(bon.destination, docAnnulation(bon.destination, bon), imprimantes());
+          if (!res.ok && !res.absente) toast(res.message, 'err');
+        }
+        const res2 = await imprimer('ticket', docAnnulationSignee(r.bon, params()), imprimantes());
+        if (!res2.ok && !res2.absente) toast(res2.message, 'err'); else toast(`Annulé ✓ · ticket à faire signer${r.bon.autorise_par && r.bon.autorise_par !== r.bon.annule_par ? ' (autorisé par ' + r.bon.autorise_par + ')' : ''}`);
+      } else toast(`${l.libelle} supprimé`);
+      return;
+    } catch (e) {
+      if (/AUTORISATION|accord d'un responsable|Autorisation expirée/i.test(e.message) && essai === 0) {
+        autorisation = await demanderAutorisation('annuler_envoye', `Annuler ${qte} × ${l.libelle} (${motif})`);
+        if (!autorisation) return;
+        continue;
+      }
+      return toast(e.message, 'err');
     }
-  } catch (e) { toast(e.message, 'err'); }
+  }
+}
+
+function choisirMotif(l, qte) {
+  return new Promise(resolve => {
+    const m = modale(html`<h2>Annuler ${qte} × ${l.libelle}</h2><p class="muted">Déjà envoyé en cuisine : pourquoi ?</p>
+      <div class="motifs">${MOTIFS.map(x => html`<button class="motif" data-m="${x}">${x}</button>`)}</div>
+      <label>Autre motif<input id="motif-libre" maxlength="60" placeholder="Écris le motif"></label>
+      <div class="actions"><button class="btn" data-fermer>Retour</button><button class="btn danger" data-ok>Continuer</button></div>`, { onClose: () => resolve(null) });
+    m.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      const v = b.dataset.m || (b.hasAttribute('data-ok') ? m.querySelector('#motif-libre').value.trim() : null);
+      if (b.hasAttribute('data-ok') && !v) return toast('Choisis ou écris un motif.', 'err');
+      if (v) { resolve(v); m.closest('.modale-fond').remove(); }
+    });
+  });
+}
+
+// Un responsable tape son code sur l'appareil : on obtient un accord à usage unique (2 minutes)
+async function demanderAutorisation(droit, quoi) {
+  let liste;
+  try { liste = await appel('caisse_responsables', { p_droit: droit }); } catch (e) { toast(e.message, 'err'); return null; }
+  if (!liste.length) { toast('Aucun responsable ne peut autoriser : vois les droits dans « Profils ».', 'err'); return null; }
+  const qui = liste.length === 1 ? liste[0] : await new Promise(resolve => {
+    const m = modale(html`<h2>🔐 Accord d'un responsable</h2><p class="muted">${quoi}</p>
+      <div class="equipe-grille">${liste.map(r => html`<button class="perso" data-id="${r.id}"><span class="avatar">${r.prenom[0]}</span><b>${r.prenom}</b><small>${NOMS_PROFILS[r.profil] || r.profil}</small></button>`)}</div>
+      <div class="actions"><button class="btn" data-fermer>Annuler</button></div>`, { onClose: () => resolve(null) });
+    m.addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) { resolve(liste.find(x => x.id === b.dataset.id)); m.closest('.modale-fond').remove(); } });
+  });
+  if (!qui) return null;
+  return new Promise(resolve => {
+    let code = '';
+    const m = modale(html`<div class="pin">
+      <h2>🔐 ${qui.prenom}</h2><p class="muted">${quoi}<br>Ton code pour autoriser</p>
+      <div class="points">${[0, 1, 2, 3].map(() => brut('<i></i>'))}</div>
+      <p class="erreur" id="pin-err"></p>
+      <div class="pave">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => html`<button data-n="${n}">${n}</button>`)}<button data-fermer>✕</button><button data-n="0">0</button><button data-eff>⌫</button></div>
+    </div>`, { onClose: () => resolve(null) });
+    const maj = () => m.querySelectorAll('.points i').forEach((p, i) => p.classList.toggle('plein', i < code.length));
+    const valider = async () => {
+      m.classList.add('occupe');
+      try {
+        const r = await appel('caisse_autoriser', { p_employee: qui.id, p_pin: code, p_droit: droit });
+        if (!r.ok) { code = ''; maj(); m.querySelector('#pin-err').textContent = r.message; m.classList.add('secoue'); setTimeout(() => m.classList.remove('secoue'), 400); return; }
+        resolve(r.autorisation); m.closest('.modale-fond').remove();
+      } catch (e) { m.querySelector('#pin-err').textContent = e.message; code = ''; maj(); }
+      finally { m.classList.remove('occupe'); }
+    };
+    m.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.n != null && code.length < 4) { code += b.dataset.n; maj(); if (code.length === 4) valider(); }
+      if (b.hasAttribute('data-eff')) { code = code.slice(0, -1); maj(); }
+    });
+  });
+}
+
+// ------------------------------------------------------------------ Profils et droits (sur la caisse)
+async function ecranProfils() {
+  let d;
+  try { d = await appel('caisse_profils'); } catch (e) { return toast(e.message, 'err'); }
+  const profils = ['administrateur', 'directeur', 'manager', 'serveur'];
+  const equipe = d.equipe.map(x => ({ ...x }));
+  const droits = Object.fromEntries(profils.map(p => [p, [...(d.droits[p] || [])]]));
+  const m = modale('<div id="profils"></div>', { large: true });
+  const zone = m.querySelector('#profils');
+  const dessiner = () => {
+    zone.innerHTML = html`<h2>👥 Profils et droits</h2>
+      <h3>Qui a quel profil ?</h3>
+      <div class="pr-equipe">${equipe.map(e => html`<div class="pr-ligne"><span class="avatar">${e.prenom[0]}</span><b>${e.prenom} ${e.initiale ? e.initiale + '.' : ''}</b>
+        <div class="segment">${profils.map(p => html`<button class="${e.profil === p ? 'actif' : ''}" data-emp="${e.id}" data-p="${p}">${NOMS_PROFILS[p]}</button>`)}</div></div>`)}</div>
+      <h3>Ce que chaque profil peut faire</h3>
+      <table class="pr-droits"><thead><tr><th></th>${profils.map(p => html`<th>${NOMS_PROFILS[p]}</th>`)}</tr></thead>
+        <tbody>${d.catalogue.map(c => html`<tr><td>${c.nom}</td>${profils.map(p => html`<td><button class="coche ${droits[p].includes(c.cle) ? 'oui' : ''}" data-dp="${p}" data-cle="${c.cle}" ${brut(p === 'administrateur' ? 'disabled' : '')}>${droits[p].includes(c.cle) ? '✓' : ''}</button></td>`)}</tr>`)}</tbody></table>
+      <p class="muted small">L'administrateur a toujours tous les droits. Sans le droit « Annuler un article déjà envoyé », il faut le code d'un responsable qui a le droit « Autoriser ».</p>
+      <div class="actions"><button class="btn" data-fermer>Fermer</button><button class="btn primary grand" data-ok>Enregistrer</button></div>`;
+  };
+  zone.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (b.dataset.emp) { equipe.find(x => x.id === b.dataset.emp).profil = b.dataset.p; dessiner(); }
+    if (b.dataset.dp) { const l = droits[b.dataset.dp]; const i = l.indexOf(b.dataset.cle); if (i >= 0) l.splice(i, 1); else l.push(b.dataset.cle); dessiner(); }
+    if (b.hasAttribute('data-ok')) {
+      try {
+        await appel('caisse_profils_enregistrer', { p_equipe: equipe.map(({ id, profil }) => ({ id, profil })), p_droits: { directeur: droits.directeur, manager: droits.manager, serveur: droits.serveur } });
+        m.fermer(); toast('Profils enregistrés ✓'); await chargerDroits(); rendre();
+      } catch (err) { toast(err.message, 'err'); }
+    }
+  });
+  dessiner();
 }
 
 // ------------------------------------------------------------------ Actions de la note
@@ -600,7 +724,7 @@ function menuPlus() {
     <button data-x="payer-articles" ${brut(c.lignes.length ? '' : 'disabled')}>💳 Payer une partie (par articles)</button>
     ${avecPlaces() ? html`<button data-x="payer-place" ${brut(c.lignes.some(l => l.place) ? '' : 'disabled')}>🪑 Payer par place</button>` : ''}
     <button data-x="addition-separee" ${brut(c.lignes.length ? '' : 'disabled')}>🧾 Imprimer une addition séparée</button>
-    <button data-x="transferer" ${brut(c.lignes.length ? '' : 'disabled')}>↔️ Transférer vers une autre table</button>
+    <button data-x="transferer" ${brut(c.lignes.length && peut('transferer') ? '' : 'disabled')}>↔️ Transférer vers une autre table</button>
     <button data-x="infos">🪑 Couverts, table, nom</button>
     <button data-x="abandonner" ${brut(c.lignes.length ? 'disabled' : '')}>🗑 Supprimer la commande vide</button>
   </div><div class="actions"><button class="btn" data-fermer>Fermer</button></div>`);
@@ -1166,7 +1290,7 @@ async function tickets() {
 async function voirTicket(id) {
   let t;
   try { t = await appel('caisse_ticket', { p_ticket: id, p_duplicata: false }); } catch (e) { return toast(e.message, 'err'); }
-  const peutAnnuler = S.moi?.responsable && t.type === 'vente' && !t.avoir_fait;
+  const peutAnnuler = peut('avoir') && t.type === 'vente' && !t.avoir_fait;
   const m = modale(html`<div class="apercu">${brut(versHtml(docTicket(t, params())))}</div>
     <div class="actions">${peutAnnuler ? brut('<button class="btn danger" data-avoir>Annuler (avoir)</button>') : ''}
       <button class="btn" data-fermer>Fermer</button>${t.type === 'vente' ? brut('<button class="btn" data-dup-repas>Duplicata « repas complet »</button>') : ''}<button class="btn primary" data-dup>Imprimer un duplicata</button></div>`, { large: true });
@@ -1217,6 +1341,44 @@ async function rapportX() {
     m.querySelector('[data-imp]').onclick = async () => { const res = await imprimer('ticket', doc, imprimantes()); if (!res.ok) toast(res.message, 'err'); };
   } catch (e) { toast(e.message, 'err'); }
 }
+
+// ------------------------------------------------------------------ Glisser un article de la note vers la gauche : supprimer
+let balaye = null, ignorerClicLigne = false;
+const SEUIL_BALAYAGE = 110;
+app.addEventListener('pointerdown', e => {
+  const ligne = e.target.closest('.ligne2'); if (!ligne || S.vue !== 'commande' || e.button > 0) return;
+  balaye = { ligne, x0: e.clientX, y0: e.clientY, dx: 0, actif: false };
+});
+app.addEventListener('pointermove', e => {
+  if (!balaye) return;
+  const dx = e.clientX - balaye.x0, dy = e.clientY - balaye.y0;
+  if (!balaye.actif) {
+    if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { balaye = null; return; }   // défilement vertical : on laisse faire
+    if (dx < -12 && Math.abs(dx) > Math.abs(dy)) { balaye.actif = true; balaye.ligne.classList.add('balayage'); try { balaye.ligne.setPointerCapture(e.pointerId); } catch {} }
+    else return;
+  }
+  balaye.dx = Math.min(0, dx);
+  balaye.ligne.style.transform = `translateX(${balaye.dx}px)`;
+  balaye.ligne.classList.toggle('pret', balaye.dx < -SEUIL_BALAYAGE);
+});
+const finBalayage = async () => {
+  if (!balaye) return;
+  const { ligne, dx, actif } = balaye; balaye = null;
+  if (!actif) return;
+  ignorerClicLigne = true; setTimeout(() => { ignorerClicLigne = false; }, 350);
+  if (dx >= -SEUIL_BALAYAGE) { ligne.style.transform = ''; ligne.classList.remove('balayage', 'pret'); return; }
+  ligne.style.transform = 'translateX(-110%)'; ligne.classList.add('part');
+  if (ligne.dataset.a === 'attente') {
+    S.attente.splice(Number(ligne.dataset.i), 1); setTimeout(rendre, 150); return;
+  }
+  const l = S.cmd?.lignes.find(x => x.id === ligne.dataset.id);
+  if (!l) return rendre();
+  try { await vider(); } catch {}
+  await annulerLigne(l, { tout: !l.envoye });
+  rendre();
+};
+app.addEventListener('pointerup', finBalayage);
+app.addEventListener('pointercancel', () => { if (balaye) { balaye.ligne.style.transform = ''; balaye.ligne.classList.remove('balayage', 'pret'); balaye = null; } });
 
 // ------------------------------------------------------------------ Appui long + glisser : déplacer ou réunir des tables
 let glisse = null, ignorerClic = false;
@@ -1284,6 +1446,7 @@ async function deplacerTable(c, dest) {
 app.addEventListener('click', async e => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
   if (ignorerClic && b.dataset.a === 'table') return;
+  if (ignorerClicLigne && (b.dataset.a === 'ligne' || b.dataset.a === 'attente')) return;
   const a = b.dataset.a, id = b.dataset.id;
   if (a === 'recharger') location.reload();
   if (a === 'perso') { const emp = S.init.equipe.find(x => x.id === id); if (emp.code_defini) pavePin(emp); else toast(`${emp.prenom} doit d'abord créer son code dans Schedule (onglet Compte).`, 'err'); }
@@ -1315,6 +1478,7 @@ app.addEventListener('click', async e => {
   if (a === 'tickets') tickets();
   if (a === 'tiroir') tiroir();
   if (a === 'rapport-x') rapportX();
+  if (a === 'profils') ecranProfils();
 });
 
 app.addEventListener('input', e => {
