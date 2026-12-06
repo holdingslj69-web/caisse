@@ -227,3 +227,15 @@
   .e3-paiement { overflow: visible; }
   .choix-note { grid-template-columns: 1fr; }
 }
+
+/* ---------------------------------------------------------------- Nouveau fidèle */
+.btn-fidele { border: 1px solid #e9c46a; background: var(--beurre); color: #8a5d0c; border-radius: 999px; padding: .55rem 1rem; font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.btn-fidele.ok { background: var(--menthe); border-color: #b9dccd; color: var(--vert); }
+.btn-fidele:disabled { opacity: .5; }
+.nouveau-fidele { width: 100%; margin-top: .8rem; border: 1px dashed #e9c46a; background: var(--beurre); color: #6b4a0a; border-radius: 14px; padding: .75rem 1rem; font: inherit; cursor: pointer; display: grid; gap: .15rem; text-align: left; }
+.nouveau-fidele small { color: #8a6a2a; }
+.nf-etapes { display: grid; grid-template-columns: 260px 1fr; gap: 1.2rem; align-items: center; }
+.nf-qr { background: #fff; border: 1px solid var(--ligne); border-radius: 18px; padding: .6rem; }
+.nf-qr svg { width: 100%; height: auto; display: block; }
+.nf ol { margin: 0; padding-left: 1.2rem; display: grid; gap: .7rem; font-size: 1.02rem; line-height: 1.4; }
+@media (max-width: 760px) { .nf-etapes { grid-template-columns: 1fr; } .nf-qr { max-width: 240px; margin: 0 auto; } .enc3-tete { flex-wrap: wrap; } }

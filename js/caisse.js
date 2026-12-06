@@ -395,6 +395,7 @@ function verrouiller(prevenir = true) {
   if (prevenir && S.op) rpc('caisse_deconnecter', { p_token: S.jeton, p_op: S.op }).catch(() => {});
   localStorage.removeItem('caisse-op'); localStorage.removeItem('caisse-moi');
   S.op = null; S.moi = null; S.cmd = null; S.attente = []; S.vue = 'equipe';
+  S.surMaj = null;
   document.querySelectorAll('.modale-fond, .enc3-fond').forEach(x => x.remove());
   rendre();
 }
@@ -435,6 +436,7 @@ function majCommande(c) {
   S.cmd = c;
   const i = S.commandes.findIndex(x => x.id === c.id); if (i >= 0) S.commandes[i] = c; else S.commandes.push(c);
   rendre();
+  S.surMaj?.();   // écran d'encaissement ouvert : il se met à jour (client ajouté, café offert…)
 }
 
 // ------------------------------------------------------------------ Articles, options et file d'attente
@@ -783,7 +785,12 @@ async function encaisser(preselection = null) {
   const fond = document.createElement('div');
   fond.className = 'enc3-fond';
   document.body.appendChild(fond);
-  const fermer = () => { fond.remove(); if (S.vue === 'commande') rendre(); };
+  const fermer = () => { S.surMaj = null; fond.remove(); if (S.vue === 'commande') rendre(); };
+  S.surMaj = () => {
+    if (!fond.isConnected) return (S.surMaj = null);
+    for (const id of Object.keys(E.sel)) if (!S.cmd?.lignes.some(l => l.id === id)) delete E.sel[id];
+    if (!E.occupe) dessiner();
+  };
 
   const c = () => S.cmd;
   const lignes = () => c()?.lignes || [];
@@ -811,7 +818,9 @@ async function encaisser(preselection = null) {
         <button class="rond" data-x="fermer" aria-label="Retour à la note">✕</button>
         <div><h2>Encaissement · ${c().table ? 'Table ' + c().table : c().libelle || 'Comptoir'}</h2>
           <small class="muted">${c().couverts ? c().couverts + ' couvert' + (c().couverts > 1 ? 's' : '') + ' · ' : ''}${c().serveur}${c().client ? ' · 👤 ' + c().client : ''}</small></div>
-        <span class="espace"></span><div class="enc3-total"><small>Reste sur la table</small><b>${eur(c().total)}</b></div>
+        <span class="espace"></span>
+        <button class="btn-fidele ${c().client ? 'ok' : ''}" data-x="client" ${brut(E.regs.length ? 'disabled' : '')}>${c().client ? '👤 ' + c().client : '⭐ Carte fidélité / nouveau fidèle'}</button>
+        <div class="enc3-total"><small>Reste sur la table</small><b>${eur(c().total)}</b></div>
       </header>
       <div class="enc3 ${E.occupe ? 'occupe' : ''}">
         <section class="e3-col e3-note">
@@ -890,7 +899,7 @@ async function encaisser(preselection = null) {
       if (r.reste > 0) { majCommande(r.commande); dessiner(); }
       else {
         S.commandes = S.commandes.filter(x => x.id !== cmdId); S.cmd = null; S.vue = 'salle';
-        fond.remove(); delete S.reglesCmd[cmdId]; rendre(); rafraichir();
+        S.surMaj = null; fond.remove(); delete S.reglesCmd[cmdId]; rendre(); rafraichir();
       }
       proposerNote(fait, { fid: r.fidelite, client, couverts, apres: () => { if (fond.isConnected) dessiner(); } });
     } catch (err) { E.occupe = false; toast(err.message, 'err'); dessiner(); }
@@ -903,6 +912,7 @@ async function encaisser(preselection = null) {
       if (E.regs.length && !(await confirmer('Des paiements saisis ne sont pas encore validés. Les abandonner ?', { ok: 'Abandonner', danger: true }))) return;
       return fermer();
     }
+    if (d.x === 'client') return ouvrirClient();
     if (d.x === 'tout') { lignes().forEach(l => { E.sel[l.id] = l.quantite; }); return dessiner(); }
     if (d.x === 'vider-sel') { E.sel = {}; return dessiner(); }
     if (d.x === 'valider') return valider();
@@ -1017,6 +1027,7 @@ async function scannerCarte() {
     <div class="scan"><video playsinline muted></video><canvas hidden></canvas><div class="cadre-scan"></div></div>
     <form class="code-manuel"><input name="code" placeholder="…ou colle le code de la carte" autocomplete="off"><button class="btn">OK</button></form>
     <p class="erreur" id="scan-err"></p>
+    <button class="nouveau-fidele" data-nouveau>⭐ Pas encore de carte ? <b>Nouveau fidèle</b><small>le client la crée sur son téléphone en 30 secondes</small></button>
     <div class="actions"><button class="btn" data-fermer>Annuler</button></div>`, { onClose: () => { fini = true; flux?.getTracks().forEach(t => t.stop()); } });
   const valider = async code => {
     if (fini) return; fini = true; flux?.getTracks().forEach(t => t.stop());
@@ -1026,6 +1037,7 @@ async function scannerCarte() {
     } catch (e) { fini = false; m.querySelector('#scan-err').textContent = e.message; demarrerCamera(); }
   };
   m.querySelector('form').onsubmit = e => { e.preventDefault(); if (e.target.code.value.trim()) valider(e.target.code.value.trim()); };
+  m.querySelector('[data-nouveau]').onclick = () => { m.fermer(); nouveauFidele(); };
   const video = m.querySelector('video'), canvas = m.querySelector('canvas');
   async function demarrerCamera() {
     try {
@@ -1052,6 +1064,38 @@ async function scannerCarte() {
     } catch (e) { m.querySelector('#scan-err').textContent = 'Caméra indisponible : colle ou tape le code de la carte.'; }
   }
   demarrerCamera();
+}
+
+// Nouveau fidèle : la caisse affiche un QR vers l'appli fidélité ; le client crée sa carte sur son téléphone
+// (il accepte lui-même le règlement et choisit ses consentements SMS : conforme RGPD), puis on scanne sa carte.
+let qrCharge = null;
+function chargerQR() {
+  qrCharge ||= new Promise((ok, ko) => {
+    const s = document.createElement('script'); s.src = 'js/vendor/qrcode.js';
+    s.onload = () => ok(window.qrcode); s.onerror = () => { qrCharge = null; ko(new Error('Générateur de QR indisponible')); };
+    document.head.appendChild(s);
+  });
+  return qrCharge;
+}
+async function nouveauFidele() {
+  const url = CONFIG.fideliteSite;
+  let svg = '';
+  try { const qr = (await chargerQR())(0, 'M'); qr.addData(url); qr.make(); svg = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); }
+  catch (e) { toast(e.message, 'err'); }
+  const m = modale(html`<div class="nf">
+    <h2>⭐ Nouveau fidèle</h2>
+    <div class="nf-etapes">
+      <div class="nf-qr">${brut(svg)}</div>
+      <ol>
+        <li>Le client scanne ce QR avec l'appareil photo de son téléphone.</li>
+        <li>Il touche <b>« Créer ma carte »</b> : prénom, e-mail, téléphone s'il veut, et il accepte le règlement.</li>
+        <li>Sa carte s'affiche : scanne-la, les points de cette note lui sont crédités.</li>
+      </ol>
+    </div>
+    <p class="muted small">${url.replace(/^https:\/\//, '').replace(/\/$/, '')} · il pourra compléter sa fiche plus tard depuis son téléphone.</p>
+    <div class="actions"><button class="btn" data-fermer>Plus tard</button><button class="btn primary grand" data-scanner>📷 Il a sa carte : scanner</button></div>
+  </div>`, { large: true });
+  m.querySelector('[data-scanner]').onclick = () => { m.fermer(); scannerCarte(); };
 }
 
 async function ficheClient(f = null) {
