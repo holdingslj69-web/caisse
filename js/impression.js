@@ -52,16 +52,22 @@ function entete(p) {
   return d;
 }
 
-export function docTicket(t, p) {
+// Option repas : la note reprend le ticket (numéro, total, TVA, règlements, empreinte) mais présente
+// les consommations en « N x Repas complet » (note de frais), N = nombre de couverts choisi après le règlement.
+export function docTicket(t, p, { repas = 0 } = {}) {
   const d = [...entete(p), sep()];
   if (t.type === 'avoir') d.push(texte(`AVOIR - annule le ticket n°${t.origine}`, { align: 'center', gras: true }));
   else d.push(texte('NOTE', { align: 'center', gras: true }));
   if (t.duplicata) d.push(texte(`DUPLICATA n°${t.duplicata}`, { align: 'center', gras: true }));
   d.push(cols(`Ticket n°${t.numero}`, dateHeure(t.date)));
-  const info = [t.table && `Table ${t.table}`, t.couverts ? `${t.couverts} couvert${t.couverts > 1 ? 's' : ''}` : '', t.serveur && `Serveur : ${t.serveur}`].filter(Boolean).join(' - ');
+  const cv = repas || t.couverts;
+  const info = [t.table && `Table ${t.table}`, cv ? `${cv} couvert${cv > 1 ? 's' : ''}` : '', t.serveur && `Serveur : ${t.serveur}`].filter(Boolean).join(' - ');
   if (info) d.push(texte(info));
   d.push(sep());
-  for (const l of t.lignes) {
+  if (repas) {
+    d.push(cols(`${repas} x Repas complet`, nb2(t.total_ttc)));
+    if (repas > 1) d.push(texte(`    soit ${nb2(Number(t.total_ttc) / repas)} € par couvert`));
+  } else for (const l of t.lignes) {
     d.push(cols(`${l.quantite} x ${l.libelle}`, nb2(l.montant)));
     if (l.options) d.push(texte(`    ${l.options}`));
     if (Math.abs(l.quantite) > 1 || Number(l.remise)) d.push(texte(`    ${nb2(l.prix)} €/u${Number(l.remise) === 100 ? ' - offert' : Number(l.remise) ? ` - remise ${nb2(l.remise).replace(',00', '')} %` : ''}`));
@@ -133,6 +139,23 @@ export function docAnnulation(dest, a) {
     ...((a.options || []).length ? [texte('   + ' + a.options.map(o => o.nom).join(', '), { gras: true })] : [])];
 }
 
+// Ticket d'annulation à signer (article déjà envoyé) : serveur, qui a annulé, qui a autorisé, motif
+export function docAnnulationSignee(a, p) {
+  const d = [texte(p.enseigne || 'Le Bistrot', { align: 'center', gras: true }),
+    texte('ANNULATION APRÈS ENVOI', { align: 'center', gras: true, grand: true }),
+    texte('Document interne - à signer et à garder', { align: 'center' }), sep(),
+    cols(a.table ? `Table ${a.table}` : 'Comptoir', dateHeure(a.heure || new Date())), sep(),
+    cols(`${a.quantite} x ${a.libelle}`, nb2(a.montant) + ' €', { gras: true })];
+  if ((a.options || []).length) d.push(texte('    ' + a.options.map(o => o.nom).join(', ')));
+  if (a.envoye_le) d.push(texte(`Envoyé en cuisine à ${heure(a.envoye_le)}`));
+  d.push(texte('Motif : ' + (a.motif || '-'), { gras: true }), sep(),
+    cols('Serveur de la table', a.serveur || '-'), cols('Annulé par', a.annule_par || '-'), cols('Autorisé par', a.autorise_par || '-', { gras: true }), vide(),
+    texte('Signature serveur :'), vide(), vide(), texte('_'.repeat(30)), vide(),
+    texte(`Signature ${a.autorise_par || 'responsable'} :`), vide(), vide(), texte('_'.repeat(30)), vide(),
+    texte('Annulation enregistrée dans le journal de la caisse.', { align: 'center' }));
+  return d;
+}
+
 export function docRapport(titre, r, p) {
   const t = r.totaux;
   const d = [...entete(p), sep(), texte(titre, { align: 'center', gras: true }), texte(dateHeure(new Date()), { align: 'center' }), sep(),
@@ -143,6 +166,39 @@ export function docRapport(titre, r, p) {
   d.push(sep(), texte('Règlements', { gras: true }));
   for (const [m, v] of Object.entries(t.reglements || {})) d.push(cols(MODES[m] || m, nb2(v)));
   if (r.cumul != null) d.push(sep(), cols('Grand total perpétuel', nb2(r.cumul)));
+  return d;
+}
+
+// Ticket de fermeture de caisse (Z de fin de journée) : ventes, comptage du tiroir, écarts, remise en banque
+export const VALEURS_ESPECES = ['500', '200', '100', '50', '20', '10', '5', '2', '1', '0.5', '0.2', '0.1', '0.05', '0.02', '0.01'];
+export function docFermeture(f, p) {
+  const t = f.totaux || {};
+  const d = [...entete(p), sep(), texte(`FERMETURE DE CAISSE N°${f.numero}`, { align: 'center', gras: true, grand: true }),
+    texte(`Journée du ${new Date(f.jour + 'T12:00').toLocaleDateString('fr-FR')}`, { align: 'center' }),
+    texte(`${dateHeure(f.cree_le)} - ${f.employe_nom}${f.appareil_nom ? ' - ' + f.appareil_nom : ''}`, { align: 'center' }), sep(),
+    texte('VENTES', { gras: true }),
+    cols('Tickets', String(t.nb_tickets ?? 0)), cols('Couverts', String(t.couverts ?? 0)),
+    cols('Total TTC', nb2(t.total_ttc), { gras: true }), cols('Total HT', nb2(t.total_ht)), cols('Total TVA', nb2(t.total_tva))];
+  if (Number(t.avoirs_ttc)) d.push(cols('dont avoirs', nb2(t.avoirs_ttc)));
+  if (Number(t.couverts)) d.push(cols('Ticket moyen / couvert', nb2(Number(t.total_ttc) / Number(t.couverts))));
+  for (const v of t.tva || []) d.push(cols(`  TVA ${nb2(v.taux).replace(',00', '')} %`, `HT ${nb2(v.ht)}  TVA ${nb2(v.tva)}`));
+  d.push(sep(), texte('CONTRÔLE DES PAIEMENTS', { gras: true }), cols('', '  Attendu    Compté    Écart'));
+  for (const m of ['especes', 'cb', 'titre_resto', 'cheque', 'autre']) {
+    const a = Number(f.theorique?.[m] || 0), c = Number(f.compte?.[m] || 0), e = Number(f.ecarts?.[m] || 0);
+    if (!a && !c) continue;
+    d.push(cols(MODES[m], `${nb2(a).padStart(8)} ${nb2(c).padStart(9)} ${(Math.abs(e) < 0.01 ? 'ok' : (e > 0 ? '+' : '') + nb2(e)).padStart(8)}`, { gras: Math.abs(e) >= 0.01 }));
+  }
+  d.push(sep(), texte('ESPÈCES', { gras: true }), cols('Fond de caisse du matin', nb2(f.fond_initial)));
+  if (Number(f.sorties)) d.push(cols(`Sorties${f.sorties_libelle ? ' (' + f.sorties_libelle + ')' : ''}`, '-' + nb2(f.sorties)));
+  const billets = Object.entries(f.billets || {}).sort((a, b) => Number(b[0]) - Number(a[0]));
+  for (const [v, n] of billets) d.push(cols(`  ${n} x ${nb2(v).replace(',00', '')} €`, nb2(Number(v) * n)));
+  d.push(cols('Espèces comptées', nb2(f.compte?.especes), { gras: true }), cols('Fond laissé pour demain', nb2(f.fond_laisse)),
+    cols('À REMETTRE EN BANQUE', nb2(f.remise_banque) + ' €', { gras: true, grand: true }));
+  if (Number(f.tables_ouvertes)) d.push(sep(), texte(`Attention : ${f.tables_ouvertes} table(s) encore ouverte(s) à la fermeture.`, { gras: true }));
+  if (f.commentaire) d.push(sep(), texte('Note : ' + f.commentaire));
+  if (f.cumul != null) d.push(sep(), cols('Grand total perpétuel', nb2(f.cumul)));
+  d.push(sep(), texte('Signature :'), vide(), vide(), texte('_'.repeat(30)), vide(),
+    texte('Fermeture enregistrée et non modifiable.', { align: 'center' }));
   return d;
 }
 

@@ -47,3 +47,29 @@ Logiciel de caisse maison du Bistrot, sur le modèle de L'Addition : appli web i
   - Scripts : `supabase/caisse_v5.sql` (projet caisse/Schedule) et `supabase/fidelite_pont_caisse.sql` (projet fidélité).
   - Liaison : Espace gérant › Réglages › « Liaison Les Fidèles du Bistrot » (clé publique + code obtenu par `select pont_caisse_nouveau_code();`). Aucune clé n'est stockée dans ce dépôt.
 - Écrans façon L'Addition : salle en plan ou en liste avec recherche par numéro, prise de commande avec colonne d'actions, suites « Direct / Suite 1 / Suite 2 », tuiles colorées avec compteur, catégories à droite, encaissement par suggestions (le restant, une part, montant libre, sélection de produits).
+
+## Nouveautés v6
+
+- **Encaissement en 3 colonnes** : à gauche la note de la table, au milieu la note partielle (on y met les articles un par un, « Tout », ou par place) avec dessous les paiements (le restant, parts égales, montant libre, billets) et la division d'un article (✂), à droite ce qui a déjà été réglé (tickets de la table, réimpression).
+  Sans rien choisir, toucher un moyen de paiement règle toute la table.
+- **Note « repas complet »** : après le règlement, choix entre note détaillée et note « N x Repas complet » (nombre de couverts choisi à ce moment-là), pour les notes de frais. Le ticket fiscal ne change pas ; toute réimpression est un duplicata tracé.
+- **Raccourci « Réclamer »** dans la colonne d'actions : réclame en un geste la prochaine suite en attente.
+- **Logos des catégories** (emoji ou image) : Espace gérant › Carte › Modifier la catégorie. Script : `supabase/caisse_v6.sql`.
+- La carte ne remonte plus quand on ajoute un produit.
+
+## Nouveautés v7–v8
+
+- **Nouveau fidèle** depuis la note ou l'encaissement : QR vers l'appli fidélité, le client crée sa carte sur son téléphone, on la scanne et les points de la note sont crédités.
+- **Glisser un article vers la gauche** pour le supprimer. Déjà envoyé en cuisine : motif obligatoire, accord d'un responsable (son code) si le profil ne le permet pas, bon d'annulation en cuisine et **ticket à signer** (serveur, qui a annulé, qui a autorisé).
+- **Profils** sur la caisse (bouton 👥) : Administrateur, Directeur, Manager, Serveur, avec des droits cochables par profil, appliqués aussi côté base. Script : `supabase/caisse_v8.sql`.
+
+## Nouveautés v9 : fermeture de caisse
+
+Bouton 🌙 **Fermeture** sur la caisse (droit « Fermer la caisse ») : 1. tables encore ouvertes, 2. comptage du tiroir billet par billet (ou le total), sorties d'espèces, 3. total du TPE, titres-restaurant, chèques, 4. écarts attendu / compté, fond laissé pour demain et somme à remettre en banque. Ticket de fermeture imprimé, fermetures numérotées et non modifiables, réimpression des 30 dernières. Script : `supabase/caisse_v9.sql`.
+
+## Nouveautés v10 : carte et stock sur la caisse
+
+- ✏️ **Carte** (droit « Modifier la carte ») : les produits rangés comme sur l'écran de vente ; toucher pour modifier (nom, prix, TVA, envoi, couleur, catégorie), ＋ pour ajouter, appui long puis glisser pour déplacer, retirer de la vente ; catégories avec logo et couleur.
+- 📦 **Stock** : produits de stock en continu ou par service (bouton « Nouveau service »), entrées, pertes, inventaires, historique, alerte et blocage quand c'est épuisé. Chaque produit de la carte peut retirer une fraction d'un produit de stock (1 verre = 1/6 de bouteille, 1 demi = 1/50 de fût). Décompte automatique à la commande, remis en stock si l'article est annulé. Badges « reste 2 » / « Épuisé » sur la carte.
+- Lien avec l'appli des factures : référence externe sur chaque produit de stock et fonction `caisse_stock_facture` pour faire entrer une livraison facturée.
+- Script : `supabase/caisse_v10.sql`.

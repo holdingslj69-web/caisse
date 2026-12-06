@@ -5,5 +5,7 @@ export const CONFIG = {
   supabaseUrl: 'https://hgxpvmviywaudtrhosdl.supabase.co',
   // Clé publique : faite pour être dans le navigateur, la sécurité est assurée par les règles de la base.
   supabaseKey: 'sb_publishable_sA5e3dexYC4CpD461MWGPQ_NGA6YTee',
+  // Appli Les Fidèles du Bistrot : page où le client crée sa carte (QR affiché par la caisse)
+  fideliteSite: 'https://fideles-du-seze.pages.dev/',
   scheduleUrl: 'https://holdingslj69-web.github.io/schedule/',
 };
