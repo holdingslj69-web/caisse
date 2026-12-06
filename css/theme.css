@@ -150,3 +150,15 @@ body.glisse-en-cours, body.glisse-en-cours * { cursor: grabbing !important; }
 .prets-liste { display: grid; gap: .6rem; margin: .8rem 0; max-height: 60vh; overflow-y: auto; }
 .pret-bon { display: flex; gap: .8rem; align-items: center; justify-content: space-between; padding: .7rem .9rem; border: 1px solid var(--ligne); border-radius: var(--r-sm); background: var(--papier); }
 .pret-bon p { margin: .25rem 0 0; }
+/* Ouverture de caisse et écran « Aujourd'hui » */
+.bandeau-ouverture { display: flex; align-items: center; justify-content: space-between; gap: .8rem; flex-wrap: wrap; margin: .6rem .8rem 0;
+  padding: .7rem 1rem; background: var(--beurre); border: 1px solid #f1e2a8; border-radius: var(--r-sm); font-weight: 600; }
+.btn-top.a-ouvrir { background: var(--beurre); color: #6e5410; }
+.jour-etat { padding: .7rem .9rem; border-radius: var(--r-sm); margin: .4rem 0 .8rem; }
+.jour-etat.ouvert { background: var(--menthe); color: #24604c; }
+.jour-etat.ferme { background: var(--beurre); color: #6e5410; }
+.jour-connectes { list-style: none; padding: 0; margin: .3rem 0 .8rem; display: grid; gap: .35rem; }
+.ferm-soustotal .ok { color: var(--ok); } .ferm-soustotal .plus { color: var(--bleu); } .ferm-soustotal .moins { color: var(--err); }
+.modale .ferm-resume { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.modale .ferm-resume b { font-size: 1.3rem; }
+.ferm-carte .ferm-soustotal + .ferm-soustotal { margin-top: .5rem; }
