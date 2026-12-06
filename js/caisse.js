@@ -77,7 +77,17 @@ async function demarrer() {
   if (S.op) { S.vue = 'salle'; await chargerDroits(); await rafraichir(); } else { S.vue = 'equipe'; rendre(); }
 }
 
+// Stock restant par article (badges « reste 3 » / « Épuisé » sur la carte)
+async function chargerStockArticles() {
+  try { S.stockArt = await appel('caisse_stock_articles'); } catch { S.stockArt = null; }
+}
+async function rechargerCarte() {
+  try { const init = await rpc('caisse_init', { p_token: S.jeton }); if (init) { Object.assign(S.init, { categories: init.categories, articles: init.articles }); } } catch {}
+  await chargerStockArticles();
+}
+
 async function rafraichir() {
+  chargerStockArticles();
   try {
     const e = await appel('caisse_etat');
     S.commandes = e.commandes;
@@ -142,6 +152,8 @@ function topbar(titre = '') {
       <button class="btn-top" data-a="tickets">🧾<span>Tickets</span></button>
       ${brut(peut('tiroir') ? '<button class="btn-top" data-a="tiroir">💶<span>Tiroir</span></button>' : '')}
       ${brut(peut('rapport_x') ? '<button class="btn-top" data-a="rapport-x">📊<span>Rapport X</span></button>' : '')}
+      ${brut(peut('carte') ? '<button class="btn-top" data-a="editeur-carte">✏️<span>Carte</span></button>' : '')}
+      ${brut(peut('carte') || peut('fermeture') ? '<button class="btn-top" data-a="stock">📦<span>Stock</span></button>' : '')}
       ${brut(peut('fermeture') ? '<button class="btn-top" data-a="fermeture">🌙<span>Fermeture</span></button>' : '')}
       ${brut(peut('profils') ? '<button class="btn-top" data-a="profils">👥<span>Profils</span></button>' : '')}
       <button class="btn-top moi" data-a="verrouiller">🔒<span>${S.moi?.prenom || ''}</span></button>
@@ -358,8 +370,11 @@ function vueCommande() {
     <section class="produits" id="produits" data-cle="${c.id}|${S.rechercheOuverte ? 1 : 0}|${q}">
       ${S.rechercheOuverte ? html`<label class="recherche-art"><span>🔍</span><input id="recherche-article" placeholder="Chercher un produit" value="${S.rechercheArticle || ''}" autocomplete="off"><button class="lien-suite" data-a="fermer-recherche">Fermer</button></label>` : ''}
       ${cats.map(k => { const arts = parCat(k); return arts.length ? html`<h4 class="sec" id="sec-${k.id || 'divers'}" style="--c:${k.couleur}">${k.logo ? html`<span class="sec-logo">${logoCat(k)}</span>` : brut('<i></i>')}${k.nom}</h4>
-        <div class="grille2">${arts.map(a => { const nb = n[a.id] || 0; return html`<button class="tuile ${nb ? 'choisie' : ''}" style="--c:${a.couleur || k.couleur}" data-a="art" data-id="${a.id}">
-          <span class="t-nom">${a.nom}</span><span class="t-prix">${a.options?.length ? '⋯ ' : ''}${nb2(a.prix)}</span>${nb ? html`<b class="nb">${nb}</b>` : ''}</button>`; })}</div>` : ''; })}
+        <div class="grille2">${arts.map(a => { const nb = n[a.id] || 0; const st = S.stockArt?.[a.id]; const reste = st?.reste;
+          const epuise = st && st.reste <= 0;
+          return html`<button class="tuile ${nb ? 'choisie' : ''} ${epuise ? 'epuise' : ''}" style="--c:${a.couleur || k.couleur}" data-a="art" data-id="${a.id}">
+          <span class="t-nom">${a.nom}</span><span class="t-prix">${a.options?.length ? '⋯ ' : ''}${nb2(a.prix)}</span>${nb ? html`<b class="nb">${nb}</b>` : ''}
+          ${st && (epuise || st.alerte || st.reste <= 5) ? html`<i class="t-stock ${epuise ? 'zero' : 'bas'}">${epuise ? 'Épuisé' : 'reste ' + reste}</i>` : ''}</button>`; })}</div>` : ''; })}
       ${brut(q && !cats.some(k => parCat(k).length) ? '<p class="muted vide">Aucun produit trouvé.</p>' : '')}
     </section>
     <nav class="rail-cats">
@@ -453,6 +468,8 @@ let minuteurAttente;
 function ajouterArticle(id) {
   const a = S.init.articles.find(x => x.id === id);
   if (!a) return;
+  const st = S.stockArt?.[id];
+  if (st && st.bloquer && st.reste - S.attente.filter(x => x.article === id).reduce((t, x) => t + x.quantite, 0) <= 0) return toast(`« ${a.nom} » est épuisé.`, 'err');
   const groupes = (a.options || []).map(g => S.init.options.find(o => o.id === g)).filter(Boolean);
   if (groupes.length) return choisirOptions(a, groupes);
   const suite = suiteDe(a);
@@ -513,6 +530,7 @@ function vider() {
       const c = await appel('caisse_ajouter', { p_commande: S.cmd.id, p_lignes: lot.map(a => ({ article: a.article, quantite: a.quantite, note: a.note, suite: a.suite, place: a.place || 0,
         options: a.options.map(o => ({ groupe: o.groupe, nom: o.nom })) })) });
       S.cmd = c; const i = S.commandes.findIndex(x => x.id === c.id); if (i >= 0) S.commandes[i] = c;
+      if (S.stockArt) chargerStockArticles().then(() => { if (S.vue === 'commande') rendre(); });
     } catch (e) {
       S.attente = [...lot, ...S.attente]; toast(e.message, 'err');
       throw e;
@@ -814,6 +832,319 @@ async function historiqueFermetures() {
     const m2 = modale(html`<div class="apercu">${brut(versHtml(docFermeture(f, params())))}</div>
       <div class="actions"><button class="btn" data-fermer>Fermer</button><button class="btn primary" data-imp>Réimprimer</button></div>`, { large: true });
     m2.querySelector('[data-imp]').onclick = () => imprimer('ticket', docFermeture(f, params()), imprimantes());
+  });
+}
+
+// ------------------------------------------------------------------ Carte modifiable sur la caisse
+// Les produits sont rangés comme sur l'écran de vente : toucher pour modifier, appui long + glisser pour déplacer, ＋ pour ajouter.
+const COULEURS = ['#e07b53', '#c0392b', '#d35d8c', '#7b5cc4', '#4f7fc0', '#2a9d8f', '#3e7c68', '#8a9a3a', '#c98a1c', '#8d6e63', '#5c6b7a', '#2b2d33'];
+const FRACTIONS = [[1, 1, '1 entier'], [1, 2, '1/2'], [1, 4, '1/4'], [1, 6, '1/6 · verre de vin'], [1, 12, '1/12'], [1, 20, '1/20'], [1, 50, '1/50 · demi pression (fût 25 L)']];
+const UNITES = ['bouteille', 'fût', 'pièce', 'portion', 'kg', 'L', 'boîte', 'pack'];
+const fmtQ = q => { const n = Math.round(Number(q) * 100) / 100; return String(n).replace('.', ','); };
+const nomFraction = (q, p) => (Number(p) === 1 ? (Number(q) === 1 ? '1 entier' : fmtQ(q)) : `${fmtQ(q)}/${p}`);
+
+async function editeurCarte() {
+  let C;
+  try { C = await appel('caisse_carte'); } catch (e) { return toast(e.message, 'err'); }
+  if (!C.peut_modifier) return toast('Ton profil ne permet pas de modifier la carte.', 'err');
+  const E = { cat: C.categories.find(k => k.actif)?.id ?? C.categories[0]?.id ?? '', voirRetires: false };
+  const fond = document.createElement('div'); fond.className = 'enc3-fond edc-fond'; document.body.appendChild(fond);
+  const fermer = async () => { fond.remove(); await rechargerCarte(); rendre(); };
+  const maj = r => { C = r; dessiner(); };
+
+  const dessiner = () => {
+    const cat = C.categories.find(k => k.id === E.cat);
+    const arts = C.articles.filter(a => (a.categorie || '') === (E.cat || '') && (E.voirRetires || a.actif));
+    const defil = fond.querySelector('.edc-grille')?.scrollTop || 0;
+    fond.innerHTML = html`<header class="enc3-tete"><button class="rond" data-x="fermer" aria-label="Terminer">✕</button>
+        <div><h2>✏️ Modifier la carte</h2><small class="muted">Touche un produit pour le changer · appui long puis glisse pour le déplacer</small></div>
+        <span class="espace"></span>
+        <label class="check"><input type="checkbox" data-x="retires" ${brut(E.voirRetires ? 'checked' : '')}> Voir les produits retirés</label>
+        <button class="btn primary grand" data-x="fermer">Terminé</button></header>
+      <div class="edc">
+        <nav class="edc-cats">${C.categories.map(k => html`<button class="edc-cat ${k.id === E.cat ? 'actif' : ''} ${k.actif ? '' : 'retire'}" data-cat="${k.id}" style="--c:${k.couleur}">
+            <i>${logoCat(k)}</i><span>${k.nom}</span><small>${C.articles.filter(a => a.categorie === k.id && a.actif).length}</small></button>`)}
+          <button class="edc-cat ajout" data-x="nouvelle-cat"><i>＋</i><span>Catégorie</span></button></nav>
+        <section class="edc-main">
+          ${cat ? html`<div class="edc-tete"><span class="sec-logo" style="--c:${cat.couleur}">${logoCat(cat)}</span><h3>${cat.nom}</h3>
+            <button class="btn" data-x="modifier-cat">Modifier la catégorie</button></div>` : ''}
+          <div class="edc-grille grille2">${arts.map(a => html`<button class="tuile edc-tuile ${a.actif ? '' : 'retire'}" data-art="${a.id}" style="--c:${a.couleur || cat?.couleur || '#8a8f98'}">
+              <span class="t-nom">${a.nom}</span><span class="t-prix">${nb2(a.prix)}</span>
+              ${a.stock_id ? html`<i class="t-stock info">📦 ${nomFraction(a.stock_qte, a.stock_parts)}</i>` : ''}${a.actif ? '' : brut('<i class="t-stock zero">Retiré</i>')}</button>`)}
+            <button class="tuile edc-ajout" data-x="nouveau">＋<span>Ajouter un produit</span></button></div>
+        </section>
+      </div>`;
+    const g = fond.querySelector('.edc-grille'); if (g) g.scrollTop = defil;
+  };
+
+  // Glisser-déposer pour ranger les produits
+  let dr = null, ignorer = false;
+  fond.addEventListener('pointerdown', e => {
+    const t = e.target.closest('.edc-tuile'); if (!t) return;
+    dr = { t, x0: e.clientX, y0: e.clientY, actif: false };
+    dr.min = setTimeout(() => {
+      if (!dr) return;
+      dr.actif = true; if (navigator.vibrate) navigator.vibrate(25);
+      const r = t.getBoundingClientRect();
+      dr.fantome = t.cloneNode(true); dr.fantome.classList.add('fantome-tuile');
+      Object.assign(dr.fantome.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+      document.body.appendChild(dr.fantome); dr.dx = e.clientX - r.left; dr.dy = e.clientY - r.top;
+      t.classList.add('place-vide');
+    }, 300);
+  });
+  fond.addEventListener('pointermove', e => {
+    if (!dr) return;
+    if (!dr.actif) { if (Math.hypot(e.clientX - dr.x0, e.clientY - dr.y0) > 10) { clearTimeout(dr.min); dr = null; } return; }
+    e.preventDefault();
+    Object.assign(dr.fantome.style, { left: e.clientX - dr.dx + 'px', top: e.clientY - dr.dy + 'px' });
+    dr.fantome.style.visibility = 'hidden';
+    const sous = document.elementFromPoint(e.clientX, e.clientY)?.closest('.edc-tuile, .edc-ajout');
+    dr.fantome.style.visibility = '';
+    if (sous && sous !== dr.t) {
+      const r = sous.getBoundingClientRect();
+      if (sous.classList.contains('edc-ajout') || e.clientX > r.left + r.width / 2) sous.classList.contains('edc-ajout') ? sous.before(dr.t) : sous.after(dr.t);
+      else sous.before(dr.t);
+    }
+  });
+  const finDr = async () => {
+    if (!dr) return;
+    clearTimeout(dr.min);
+    const { actif, fantome, t } = dr; dr = null;
+    if (!actif) return;
+    fantome.remove(); t.classList.remove('place-vide');
+    ignorer = true; setTimeout(() => { ignorer = false; }, 300);
+    const ids = [...fond.querySelectorAll('.edc-tuile')].map(x => x.dataset.art);
+    const autres = C.articles.filter(a => (a.categorie || '') === (E.cat || '') && !ids.includes(a.id)).map(a => a.id);
+    try { maj(await appel('caisse_carte_ordre', { p_ids: [...ids, ...autres] })); } catch (err) { toast(err.message, 'err'); dessiner(); }
+  };
+  fond.addEventListener('pointerup', finDr);
+  fond.addEventListener('pointercancel', finDr);
+  fond.addEventListener('touchmove', e => { if (dr?.actif) e.preventDefault(); }, { passive: false });
+
+  fond.addEventListener('change', e => { if (e.target.dataset.x === 'retires') { E.voirRetires = e.target.checked; dessiner(); } });
+  fond.addEventListener('click', async e => {
+    if (ignorer) return;
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.x === 'fermer') return fermer();
+    if (b.dataset.cat != null) { E.cat = b.dataset.cat; return dessiner(); }
+    if (b.dataset.x === 'nouveau') { const r = await ficheProduit(null, C, E.cat); if (r) maj(r); }
+    if (b.dataset.art) { const r = await ficheProduit(C.articles.find(a => a.id === b.dataset.art), C, E.cat); if (r) maj(r); }
+    if (b.dataset.x === 'nouvelle-cat' || b.dataset.x === 'modifier-cat') {
+      const r = await ficheCategorie(b.dataset.x === 'modifier-cat' ? C.categories.find(k => k.id === E.cat) : null);
+      if (r) { const avant = new Set(C.categories.map(k => k.id)); C = r; E.cat = r.categories.find(k => !avant.has(k.id))?.id ?? E.cat; dessiner(); }
+    }
+  });
+  dessiner();
+}
+
+// Fiche d'un produit de la carte : nom, prix, TVA, envoi, couleur, catégorie, décompte du stock
+function ficheProduit(a, C, catDefaut) {
+  return new Promise(resolve => {
+    const v = { nom: a?.nom || '', prix: a ? nb2(a.prix) : '', tva: Number(a?.tva ?? 10), destination: a?.destination || C.categories.find(k => k.id === catDefaut)?.destination || 'cuisine',
+      couleur: a?.couleur || '', categorie: a?.categorie ?? catDefaut ?? '', stock_id: a?.stock_id || '', stock_qte: Number(a?.stock_qte || 1), stock_parts: Number(a?.stock_parts || 1), actif: a?.actif ?? true };
+    let stock = C.stock;
+    const m = modale('<div id="fp"></div>', { large: true, onClose: () => resolve(null) });
+    const zone = m.querySelector('#fp');
+    const dessiner = () => {
+      const st = stock.find(s => s.id === v.stock_id);
+      zone.innerHTML = html`<h2>${a ? 'Modifier le produit' : 'Nouveau produit'}</h2>
+        <div class="fp-ligne"><label class="fp-nom">Nom<input id="fp-nom" maxlength="40" value="${v.nom}" placeholder="ex. Verre de Côtes du Rhône"></label>
+          <label class="fp-prix">Prix TTC<input id="fp-prix" inputmode="decimal" value="${v.prix}" placeholder="0,00"></label></div>
+        <h3>TVA</h3><div class="segment">${[10, 20, 5.5, 2.1, 0].map(t => html`<button class="${v.tva === t ? 'actif' : ''}" data-tva="${t}">${String(t).replace('.', ',')} %</button>`)}</div>
+        <p class="muted small">10 % : nourriture et boissons sans alcool sur place · 20 % : boissons alcoolisées · 5,5 % : à emporter (hors alcool)</p>
+        <h3>Envoyé en</h3><div class="segment">${Object.entries({ cuisine: '🍳 Cuisine', bar: '🍸 Bar', aucune: 'Nulle part' }).map(([k, l]) => html`<button class="${v.destination === k ? 'actif' : ''}" data-dest="${k}">${l}</button>`)}</div>
+        <h3>Catégorie</h3><div class="fp-cats">${C.categories.map(k => html`<button class="puce ${v.categorie === k.id ? 'actif' : ''}" data-cat="${k.id}">${k.nom}</button>`)}</div>
+        <h3>Couleur du bouton</h3><div class="fp-couleurs"><button class="pastille ${v.couleur ? '' : 'actif'} auto" data-coul="">auto</button>${COULEURS.map(c => html`<button class="pastille ${v.couleur === c ? 'actif' : ''}" data-coul="${c}" style="background:${c}"></button>`)}</div>
+        <h3>Stock</h3>
+        <div class="fp-stock">
+          <select id="fp-stock"><option value="">Pas de décompte de stock</option>${stock.map(s => html`<option value="${s.id}" ${brut(s.id === v.stock_id ? 'selected' : '')}>${s.nom} (${fmtQ(s.quantite)} ${s.unite})</option>`)}</select>
+          <button class="btn" data-x="nouveau-stock">＋ Nouveau produit de stock</button>
+        </div>
+        ${st ? html`<p class="fp-dose">1 « ${v.nom || 'produit'} » vendu retire <b>${nomFraction(v.stock_qte, v.stock_parts)}</b> ${st.unite} de « ${st.nom} »</p>
+          <div class="fp-cats">${FRACTIONS.map(([q, p, l]) => html`<button class="puce ${v.stock_qte === q && v.stock_parts === p ? 'actif' : ''}" data-frac="${q}/${p}">${l}</button>`)}</div>
+          <div class="fp-ligne petite"><label>Quantité<input id="fp-q" inputmode="decimal" value="${fmtQ(v.stock_qte)}"></label><label>divisée par<input id="fp-p" inputmode="numeric" value="${v.stock_parts}"></label>
+            <p class="muted small">ex. bouteille de 75 cl servie en verres de 12,5 cl : 1 divisé par 6</p></div>` : ''}
+        <div class="actions">${a ? html`<button class="btn ${v.actif ? 'danger' : ''}" data-x="actif">${v.actif ? 'Retirer de la vente' : 'Remettre en vente'}</button>` : ''}
+          <span class="espace"></span><button class="btn" data-fermer>Annuler</button><button class="btn primary grand" data-x="ok">Enregistrer</button></div>`;
+    };
+    const lire = () => {
+      v.nom = zone.querySelector('#fp-nom')?.value ?? v.nom; v.prix = zone.querySelector('#fp-prix')?.value ?? v.prix;
+      if (zone.querySelector('#fp-q')) { v.stock_qte = Number(zone.querySelector('#fp-q').value.replace(',', '.')) || 1; v.stock_parts = Math.max(1, parseInt(zone.querySelector('#fp-p').value, 10) || 1); }
+    };
+    zone.addEventListener('change', e => { if (e.target.id === 'fp-stock') { lire(); v.stock_id = e.target.value; dessiner(); } });
+    zone.addEventListener('click', async e => {
+      const b = e.target.closest('button'); if (!b) return;
+      lire();
+      if (b.dataset.tva) { v.tva = Number(b.dataset.tva); return dessiner(); }
+      if (b.dataset.dest) { v.destination = b.dataset.dest; return dessiner(); }
+      if (b.dataset.cat) { v.categorie = b.dataset.cat; return dessiner(); }
+      if (b.dataset.coul != null) { v.couleur = b.dataset.coul; return dessiner(); }
+      if (b.dataset.frac) { const [q, p] = b.dataset.frac.split('/').map(Number); v.stock_qte = q; v.stock_parts = p; return dessiner(); }
+      if (b.dataset.x === 'nouveau-stock') { const r = await ficheStock(null); if (r) { stock = r.stock; v.stock_id = r.id; C.stock = r.stock; } return dessiner(); }
+      if (b.dataset.x === 'actif') { v.actif = !v.actif; return dessiner(); }
+      if (b.dataset.x === 'ok') {
+        const prix = Number(String(v.prix).replace(',', '.'));
+        if (!v.nom.trim()) return toast('Donne un nom au produit.', 'err');
+        if (!(prix >= 0) || String(v.prix).trim() === '') return toast('Indique le prix.', 'err');
+        try {
+          const r = await appel('caisse_carte_article', { p_article: { id: a?.id || '', nom: v.nom.trim(), prix, tva: v.tva, destination: v.destination, couleur: v.couleur,
+            categorie: v.categorie, stock_id: v.stock_id, stock_qte: v.stock_qte, stock_parts: v.stock_parts, actif: v.actif } });
+          resolve(r); m.closest('.modale-fond').remove(); toast(a ? 'Produit modifié ✓' : 'Produit ajouté ✓');
+        } catch (err) { toast(err.message, 'err'); }
+      }
+    });
+    dessiner();
+    if (!a) setTimeout(() => zone.querySelector('#fp-nom')?.focus(), 60);
+  });
+}
+
+function ficheCategorie(k) {
+  return new Promise(resolve => {
+    const v = { nom: k?.nom || '', couleur: k?.couleur || COULEURS[6], suite: Number(k?.suite || 0), logo: k?.logo || '', actif: k?.actif ?? true };
+    const EMOJIS = ['☕', '🍵', '🥤', '🍺', '🍷', '🥂', '🍸', '🍹', '🥃', '💧', '🥐', '🥗', '🍳', '🥩', '🐟', '🍝', '🍔', '🧀', '🍰', '🍨', '⭐', '🌿'];
+    const m = modale('<div id="fc"></div>', { onClose: () => resolve(null) });
+    const zone = m.querySelector('#fc');
+    const dessiner = () => {
+      zone.innerHTML = html`<h2>${k ? 'Modifier la catégorie' : 'Nouvelle catégorie'}</h2>
+        <label>Nom<input id="fc-nom" maxlength="30" value="${v.nom}" placeholder="ex. Vins, Desserts"></label>
+        <h3>Logo</h3><div class="fp-couleurs">${EMOJIS.map(x => html`<button class="pastille emoji ${v.logo === x ? 'actif' : ''}" data-logo="${x}">${x}</button>`)}<button class="pastille auto ${v.logo ? '' : 'actif'}" data-logo="">aucun</button></div>
+        <h3>Couleur</h3><div class="fp-couleurs">${COULEURS.map(c => html`<button class="pastille ${v.couleur === c ? 'actif' : ''}" data-coul="${c}" style="background:${c}"></button>`)}</div>
+        <h3>Envoi en cuisine par défaut</h3><div class="segment">${[0, 1, 2, 3].map(n => html`<button class="${v.suite === n ? 'actif' : ''}" data-suite="${n}">${n ? 'Suite ' + n : 'Direct'}</button>`)}</div>
+        <div class="actions">${k ? html`<button class="btn ${v.actif ? 'danger' : ''}" data-x="actif">${v.actif ? 'Masquer la catégorie' : 'Réafficher'}</button>` : ''}<span class="espace"></span>
+          <button class="btn" data-fermer>Annuler</button><button class="btn primary" data-x="ok">Enregistrer</button></div>`;
+    };
+    zone.addEventListener('click', async e => {
+      const b = e.target.closest('button'); if (!b) return;
+      v.nom = zone.querySelector('#fc-nom').value;
+      if (b.dataset.logo != null) { v.logo = b.dataset.logo; return dessiner(); }
+      if (b.dataset.coul) { v.couleur = b.dataset.coul; return dessiner(); }
+      if (b.dataset.suite) { v.suite = Number(b.dataset.suite); return dessiner(); }
+      if (b.dataset.x === 'actif') { v.actif = !v.actif; return dessiner(); }
+      if (b.dataset.x === 'ok') {
+        try { const r = await appel('caisse_carte_categorie', { p_cat: { id: k?.id || '', ...v, nom: v.nom.trim() } }); resolve(r); m.closest('.modale-fond').remove(); }
+        catch (err) { toast(err.message, 'err'); }
+      }
+    });
+    dessiner();
+  });
+}
+
+// ------------------------------------------------------------------ Stock
+function ficheStock(s) {
+  return new Promise(resolve => {
+    const v = { nom: s?.nom || '', unite: s?.unite || 'bouteille', mode: s?.mode || 'general', par_service: s ? fmtQ(s.par_service) : '', alerte: s ? fmtQ(s.alerte) : '',
+      bloquer: s?.bloquer ?? false, ref_externe: s?.ref_externe || '', quantite: '' };
+    const m = modale('<div id="fs"></div>', { onClose: () => resolve(null) });
+    const zone = m.querySelector('#fs');
+    const num = x => Number(String(x || '0').replace(',', '.')) || 0;
+    const lire = () => zone.querySelectorAll('[data-v]').forEach(i => { v[i.dataset.v] = i.type === 'checkbox' ? i.checked : i.value; });
+    const dessiner = () => {
+      zone.innerHTML = html`<h2>${s ? 'Produit de stock' : 'Nouveau produit de stock'}</h2>
+        <label>Nom<input data-v="nom" maxlength="40" value="${v.nom}" placeholder="ex. Côtes du Rhône 75 cl, Fût de blonde, Tarte du jour"></label>
+        <h3>Compté en</h3><div class="fp-cats">${UNITES.map(u => html`<button class="puce ${v.unite === u ? 'actif' : ''}" data-unite="${u}">${u}</button>`)}</div>
+        <h3>Type de stock</h3><div class="segment"><button class="${v.mode === 'general' ? 'actif' : ''}" data-mode="general">En continu</button><button class="${v.mode === 'service' ? 'actif' : ''}" data-mode="service">Par service</button></div>
+        <p class="muted small">${v.mode === 'service' ? 'Repart à la quantité prévue à chaque « Nouveau service » (ex. 15 tartes du jour par service).' : 'Baisse à chaque vente, monte à chaque livraison (cave, bar, épicerie).'}</p>
+        <div class="fp-ligne">
+          ${v.mode === 'service' ? html`<label>Quantité par service<input data-v="par_service" inputmode="decimal" value="${v.par_service}"></label>` : ''}
+          ${s ? '' : html`<label>Stock actuel<input data-v="quantite" inputmode="decimal" value="${v.quantite}" placeholder="0"></label>`}
+          <label>Alerte quand il reste<input data-v="alerte" inputmode="decimal" value="${v.alerte}" placeholder="0"></label></div>
+        <label class="check"><input type="checkbox" data-v="bloquer" ${brut(v.bloquer ? 'checked' : '')}> Bloquer la vente quand il n'en reste plus</label>
+        <label>Référence dans l'appli des factures (facultatif)<input data-v="ref_externe" maxlength="60" value="${v.ref_externe}" placeholder="ex. code article Brigade"></label>
+        <div class="actions">${s ? brut('<button class="btn danger" data-x="supprimer">Ne plus suivre</button>') : ''}<span class="espace"></span><button class="btn" data-fermer>Annuler</button><button class="btn primary" data-x="ok">Enregistrer</button></div>`;
+    };
+    zone.addEventListener('click', async e => {
+      const b = e.target.closest('button'); if (!b) return;
+      lire();
+      if (b.dataset.unite) { v.unite = b.dataset.unite; return dessiner(); }
+      if (b.dataset.mode) { v.mode = b.dataset.mode; return dessiner(); }
+      if (b.dataset.x === 'ok' || b.dataset.x === 'supprimer') {
+        if (!v.nom.trim()) return toast('Donne un nom.', 'err');
+        try {
+          const r = await appel('caisse_stock_produit', { p_stock: { id: s?.id || '', nom: v.nom.trim(), unite: v.unite, mode: v.mode, par_service: num(v.par_service), alerte: num(v.alerte),
+            bloquer: v.bloquer, ref_externe: v.ref_externe, quantite: num(v.quantite), ...(b.dataset.x === 'supprimer' ? { actif: false } : {}) } });
+          resolve(r); m.closest('.modale-fond').remove();
+        } catch (err) { toast(err.message, 'err'); }
+      }
+    });
+    dessiner();
+  });
+}
+
+async function ecranStock() {
+  let L;
+  try { L = await appel('caisse_stock_liste'); } catch (e) { return toast(e.message, 'err'); }
+  const fond = document.createElement('div'); fond.className = 'enc3-fond stk-fond'; document.body.appendChild(fond);
+  let filtre = '';
+  const etat = s => (Number(s.quantite) <= 0 ? 'zero' : Number(s.quantite) <= Number(s.alerte) ? 'bas' : 'ok');
+  const dessiner = () => {
+    const liste = L.filter(s => !filtre || s.nom.toLowerCase().includes(filtre));
+    fond.innerHTML = html`<header class="enc3-tete"><button class="rond" data-x="fermer" aria-label="Fermer">✕</button>
+        <div><h2>📦 Stock</h2><small class="muted">${L.filter(s => etat(s) !== 'ok').length} produit(s) à surveiller</small></div><span class="espace"></span>
+        <label class="recherche"><span>🔍</span><input id="stk-q" placeholder="Chercher" value="${filtre}"></label>
+        ${L.some(s => s.mode === 'service') ? brut('<button class="btn" data-x="service">🔄 Nouveau service</button>') : ''}
+        ${peut('carte') ? brut('<button class="btn primary" data-x="nouveau">＋ Produit de stock</button>') : ''}</header>
+      <div class="ferm-corps"><div class="stk-liste">${liste.length ? liste.map(s => html`<div class="stk-ligne ${etat(s)}">
+          <div class="stk-nom"><b>${s.nom}</b><small>${s.mode === 'service' ? 'par service · ' + fmtQ(s.par_service) + ' prévus' : 'en continu'}${s.articles.length ? ' · ' + s.articles.join(', ') : ''}</small></div>
+          <div class="stk-q"><b>${fmtQ(s.quantite)}</b><small>${s.unite}</small></div>
+          <div class="stk-actions"><button class="btn" data-mvt="entree" data-id="${s.id}">＋ Entrée</button><button class="btn" data-mvt="perte" data-id="${s.id}">− Perte</button>
+            <button class="btn" data-mvt="inventaire" data-id="${s.id}">✓ Compter</button><button class="icone" data-hist="${s.id}" title="Historique">🕘</button>
+            ${peut('carte') ? html`<button class="icone" data-modif="${s.id}" title="Modifier">✏️</button>` : ''}</div></div>`)
+        : brut('<p class="muted e3-vide">Aucun produit de stock. Crée-en un, puis relie-le aux produits de la carte (✏️ Carte › produit › Stock).</p>')}</div></div>`;
+    const q = fond.querySelector('#stk-q'); if (q && document.activeElement !== q && filtre) { q.focus(); q.setSelectionRange(filtre.length, filtre.length); }
+  };
+  fond.addEventListener('input', e => { if (e.target.id === 'stk-q') { filtre = e.target.value.toLowerCase(); dessiner(); fond.querySelector('#stk-q').focus(); } });
+  fond.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.x === 'fermer') { fond.remove(); await chargerStockArticles(); return rendre(); }
+    if (b.dataset.x === 'nouveau') { const r = await ficheStock(null); if (r) { L = r.stock; dessiner(); } }
+    if (b.dataset.modif) { const r = await ficheStock(L.find(s => s.id === b.dataset.modif)); if (r) { L = r.stock; dessiner(); } }
+    if (b.dataset.x === 'service') {
+      if (!(await confirmer('Nouveau service : les produits « par service » repartent à leur quantité prévue.', { ok: 'Lancer le service' }))) return;
+      try { L = await appel('caisse_stock_nouveau_service'); toast('Nouveau service ✓'); dessiner(); } catch (err) { toast(err.message, 'err'); }
+    }
+    if (b.dataset.mvt) {
+      const s = L.find(x => x.id === b.dataset.id);
+      const titres = { entree: `Entrée de « ${s.nom} »`, perte: `Perte de « ${s.nom} »`, inventaire: `Combien de ${s.unite}(s) de « ${s.nom} » as-tu compté ?` };
+      const r = await demanderQuantite(titres[b.dataset.mvt], s, b.dataset.mvt);
+      if (!r) return;
+      try { L = await appel('caisse_stock_mouvement', { p_stock: s.id, p_type: b.dataset.mvt, p_quantite: r.q, p_libelle: r.lib }); toast('Stock mis à jour ✓'); dessiner(); }
+      catch (err) { toast(err.message, 'err'); }
+    }
+    if (b.dataset.hist) {
+      const s = L.find(x => x.id === b.dataset.hist);
+      try {
+        const h = await appel('caisse_stock_historique', { p_stock: s.id });
+        const NOMS = { vente: 'Vente', annulation: 'Annulation', entree: 'Entrée', inventaire: 'Inventaire', perte: 'Perte', service: 'Service', facture: 'Facture' };
+        modale(html`<h2>🕘 ${s.nom}</h2><div class="liste-tickets">${h.length ? h.map(x => html`<div class="ticket-ligne"><span>${new Date(x.cree_le).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
+          <span>${NOMS[x.type] || x.type}</span><span>${x.libelle}${x.employe_nom ? ' · ' + x.employe_nom : ''}</span><strong>${Number(x.delta) > 0 ? '+' : ''}${fmtQ(x.delta)}</strong><small>→ ${fmtQ(x.apres)}</small></div>`) : brut('<p class="muted">Aucun mouvement.</p>')}</div>
+          <div class="actions"><button class="btn" data-fermer>Fermer</button></div>`, { large: true });
+      } catch (err) { toast(err.message, 'err'); }
+    }
+  });
+  dessiner();
+}
+
+function demanderQuantite(titre, s, type) {
+  return new Promise(resolve => {
+    let saisie = type === 'inventaire' ? '' : '1';
+    const m = modale(html`<h2>${titre}</h2>
+      <div class="montant-courant"><small>${s.unite}</small><b id="dq">${saisie || '0'}</b></div>
+      <div class="pave">${['7', '8', '9', '4', '5', '6', '1', '2', '3', ',', '0', '⌫'].map(k => html`<button data-k="${k}">${k}</button>`)}</div>
+      ${type === 'inventaire' ? '' : html`<label>${type === 'entree' ? 'Fournisseur / bon de livraison' : 'Raison'}<input id="dq-lib" maxlength="60" placeholder="${type === 'entree' ? 'ex. Livraison Métro' : 'ex. casse, périmé'}"></label>`}
+      <div class="actions"><button class="btn" data-fermer>Annuler</button><button class="btn primary grand" data-ok>Valider</button></div>`, { onClose: () => resolve(null) });
+    m.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.k) {
+        const k = b.dataset.k;
+        if (k === '⌫') saisie = saisie.slice(0, -1); else if (k === ',') { if (!saisie.includes(',')) saisie = (saisie || '0') + ','; } else if (saisie.length < 8) saisie = (saisie === '0' ? '' : saisie) + k;
+        m.querySelector('#dq').textContent = saisie || '0';
+      }
+      if (b.hasAttribute('data-ok')) {
+        const q = Number(saisie.replace(',', '.'));
+        if (!(q >= 0) || (type !== 'inventaire' && !q)) return toast('Indique une quantité.', 'err');
+        resolve({ q, lib: m.querySelector('#dq-lib')?.value.trim() || '' }); m.closest('.modale-fond').remove();
+      }
+    });
   });
 }
 
@@ -1614,6 +1945,8 @@ app.addEventListener('click', async e => {
   if (a === 'rapport-x') rapportX();
   if (a === 'profils') ecranProfils();
   if (a === 'fermeture') fermetureCaisse();
+  if (a === 'editeur-carte') editeurCarte();
+  if (a === 'stock') ecranStock();
 });
 
 app.addEventListener('input', e => {

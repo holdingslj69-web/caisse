@@ -66,3 +66,10 @@ Logiciel de caisse maison du Bistrot, sur le modèle de L'Addition : appli web i
 ## Nouveautés v9 : fermeture de caisse
 
 Bouton 🌙 **Fermeture** sur la caisse (droit « Fermer la caisse ») : 1. tables encore ouvertes, 2. comptage du tiroir billet par billet (ou le total), sorties d'espèces, 3. total du TPE, titres-restaurant, chèques, 4. écarts attendu / compté, fond laissé pour demain et somme à remettre en banque. Ticket de fermeture imprimé, fermetures numérotées et non modifiables, réimpression des 30 dernières. Script : `supabase/caisse_v9.sql`.
+
+## Nouveautés v10 : carte et stock sur la caisse
+
+- ✏️ **Carte** (droit « Modifier la carte ») : les produits rangés comme sur l'écran de vente ; toucher pour modifier (nom, prix, TVA, envoi, couleur, catégorie), ＋ pour ajouter, appui long puis glisser pour déplacer, retirer de la vente ; catégories avec logo et couleur.
+- 📦 **Stock** : produits de stock en continu ou par service (bouton « Nouveau service »), entrées, pertes, inventaires, historique, alerte et blocage quand c'est épuisé. Chaque produit de la carte peut retirer une fraction d'un produit de stock (1 verre = 1/6 de bouteille, 1 demi = 1/50 de fût). Décompte automatique à la commande, remis en stock si l'article est annulé. Badges « reste 2 » / « Épuisé » sur la carte.
+- Lien avec l'appli des factures : référence externe sur chaque produit de stock et fonction `caisse_stock_facture` pour faire entrer une livraison facturée.
+- Script : `supabase/caisse_v10.sql`.
