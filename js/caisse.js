@@ -25,6 +25,7 @@ const S = {
   place: 0,            // numéro de place en cours (0 = pour la table), si l'option est activée
   placesEnPlus: 0,
   ongletTel: 'carte',  // sur téléphone : carte ou note
+  recap: false,        // récap de la note affiché (glisser la carte vers la gauche)
   salle: localStorage.getItem('caisse-salle'),
   vue: 'chargement',
   reglesCmd: {},       // tickets déjà réglés par commande pendant la session (colonne de droite de l'encaissement)
@@ -387,12 +388,21 @@ function vueCommande() {
   const parCat = k => S.init.articles.filter(a => (a.categorie || '') === k.id && (!q || a.nom.toLowerCase().includes(q)));
   const nbCat = k => S.init.articles.filter(a => (a.categorie || '') === k.id).reduce((t, a) => t + (n[a.id] || 0), 0);
   return html`<main class="commande2 ${tel ? 'tel onglet-' + S.ongletTel : ''}">
+    <nav class="rail-envoi" aria-label="Suite et place des prochains articles">
+      <small class="re-titre">Envoi</small>
+      <button class="re ${S.suiteForcee == null ? 'actif' : ''}" data-a="suite" data-s="auto"><b>Auto</b><span>selon la carte</span></button>
+      ${SUITES.map(s => html`<button class="re s${s} ${S.suiteForcee === s ? 'actif' : ''}" data-a="suite" data-s="${s}"><b>${s === 0 ? 'Direct' : s}</b><span>${s === 0 ? 'tout de suite' : 'à suivre'}</span></button>`)}
+      <small class="re-titre">Place</small>
+      ${[0, ...Array.from({ length: nbPlaces(c) }, (_, i) => i + 1)].map(p => html`<button class="re place ${p === S.place ? 'actif' : ''}" data-a="place" data-p="${p}"><b>${p ? 'P' + p : '🍽'}</b><span>${p ? 'place ' + p : 'table'}</span></button>`)}
+      <button class="re place plus" data-a="place-plus" title="Ajouter une place"><b>＋</b><span>place</span></button>
+    </nav>
     <aside class="rail">
       <button class="rail-x" data-a="retour" aria-label="Retour au plan">✕</button>
       <div class="rail-serveur"><small>Serveur</small><b>${c.serveur}</b></div>
       <button class="rail-table" data-a="infos-cmd"><b>${titre}</b><small>${heure(c.ouverte_le)} · ${minutes(c.ouverte_le)}</small>
         <span class="rail-chips"><i>${nb2(totalAffiche())}</i><i>👥 ${c.couverts || 0}</i></span></button>
       <button class="rail-btn ${c.client ? 'client-ok' : ''}" data-a="client">👤<span>${c.client || 'Client'}</span></button>
+      <button class="rail-btn" data-a="recap" ${brut(c.lignes.length || S.attente.length ? '' : 'disabled')}>📋<span>Récap</span></button>
       <button class="rail-btn" data-a="plus">⚙️<span>Actions</span></button>
       <button class="rail-btn" data-a="envoyer" ${brut(nonEnvoyes ? '' : 'disabled')}>🍳<span>Envoyer</span></button>
       <button class="rail-btn ${aReclamer != null ? 'a-reclamer' : ''}" data-a="reclamer-suivante" ${brut(aReclamer != null ? '' : 'disabled')}>📣<span>${aReclamer != null ? 'Réclamer S' + aReclamer : 'Réclamer'}</span></button>
@@ -415,21 +425,41 @@ function vueCommande() {
           ${st && (epuise || st.alerte || st.reste <= 5) ? html`<i class="t-stock ${epuise ? 'zero' : 'bas'}">${epuise ? 'Épuisé' : 'reste ' + reste}</i>` : ''}</button>`; })}</div>` : ''; })}
       ${brut(q && !cats.some(k => parCat(k).length) ? '<p class="muted vide">Aucun produit trouvé.</p>' : '')}
     </section>
-    <nav class="rail-envoi" aria-label="Suite et place des prochains articles">
-      <small class="re-titre">Envoi</small>
-      <button class="re ${S.suiteForcee == null ? 'actif' : ''}" data-a="suite" data-s="auto"><b>Auto</b><span>selon la carte</span></button>
-      ${SUITES.map(s => html`<button class="re s${s} ${S.suiteForcee === s ? 'actif' : ''}" data-a="suite" data-s="${s}"><b>${s === 0 ? 'Direct' : s}</b><span>${s === 0 ? 'tout de suite' : 'à suivre'}</span></button>`)}
-      <small class="re-titre">Place</small>
-      ${[0, ...Array.from({ length: nbPlaces(c) }, (_, i) => i + 1)].map(p => html`<button class="re place ${p === S.place ? 'actif' : ''}" data-a="place" data-p="${p}"><b>${p ? 'P' + p : '🍽'}</b><span>${p ? 'place ' + p : 'table'}</span></button>`)}
-      <button class="re place plus" data-a="place-plus" title="Ajouter une place"><b>＋</b><span>place</span></button>
-    </nav>
     <nav class="rail-cats">
       <button class="rc ${S.rechercheOuverte ? 'actif' : ''}" data-a="chercher-article"><i>🔍</i><span>Recherche</span></button>
       ${cats.map(k => { const nb = nbCat(k); return html`<button class="rc ${S.categorie === k.id ? 'actif' : ''}" style="--c:${k.couleur}" data-a="cat" data-id="${k.id}"><i class="${k.logo ? 'avec-logo' : ''}">${logoCat(k)}</i><span>${k.nom}</span>${nb ? html`<b class="nb">${nb}</b>` : ''}</button>`; })}
     </nav>
     ${tel ? html`<nav class="bascule-tel"><button class="${S.ongletTel === 'carte' ? 'actif' : ''}" data-a="onglet-tel" data-o="carte">Carte</button>
       <button class="${S.ongletTel === 'note' ? 'actif' : ''}" data-a="onglet-tel" data-o="note">Note · ${eur(totalAffiche())}</button></nav>` : ''}
+    ${S.recap ? brut(recapNote(c)) : ''}
   </main>`;
+}
+
+// Récap de la note (glisser la carte vers la gauche) : tout ce qui est tapé, par suite, pour vérifier avant d'envoyer
+function recapNote(c) {
+  const toutes = lignesAffichees(c);
+  const nb = toutes.reduce((t, l) => t + Number(l.quantite || 0), 0);
+  const aEnvoyer = toutes.filter(l => l.type === 'attente' || (!l.envoye && l.destination !== 'aucune'));
+  const suites = [...new Set(toutes.map(l => Number(l.suite) || 0))].sort((a, b) => a - b);
+  const titre = c.table ? `Table ${c.table}` : (c.libelle || 'Comptoir');
+  const etat = l => l.type === 'attente' || (!l.envoye && l.destination !== 'aucune') ? '<i class="rn-st a-envoyer">à envoyer</i>'
+    : l.envoye ? `<i class="rn-st envoye">${l.reclame || Number(l.suite) <= 1 ? 'envoyé' : 'en attente'}</i>` : '<i class="rn-st"></i>';
+  const ligne = l => {
+    const infos = [l.options?.length ? libOptions(l.options) : '', l.note || '', Number(l.remise) === 100 ? 'Offert' : Number(l.remise) ? `Remise ${nb2(l.remise).replace(',00', '')} %` : ''].filter(Boolean);
+    return html`<li class="rn-ligne"><b class="rn-q">${l.quantite}×</b><span class="rn-lib">${avecPlaces() && Number(l.place) ? html`<em class="pl">P${l.place}</em>` : ''}${l.libelle}${infos.map(x => html`<small>${x}</small>`)}</span>
+      <span class="rn-m">${eur(l.montant)}</span>${brut(etat(l))}</li>`;
+  };
+  return html`<div class="recap-fond" data-a="fermer-recap"></div>
+  <aside class="recap-note" role="dialog" aria-label="Récap de la note">
+    <header class="rn-tete"><div><h2>Récap · ${titre}</h2><small>${c.serveur || ''} · 👥 ${c.couverts || 0} · ${nb} article${nb > 1 ? 's' : ''}</small></div>
+      <button class="rn-x" data-a="fermer-recap" aria-label="Fermer">✕</button></header>
+    ${aEnvoyer.length ? html`<p class="rn-alerte">${aEnvoyer.reduce((t, l) => t + Number(l.quantite || 0), 0)} article(s) pas encore envoyé(s)</p>` : ''}
+    <div class="rn-corps">${toutes.length ? suites.map(s => { const ls = toutes.filter(l => (Number(l.suite) || 0) === s);
+      return html`<section class="rn-suite s${s}"><h3>${nomSuite(s)}<span>${ls.reduce((t, l) => t + Number(l.quantite || 0), 0)}</span></h3><ul>${ls.map(ligne)}</ul></section>`; })
+      : html`<p class="muted vide">La note est vide.</p>`}</div>
+    <footer class="rn-pied"><div class="rn-total"><span>${Number(c.regle) ? 'Reste' : 'Total'}</span><strong>${eur(totalAffiche())}</strong></div>
+      <div class="rn-actions"><button class="btn" data-a="fermer-recap">C'est bon</button>${aEnvoyer.length ? html`<button class="btn primary" data-a="recap-envoyer">Envoyer</button>` : ''}</div></footer>
+  </aside>`;
 }
 
 function vueService() {
@@ -944,7 +974,7 @@ async function venteComptoir() {
 }
 
 function afficherCommande(c) {
-  S.cmd = c; S.attente = []; S.vue = 'commande'; S.ongletTel = c.lignes?.length ? 'note' : 'carte'; S.place = 0; S.placesEnPlus = 0; S.suiteForcee = null; S.rechercheArticle = ''; S.rechercheOuverte = false;
+  S.cmd = c; S.attente = []; S.vue = 'commande'; S.recap = false; S.ongletTel = c.lignes?.length ? 'note' : 'carte'; S.place = 0; S.placesEnPlus = 0; S.suiteForcee = null; S.rechercheArticle = ''; S.rechercheOuverte = false;
   if (!S.commandes.some(x => x.id === c.id)) S.commandes.push(c);
   reprendreAttente(c);
   rendre();
@@ -2641,6 +2671,35 @@ const finBalayage = async () => {
 app.addEventListener('pointerup', finBalayage);
 app.addEventListener('pointercancel', () => { if (balaye) { balaye.ligne.style.transform = ''; balaye.ligne.classList.remove('balayage', 'pret'); balaye = null; } });
 
+// ------------------------------------------------------------------ Glisser la carte vers la gauche : récap de la note (et vers la droite sur le récap : le fermer)
+let glisseCarte = null, ignorerClicCarte = false;
+const SEUIL_CARTE = 70;
+app.addEventListener('pointerdown', e => {
+  if (S.vue !== 'commande' || !S.cmd || e.button > 0) return;
+  const zone = e.target.closest('#produits') || e.target.closest('.recap-note'); if (!zone) return;
+  glisseCarte = { zone, recap: zone.classList.contains('recap-note'), x0: e.clientX, y0: e.clientY, actif: false };
+});
+app.addEventListener('pointermove', e => {
+  if (!glisseCarte) return;
+  const g = glisseCarte, dx = e.clientX - g.x0, dy = e.clientY - g.y0;
+  if (!g.actif) {
+    if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { glisseCarte = null; return; }   // défilement vertical
+    if ((g.recap ? dx > 14 : dx < -14) && Math.abs(dx) > Math.abs(dy) * 1.5) { g.actif = true; g.zone.classList.add('glisse-carte'); } else return;
+  }
+  g.dx = g.recap ? Math.max(0, dx) : Math.min(0, dx);
+  g.zone.style.transform = `translateX(${g.recap ? g.dx : Math.max(g.dx, -120) / 3}px)`;
+});
+const finGlisseCarte = () => {
+  const g = glisseCarte; glisseCarte = null;
+  if (!g?.actif) return;
+  g.zone.style.transform = ''; g.zone.classList.remove('glisse-carte');
+  ignorerClicCarte = true; setTimeout(() => { ignorerClicCarte = false; }, 350);
+  if (Math.abs(g.dx) < SEUIL_CARTE) return;
+  S.recap = !g.recap; rendre();
+};
+app.addEventListener('pointerup', finGlisseCarte);
+app.addEventListener('pointercancel', () => { if (glisseCarte?.actif) { glisseCarte.zone.style.transform = ''; glisseCarte.zone.classList.remove('glisse-carte'); } glisseCarte = null; });
+
 // ------------------------------------------------------------------ Appui long + glisser : déplacer ou réunir des tables
 let glisse = null, ignorerClic = false;
 app.addEventListener('pointerdown', e => {
@@ -2708,6 +2767,7 @@ app.addEventListener('click', async e => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
   if (ignorerClic && b.dataset.a === 'table') return;
   if (ignorerClicLigne && ['ligne', 'attente', 'qte-moins', 'qte-plus'].includes(b.dataset.a)) return;
+  if (ignorerClicCarte && b.dataset.a === 'art') return;
   agir(b.dataset.a, b);
 });
 
@@ -2754,6 +2814,9 @@ async function agir(a, b) {
   if (a === 'addition') addition();
   if (a === 'encaisser') encaisser();
   if (a === 'onglet-tel') { S.ongletTel = b.dataset.o; rendre(); }
+  if (a === 'recap') { S.recap = true; rendre(); }
+  if (a === 'fermer-recap') { S.recap = false; rendre(); }
+  if (a === 'recap-envoyer') { S.recap = false; rendre(); envoyer(); }
   if (a === 'tickets') tickets();
   if (a === 'tiroir') tiroir();
   if (a === 'rapport-x') rapportX();
