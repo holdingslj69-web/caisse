@@ -13,7 +13,7 @@ Document de travail : comment la caisse est construite, quels écrans existent, 
 | Droits | Profils (Administrateur, Directeur, Manager, Serveur) avec droits cochables, vérifiés côté base | Le bouton caché ne suffit pas : la base refuse aussi |
 | Multi-terminaux | Toutes les commandes vivent dans la base ; actualisation régulière | Plusieurs iPad et téléphones sur la même salle |
 | Multi-établissements | Chaque ligne porte `owner_id` (l'établissement) + règles RLS | Prêt pour plusieurs restaurants sur la même base |
-| Données fiscales | Tickets, clôtures et journal numérotés sans trou, chaînés (SHA-256) et signés (HMAC), non modifiables (triggers) | Inaltérabilité, sécurisation, conservation, archivage |
+| Données fiscales | Tickets, clôtures et journal numérotés sans trou, chaînés (SHA-256) et signés (HMAC), non modifiables (triggers) ; sceau quotidien horodaté par OpenTimestamps (v16) | Inaltérabilité, sécurisation, conservation, archivage, y compris face au propriétaire de la base |
 
 ## Écrans
 
@@ -73,8 +73,7 @@ Phase 4 : commercialisation
 ## Conformité
 
 La caisse applique les conditions d'inaltérabilité, de sécurisation, de conservation et d'archivage (article 286, I, 3° bis du CGI).
-**Elle n'est pas certifiée.** Pour l'utiliser dans son propre restaurant ou la vendre, il faut un certificat (NF525 ou équivalent)
-ou une attestation individuelle de l'éditeur : voir [economie.gouv.fr](https://www.economie.gouv.fr/entreprises/certification-logiciel-caisse)
+**Elle n'est pas certifiée.** Développée par l'exploitant pour son propre restaurant, elle ne peut être justifiée que par un certificat d'organisme accrédité (NF525 ou LNE, BOFiP § 375) ; une attestation individuelle n'est possible que si elle est éditée par une société dont l'activité d'édition de logiciels de caisse est réelle : voir [economie.gouv.fr](https://www.economie.gouv.fr/entreprises/certification-logiciel-caisse)
 et le BOFiP (BOI-TVA-DECLA-30-10-30). À valider avec un expert-comptable avant toute commercialisation.
 
 Les bons de production (écran cuisine) sont des données de travail, pas des données fiscales : ils sont purgés après 7 jours.

@@ -5,6 +5,7 @@ import { sb, rpc, traduire, eur, nb2, arrondi, dateHeure, dateCourte, isoJour, e
   telecharger, MODES, TVA, DESTINATIONS, enregistrerSW } from './outils.js';
 import { imprimer, docTicket, docRapport, versHtml } from './impression.js';
 import { editeurPlan } from './plan-editeur.js';
+import { ancrerEnAttente, fichierOts } from './ancrage.js';
 
 const vue = document.getElementById('vue');
 const G = { onglet: 'carte', cats: [], arts: [], tables: [], params: null, catSel: null, periode: 'jour', debut: null, fin: null };
@@ -435,8 +436,49 @@ async function vueVentes() {
     <p class="muted small">Grand total perpétuel : <strong>${eur(r.cumul || 0)}</strong>. Les tickets, clôtures et le journal sont chaînés et signés ; ils ne peuvent être ni modifiés ni supprimés.</p>
     <div class="actions gauche"><button class="btn" data-a="verifier">Vérifier l'intégrité</button>
       ${G.admin ? brut('<button class="btn" data-a="archive">Télécharger l\'archive fiscale de la période</button>') : ''}</div>
-  </section>`;
+  </section>
+
+  <section class="bloc" id="ancrage"><h3>Horodatage externe des clôtures</h3><p class="muted small">Chargement…</p></section>`;
   G.tickets = tickets; G.clotures = clotures;
+  vueAncrage(true);
+}
+
+// ------------------------------------------------------------------ Horodatage externe des sceaux (v16)
+// Après chaque clôture journalière, un sceau fige l'état des tickets, du journal et des clôtures ;
+// son empreinte est horodatée par OpenTimestamps (ancrage Bitcoin, gratuit). Preuve vérifiable sur opentimestamps.org.
+const ancrerGerant = () => ancrerEnAttente(() => rpc('caisse_sceaux_a_ancrer_gerant'),
+  (id, cal, preuve) => rpc('caisse_sceau_preuve_gerant', { p_sceau: id, p_calendrier: cal, p_preuve: preuve }));
+
+async function vueAncrage(ancrerAvant = false) {
+  const zone = document.getElementById('ancrage'); if (!zone) return;
+  if (ancrerAvant) { try { await ancrerGerant(); } catch {} }
+  let sceaux;
+  try { sceaux = await rpc('caisse_sceaux_liste', { p_limite: 30 }); }
+  catch {
+    zone.innerHTML = html`<h3>Horodatage externe des clôtures</h3>
+      <p class="muted small">Pas encore installé : exécuter <code>supabase/caisse_v16.sql</code> dans Supabase › SQL Editor.</p>`;
+    return;
+  }
+  G.sceaux = sceaux;
+  const attente = sceaux.filter(x => !x.preuves.length).length;
+  zone.innerHTML = html`<div class="tete-section"><h3>Horodatage externe des clôtures</h3>
+      <span class="muted small">Chaque clôture journalière est scellée puis horodatée par des serveurs publics (OpenTimestamps, ancrage Bitcoin). Personne, pas même le propriétaire de la base, ne peut ensuite réécrire un ticket scellé sans que la vérification le signale.</span></div>
+    ${attente ? html`<p class="erreur">${attente} sceau(x) en attente d'horodatage (réessayé automatiquement par la caisse).</p>` : ''}
+    <table class="tableau compact"><thead><tr><th>Sceau</th><th>Créé le</th><th>Couvre</th><th>Horodatage</th><th>Preuve</th></tr></thead><tbody>
+    ${sceaux.map(x => html`<tr><td>n°${x.numero}</td><td>${dateHeure(x.cree_le)}</td>
+      <td>jusqu'au ticket n°${x.ticket_num} · journée du ${dateCourte(x.jour)}</td>
+      <td>${x.preuves.length ? `✓ ${x.preuves.length} serveur(s)` : 'en attente'}</td>
+      <td>${x.preuves.length ? brut(`<button class="btn" data-a="sceau-preuve" data-id="${esc(x.id)}">Télécharger (.txt + .ots)</button>`) : '—'}</td></tr>`)}</tbody></table>
+    ${sceaux.length ? '' : brut('<p class="muted">Pas encore de sceau : le premier sera créé après la première clôture journalière.</p>')}
+    <div class="actions gauche"><button class="btn" data-a="ancrer">Horodater maintenant</button></div>
+    <p class="muted small">Pour vérifier un sceau sans passer par la caisse : déposer les deux fichiers téléchargés sur <a href="https://opentimestamps.org" target="_blank" rel="noopener">opentimestamps.org</a> (Verify). La confirmation Bitcoin arrive quelques heures après l'horodatage.</p>`;
+}
+
+function telechargerSceau(id) {
+  const x = G.sceaux?.find(s => s.id === id); if (!x) return;
+  const nom = `sceau-${String(x.numero).padStart(5, '0')}-${x.jour}`;
+  telecharger(`${nom}.txt`, x.texte, 'text/plain');
+  setTimeout(() => telecharger(`${nom}.txt.ots`, fichierOts(x.empreinte, x.preuves.map(p => p.preuve)), 'application/octet-stream'), 400);
 }
 
 async function voirTicketGestion(id) {
@@ -491,9 +533,14 @@ async function verifier() {
   toast('Vérification en cours…');
   try {
     const r = await rpc('caisse_verifier');
-    modale(html`<h2>${r.ok ? '✅ Intégrité vérifiée' : '⚠️ Anomalies détectées'}</h2>
+    let s = null;
+    try { s = await rpc('caisse_sceaux_verifier'); } catch { /* v16 pas encore installée */ }
+    const erreurs = [...r.erreurs, ...(s?.erreurs || [])];
+    const ok = r.ok && (!s || s.ok);
+    modale(html`<h2>${ok ? '✅ Intégrité vérifiée' : '⚠️ Anomalies détectées'}</h2>
       <p>${r.tickets} ticket(s), ${r.clotures} clôture(s) et ${r.evenements} événement(s) du journal contrôlés : chaînage, signatures et numérotation continue.</p>
-      ${r.erreurs.length ? html`<ul class="erreurs">${r.erreurs.map(x => html`<li>${x}</li>`)}</ul>` : ''}
+      ${s ? html`<p>${s.sceaux} sceau(x) contrôlé(s) contre les tickets, le journal et les clôtures, dont ${s.ancres} horodaté(s) à l'extérieur.</p>` : ''}
+      ${erreurs.length ? html`<ul class="erreurs">${erreurs.map(x => html`<li>${x}</li>`)}</ul>` : ''}
       <div class="actions"><button class="btn primary" data-fermer>OK</button></div>`);
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -748,6 +795,8 @@ vue.addEventListener('click', async e => {
   }
   if (a === 'verifier') verifier();
   if (a === 'archive') archive();
+  if (a === 'ancrer') { b.disabled = true; toast('Horodatage en cours…'); vueAncrage(true).then(() => toast('Horodatage terminé')); }
+  if (a === 'sceau-preuve') telechargerSceau(b.dataset.id);
   if (a === 'cet-appareil') cetAppareil();
   if (a === 'code-appairage') codeAppairage();
   if (a === 'deconnexion') { await sb.auth.signOut(); location.reload(); }
