@@ -138,3 +138,11 @@ code { background: var(--creme); padding: .1rem .3rem; border-radius: 4px; }
 .emoji { height: 38px; border: 1px solid var(--ligne); background: #fff; border-radius: 10px; font-size: 1.2rem; cursor: pointer; }
 .emoji:hover { background: var(--creme); }
 .logo-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+
+/* Attestation individuelle */
+.bandeau.ok { background: #e4f3ec; border-color: #b9dccd; color: #2c6650; }
+.bandeau.alerte { background: #fdecec; border-color: #f3c3c6; color: #8f2a32; }
+.controles { list-style: none; padding: 0; margin: .8rem 0 0; display: grid; gap: .4rem; }
+.controles li { padding: .5rem .7rem; border-radius: 10px; background: #faf8f4; }
+.controles li.ok { color: #2c6650; } .controles li.ko { color: #8f2a32; background: #fdf3f3; }
+#f-att textarea { width: 100%; font: inherit; }

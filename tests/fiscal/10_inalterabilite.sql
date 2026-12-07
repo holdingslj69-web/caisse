@@ -128,6 +128,10 @@ alter table caisse_tickets enable trigger caisse_tickets_inalterable;
 select pg_temp.verifier(not (caisse_verifier_interne('11111111-1111-1111-1111-111111111111')->>'ok')::boolean
   and (caisse_verifier_interne('11111111-1111-1111-1111-111111111111')->'erreurs')::text like '%Ticket n°2%', 'falsification du ticket n°2 détectée par la vérification');
 
+-- ------------------------------------------------------------------ Attestation : chaque génération est tracée au journal
+select caisse_attestation_generee('15.0', 'abc', true);
+select pg_temp.verifier(exists (select 1 from caisse_journal where code = 'attestation' and libelle like '%PROJET%15.0%'), 'attestation générée inscrite au journal (version, projet)');
+
 -- ------------------------------------------------------------------ 8. Export complet
 select pg_temp.verifier((select (e::jsonb ?& array['tickets', 'journal', 'clotures', 'archives', 'fermetures', 'ouvertures', 'etablissement', 'verification', 'empreinte_export_sha256'])
   from caisse_export_fiscal('2000-01-01', '2100-01-01') e), 'export fiscal complet (tickets, journal, clôtures, archives, fermetures, ouvertures, vérification)');

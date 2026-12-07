@@ -75,12 +75,12 @@ async function charger() {
 }
 
 // ------------------------------------------------------------------ Navigation
-const ONGLETS = [['carte', 'Carte', '🍽'], ['plan', 'Plan de salle', '🪑'], ['ventes', 'Ventes', '📊'], ['journal', 'Journal', '🗒'], ['appareils', 'Appareils', '📱'], ['reglages', 'Réglages', '⚙️']];
+const ONGLETS = [['carte', 'Carte', '🍽'], ['plan', 'Plan de salle', '🪑'], ['ventes', 'Ventes', '📊'], ['journal', 'Journal', '🗒'], ['appareils', 'Appareils', '📱'], ['reglages', 'Réglages', '⚙️'], ['attestation', 'Attestation', '📜']];
 function afficher() {
-  document.getElementById('tabs').innerHTML = ONGLETS.map(([k, l, i]) => `<button class="${k === G.onglet ? 'actif' : ''}" data-onglet="${k}"><span>${i}</span>${l}</button>`).join('');
+  document.getElementById('tabs').innerHTML = ONGLETS.filter(([k]) => k !== 'attestation' || G.admin).map(([k, l, i]) => `<button class="${k === G.onglet ? 'actif' : ''}" data-onglet="${k}"><span>${i}</span>${l}</button>`).join('');
   // l'éditeur de plan pose ses propres gestionnaires : on les retire en changeant d'onglet
   vue.onclick = vue.onchange = vue.onpointerdown = vue.onpointermove = vue.onpointerup = null;
-  ({ carte: vueCarte, plan: () => editeurPlan(vue, G, { recharger: charger }), ventes: vueVentes, journal: vueJournal, appareils: vueAppareils, reglages: vueReglages })[G.onglet]();
+  ({ carte: vueCarte, plan: () => editeurPlan(vue, G, { recharger: charger }), ventes: vueVentes, journal: vueJournal, appareils: vueAppareils, reglages: vueReglages, attestation: vueAttestation })[G.onglet]();
 }
 document.getElementById('tabs').addEventListener('click', e => {
   const b = e.target.closest('[data-onglet]'); if (!b) return;
@@ -540,6 +540,125 @@ async function exportFiscal() {
     telecharger(`export-administration-fiscale-${G.debut}-au-${G.fin}.json`, JSON.stringify(r, null, 1), 'application/json');
     toast(r.verification?.ok ? 'Export téléchargé · intégrité vérifiée ✓' : 'Export téléchargé · ATTENTION : la vérification signale des anomalies', r.verification?.ok ? '' : 'err');
   } catch (e) { toast(e.message, 'err'); }
+}
+
+// ------------------------------------------------------------------ Attestation individuelle (BOI-LETTRE-000242)
+// Se remplit avec les réglages et la version en service (CONFIG.version) : à chaque mise à jour, la version suit.
+// Reste un PROJET (filigrane) tant que les tests fiscaux de la version ne sont pas passés et que les points de contrôle
+// (BOFiP § 375 : éditeur ≠ utilisateur ; validation juridique et technique) ne sont pas confirmés.
+const DEPOT = 'holdingslj69-web/caisse';
+const ATT_DEFAUT = {
+  editeur_raison: '', editeur_representant: '', editeur_qualite: 'Président', editeur_ville: 'Lyon', editeur_activite: false,
+  utilisateur_raison: '', utilisateur_representant: '', utilisateur_ville: 'Lyon',
+  date_marche: '', date_acquisition: '', date_utilisation: '', distributeur: '', licence: '',
+  perimetre: 'Fonctionnalités de caisse : enregistrement des ventes et des règlements, avoirs, journal des événements, clôtures journalières, mensuelles et annuelles, archivage, export pour l\'administration, vérification d\'intégrité.',
+  hors_perimetre: 'Gestion de la carte et des stocks, plan de salle, écran de cuisine, programme de fidélité, planning du personnel et impressions de commande en cuisine (fonctions sans incidence sur les données d\'encaissement).',
+  validation_faite: false,
+};
+async function etatTestsFiscaux() {
+  try {
+    const r = await fetch(`https://api.github.com/repos/${DEPOT}/actions/workflows/tests-fiscaux.yml/runs?branch=main&per_page=1`);
+    const run = (await r.json()).workflow_runs?.[0];
+    return run ? { ok: run.conclusion === 'success', date: run.updated_at, lien: run.html_url, sha: run.head_sha.slice(0, 7) } : null;
+  } catch { return null; }
+}
+async function vueAttestation() {
+  if (!G.admin) { vue.innerHTML = '<p class="bandeau">Réservé à l\'administrateur.</p>'; return; }
+  const p = G.params;
+  const A = { ...ATT_DEFAUT, utilisateur_raison: p.raison_sociale || '', ...(p.attestation || {}) };
+  const version = CONFIG.version, racine = String(version).split('.')[0];
+  vue.innerHTML = '<div class="spinner"></div>';
+  const tests = await etatTestsFiscaux();
+  const memeEntite = A.editeur_raison && A.utilisateur_raison && A.editeur_raison.trim().toLowerCase() === A.utilisateur_raison.trim().toLowerCase();
+  const controles = [
+    [tests?.ok, tests ? html`Tests fiscaux automatiques ${tests.ok ? 'réussis' : 'en échec'} sur la dernière version (${dateHeure(tests.date)}, <a href="${tests.lien}" target="_blank" rel="noopener">voir le détail</a>)` : 'Tests fiscaux : résultat indisponible (vérifie sur GitHub › Actions)'],
+    [!memeEntite || A.editeur_activite, memeEntite ? 'L\'éditeur et l\'utilisateur sont la même société : l\'attestation n\'est admise que si cette société a réellement une activité d\'édition de logiciels de caisse (BOFiP § 375) — sinon, seul un certificat d\'un organisme accrédité est valable.' : 'Éditeur et utilisateur sont deux sociétés distinctes (BOFiP § 375) — l\'activité d\'édition de l\'éditeur doit être réelle et prouvable.'],
+    [A.validation_faite, 'Validation juridique (avocat ou expert-comptable) et technique de cette version confirmée.'],
+    [A.editeur_raison && A.editeur_representant && A.utilisateur_raison && A.utilisateur_representant && A.date_marche && A.date_acquisition && A.date_utilisation, 'Toutes les rubriques obligatoires sont remplies.'],
+  ];
+  const definitive = controles.every(([ok]) => ok);
+  const champ = (k, label, type = 'text', extra = '') => html`<label>${label}<input name="${k}" type="${type}" value="${A[k] || ''}" ${brut(extra)}></label>`;
+  vue.innerHTML = html`<section class="bloc"><h2>📜 Attestation individuelle de conformité</h2>
+    <p class="muted">Modèle officiel BOI-LETTRE-000242 (art. 286-I-3° bis du CGI). Elle se remplit avec tes réglages et suit automatiquement la version en service :
+      <strong>Caisse du Bistrot ${version}</strong> (racine de version majeure <strong>${racine}</strong>, versions mineures ${racine}.x).</p>
+    <div class="bandeau ${definitive ? 'ok' : 'alerte'}">${definitive ? '✓ Tous les points de contrôle sont confirmés : l\'attestation peut être générée sans la mention PROJET.'
+      : 'Tant qu\'un point ci-dessous n\'est pas confirmé, le document porte la mention « PROJET — ne pas remettre à l\'administration ». Établir ou utiliser une fausse attestation est un délit (3 ans d\'emprisonnement, 45 000 € d\'amende, C. pén. art. 441-1).'}</div>
+    <ul class="controles">${controles.map(([ok, t]) => html`<li class="${ok ? 'ok' : 'ko'}">${ok ? '✓' : '✗'} ${t}</li>`)}</ul>
+  </section>
+  <form class="bloc" id="f-att"><h3>Volet 1 — Éditeur du logiciel</h3>
+    <p class="muted small">L'éditeur est la personne qui détient le code source et maîtrise ses paramètres (BOFiP § 300).</p>
+    <div class="row">${champ('editeur_raison', 'Raison sociale de l\'éditeur')}${champ('editeur_representant', 'Représentant légal (Prénom NOM)')}</div>
+    <div class="row">${champ('editeur_qualite', 'Qualité')}${champ('editeur_ville', 'Fait à (ville)')}</div>
+    <div class="row">${champ('date_marche', 'Version mise en service le', 'date')}${champ('licence', 'Numéro de licence (s\'il en existe un)')}</div>
+    <label>Périmètre couvert<textarea name="perimetre" rows="3">${A.perimetre}</textarea></label>
+    <label>Fonctionnalités non couvertes<textarea name="hors_perimetre" rows="3">${A.hors_perimetre}</textarea></label>
+    <label class="check"><input type="checkbox" name="editeur_activite" ${brut(A.editeur_activite ? 'checked' : '')}> L'éditeur exerce réellement une activité d'édition de logiciels de caisse, prouvable (code NAF, contrats, facturation)</label>
+    <h3>Volet 2 — Entreprise qui utilise la caisse</h3>
+    <div class="row">${champ('utilisateur_raison', 'Raison sociale de l\'utilisateur')}${champ('utilisateur_representant', 'Représentant légal (Prénom NOM)')}</div>
+    <div class="row">${champ('date_acquisition', 'Logiciel acquis ou téléchargé le', 'date')}${champ('distributeur', 'Auprès de (distributeur — vide = l\'éditeur)')}</div>
+    <div class="row">${champ('date_utilisation', 'Utilisé pour les clients particuliers depuis le', 'date')}${champ('utilisateur_ville', 'Fait à (ville)')}</div>
+    <label class="check"><input type="checkbox" name="validation_faite" ${brut(A.validation_faite ? 'checked' : '')}> La validation juridique et technique de la version ${version} a été faite</label>
+    <div class="actions gauche"><button class="btn" type="submit">Enregistrer</button>
+      <button class="btn primary" type="button" data-att="pdf">${definitive ? 'Télécharger l\'attestation (PDF)' : 'Télécharger le PROJET d\'attestation (PDF)'}</button></div>
+    <p class="muted small">Le document s'ouvre prêt à imprimer : choisis « Enregistrer en PDF ». Signe les deux volets à la main, et garde-les avec la documentation technique (docs/CONFORMITE-FISCALE.md). Chaque génération est inscrite au journal.</p>
+  </form>`;
+  const lire = () => {
+    const f = vue.querySelector('#f-att'); const v = { ...A };
+    for (const el of f.elements) if (el.name) v[el.name] = el.type === 'checkbox' ? el.checked : el.value.trim();
+    return v;
+  };
+  const enregistrer = async () => {
+    const v = lire();
+    check(await sb.from('caisse_parametres').update({ attestation: v, updated_at: new Date().toISOString() }).eq('owner_id', G.params.owner_id));
+    G.params.attestation = v;
+  };
+  vue.querySelector('#f-att').onsubmit = async e => {
+    e.preventDefault();
+    try { await enregistrer(); toast('Attestation enregistrée'); vueAttestation(); } catch (err) { toast(err.message, 'err'); }
+  };
+  vue.querySelector('[data-att="pdf"]').onclick = async () => {
+    try { await enregistrer(); } catch (err) { return toast(err.message, 'err'); }
+    const v = G.params.attestation;
+    const pageHtml = documentAttestation(v, version, racine, !definitive, tests);
+    const empreinte = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pageHtml)))).map(b => b.toString(16).padStart(2, '0')).join('');
+    try { await rpc('caisse_attestation_generee', { p_version: version, p_empreinte: empreinte, p_projet: !definitive }); } catch (err) { return toast(err.message, 'err'); }
+    const w = window.open('', '_blank');
+    if (!w) { telecharger(`attestation-caisse-${version}${definitive ? '' : '-PROJET'}.html`, pageHtml, 'text/html'); return; }
+    w.document.write(pageHtml); w.document.close(); setTimeout(() => w.print(), 400);
+  };
+}
+function documentAttestation(v, version, racine, projet, tests) {
+  const d = x => (x ? new Date(x + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '……………');
+  const t = x => esc(x || '……………');
+  const auj = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Attestation individuelle — Caisse du Bistrot ${esc(version)}${projet ? ' (PROJET)' : ''}</title>
+<style>@page{size:A4;margin:18mm}body{font:11pt/1.5 Georgia,serif;color:#111;max-width:760px;margin:0 auto;position:relative}
+h1{font-size:14pt;text-align:center;margin:0 0 4px}h2{font-size:12pt;border-bottom:1px solid #111;padding-bottom:3px;margin:22px 0 8px}
+.sous{text-align:center;font-size:9.5pt;color:#333;margin-bottom:14px}.sig{margin-top:18px;height:70px;border:1px dashed #999;padding:6px;font-size:9.5pt}
+.note{font-size:8.5pt;color:#333}.rem{font-size:8.5pt;border:1px solid #111;padding:6px;margin-top:10px}
+.filigrane{position:fixed;top:40%;left:0;right:0;text-align:center;transform:rotate(-30deg);font:bold 54pt sans-serif;color:rgba(200,0,0,.16);pointer-events:none;z-index:9}
+.projet{border:2px solid #c00;color:#c00;padding:8px;font:bold 10pt sans-serif;text-align:center;margin-bottom:12px}
+.tech{font:8pt monospace;color:#555;margin-top:18px}</style></head><body>
+${projet ? '<div class="filigrane">PROJET</div><div class="projet">PROJET — NE PAS REMETTRE À L\'ADMINISTRATION : des points de contrôle ne sont pas confirmés (tests, validation, BOFiP § 375).</div>' : ''}
+<h1>Attestation individuelle relative à l'utilisation d'un logiciel ou d'un système de caisse sécurisé</h1>
+<div class="sous">Modèle BOI-LETTRE-000242 — Article 286, I, 3° bis du code général des impôts</div>
+<p class="note">Les volets 1 et 2 de cette attestation doivent être présentés à l'administration fiscale en cas de contrôle. Elle n'a de valeur que si son volet 2 est dûment complété et signé par l'entreprise utilisatrice du logiciel.</p>
+<h2>Volet 1 : partie à remplir par l'éditeur du logiciel de caisse</h2>
+<p>Je soussigné, ${t(v.editeur_representant)}, ${t(v.editeur_qualite)}, représentant légal de la société ${t(v.editeur_raison)}, éditeur du logiciel de caisse <strong>« Caisse du Bistrot »</strong> (application web de caisse, base PostgreSQL), atteste que les fonctionnalités de caisse de ce logiciel, mis sur le marché à compter du ${d(v.date_marche)}, dans sa version n° <strong>${esc(version)}</strong>${v.licence ? `, sous le numéro de licence ${t(v.licence)}` : ''}, satisfont aux conditions d'inaltérabilité, de sécurisation, de conservation et d'archivage des données en vue du contrôle de l'administration fiscale, prévues au 3° bis du I de l'article 286 du code général des impôts.</p>
+<p>J'atteste que la dernière version majeure de ce logiciel est identifiée avec la racine suivante : <strong>${esc(racine)}</strong> et que les versions mineures développées ultérieurement à cette version majeure sont ou seront identifiées par les subdivisions suivantes de cette racine : <strong>${esc(racine)}.x</strong>. Je m'engage à ce que ces subdivisions ne soient utilisées par ${t(v.editeur_raison)} que pour l'identification des versions mineures ultérieures, à l'exclusion de toute version majeure. Les versions majeures et mineures du logiciel s'entendent au sens du III-A § 340 du BOI-TVA-DECLA-30-10-30.</p>
+<p>Le périmètre couvert par cette attestation concerne les fonctionnalités suivantes : ${t(v.perimetre)}</p>
+<p>Les fonctionnalités suivantes ne sont pas couvertes par cette attestation : ${t(v.hors_perimetre)}</p>
+<p>Fait à ${t(v.editeur_ville)}, le ${auj},</p>
+<div class="sig">Signature du représentant légal de l'éditeur du logiciel de caisse :</div>
+<div class="rem">Remarque : il est rappelé que l'établissement d'une fausse attestation est un délit pénal passible de trois ans d'emprisonnement et de 45 000 € d'amende (code pénal, art. 441-1). L'usage d'une fausse attestation est passible des mêmes peines.</div>
+<h2>Volet 2 : partie à remplir par l'entreprise qui utilise le logiciel de caisse</h2>
+<p>Je soussigné, ${t(v.utilisateur_representant)}, représentant légal de la société ${t(v.utilisateur_raison)}, certifie avoir acquis ou téléchargé le ${d(v.date_acquisition)}, auprès de ${t(v.distributeur || v.editeur_raison)}, le logiciel de caisse mentionné au volet 1 de cette attestation.</p>
+<p>J'atteste utiliser ce logiciel de caisse pour enregistrer les règlements de mes clients particuliers, conformément à la réglementation fiscale en vigueur, depuis le ${d(v.date_utilisation)}.</p>
+<p>Fait à ${t(v.utilisateur_ville)}, le ${auj},</p>
+<div class="sig">Signature du représentant légal :</div>
+<div class="rem">Remarque : il est rappelé que l'établissement d'une fausse attestation est un délit pénal passible de trois ans d'emprisonnement et de 45 000 € d'amende (C. pén., art. 441-1). L'usage d'une fausse attestation est passible des mêmes peines.</div>
+<div class="tech">Document généré par l'espace gérant le ${new Date().toLocaleString('fr-FR')} · version ${esc(version)} · tests fiscaux : ${tests ? (tests.ok ? 'réussis' : 'en échec') + ' (commit ' + esc(tests.sha) + ')' : 'non vérifiés'} · documentation : docs/CONFORMITE-FISCALE.md</div>
+</body></html>`;
 }
 
 // ------------------------------------------------------------------ Journal des événements

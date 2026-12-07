@@ -250,3 +250,12 @@ Lancer les tests en local (PostgreSQL 16 installé) : `BASE_TEST=caisse_tests_fi
 - **Chaque trimestre** : lancer « Vérifier l'intégrité » et garder le résultat.
 - **Chaque changement des scripts** : relancer les tests et mettre à jour le numéro de version. Si les mécanismes de ce
   document changent, passer à une version majeure.
+
+## 11. Attestation individuelle (espace gérant › Attestation, administrateur uniquement)
+
+L'onglet remplit le modèle BOI-LETTRE-000242 (volets 1 et 2) avec les réglages et la **version en service** (`CONFIG.version`) :
+à chaque mise à jour, la version de l'attestation suit. Le document reste un **PROJET** (filigrane + bandeau) tant que :
+les tests fiscaux GitHub de la dernière version ne sont pas réussis ; l'éditeur et l'utilisateur sont la même société sans activité
+réelle d'édition de logiciels de caisse (BOFiP § 375) ; la validation juridique et technique n'est pas confirmée ; une rubrique
+obligatoire manque. Chaque génération est inscrite au journal sécurisé (version, empreinte SHA-256 du document, projet ou non).
+Un changement de version majeure (16) exige une nouvelle attestation signée.
