@@ -27,7 +27,8 @@
 
 /* Liste des tables */
 .liste-tables { flex: 1; min-height: 0; overflow-y: auto; display: grid; gap: 1rem; align-content: start; padding-bottom: 1rem; }
-.groupe-tables { background: #fff; border-radius: 22px; box-shadow: var(--ombre); overflow: hidden; }
+.groupe-tables { background: #fff; border-radius: 22px; box-shadow: var(--ombre); overflow: hidden; flex: none; }
+.liste-tables > .groupe-tables + .groupe-tables { margin-top: 1rem; }
 .groupe-tables h3 { display: flex; justify-content: space-between; align-items: baseline; margin: 0; padding: .9rem 1.1rem .5rem; font-size: 1.05rem; }
 .groupe-tables h3 small { color: var(--gris); font-weight: 500; }
 .ligne-table { width: 100%; display: grid; grid-template-columns: 70px 1fr auto; gap: .8rem; align-items: center; padding: .75rem 1.1rem; border: 0; border-top: 1px solid #f2eee7; background: none; font: inherit; text-align: left; cursor: pointer; color: var(--encre); }

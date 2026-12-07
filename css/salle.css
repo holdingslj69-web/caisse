@@ -78,7 +78,7 @@ html, body { background: var(--creme); color: var(--encre); }
 .ligne2 .st.attente { color: var(--ambre); font-weight: 800; }
 
 /* ---------------------------------------------------------------- Salle : outils dans une colonne à gauche, plan sur tout le reste */
-main.salle { flex: 1; min-height: 0; display: grid !important; grid-template-columns: 112px minmax(0, 1fr); gap: 8px; padding: 6px 8px 8px 6px; overflow: hidden !important; }
+main.salle { flex: 1; min-height: 0; display: grid !important; grid-template-columns: 112px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 8px; padding: 6px 8px 8px 6px; overflow: hidden !important; }
 .salle-cote { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; scrollbar-width: none; }
 .salle-cote::-webkit-scrollbar { display: none; }
 .salle-cote .barre-salles { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin: 0; flex-wrap: nowrap; }
@@ -102,7 +102,7 @@ main.salle { flex: 1; min-height: 0; display: grid !important; grid-template-col
 .salle-zone { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .salle-zone .zone-plan.realiste { flex: 1; min-height: 0; padding: 4px; border-radius: 14px; display: flex; justify-content: center; align-items: center; overflow: hidden; }
 /* Liste des tables : défile */
-.salle-zone .liste-tables { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding-bottom: 2rem; }
+.salle-zone .liste-tables { display: block; flex: 1 1 0; min-height: 0; overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding-bottom: 2rem; }
 .bandeau-reseau { margin: 0; }
 
 @media (max-width: 760px) {

@@ -130,11 +130,36 @@ async function rafraichir() {
 }
 
 // ------------------------------------------------------------------ Rendu
+// Salle : on garde les zones qui défilent (liste des tables, colonne de gauche) et on ne change que leur contenu,
+// pour que la liste ne remonte jamais pendant qu'on la fait défiler, même quand elle se met à jour toute seule.
+function majSalle(tpl) {
+  const ancien = app.querySelector('main.salle'), nouveau = tpl.content.querySelector('main.salle');
+  if (!ancien || !nouveau || ancien.className !== nouveau.className) return false;
+  const paires = [['.salle-cote'], ['.salle-zone']].map(([sel]) => [ancien.querySelector(sel), nouveau.querySelector(sel)]);
+  if (paires.some(([a, b]) => !a || !b)) return false;
+  const [[coteA, coteN], [zoneA, zoneN]] = paires;
+  if (coteA.innerHTML !== coteN.innerHTML) coteA.innerHTML = coteN.innerHTML;
+  const enfA = [...zoneA.children], enfN = [...zoneN.children];
+  if (enfA.length === enfN.length && enfA.every((x, i) => x.className === enfN[i].className)) {
+    enfA.forEach((x, i) => { if (x.innerHTML !== enfN[i].innerHTML) x.innerHTML = enfN[i].innerHTML; });
+  } else {
+    const y = zoneA.querySelector('.liste-tables')?.scrollTop || 0;
+    zoneA.replaceChildren(...enfN);
+    const l = zoneA.querySelector('.liste-tables'); if (l) l.scrollTop = y;
+  }
+  [...app.children].forEach(x => { if (x !== ancien) x.remove(); });
+  for (const x of [...tpl.content.children]) {
+    if (x === nouveau) continue;
+    if (nouveau.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_PRECEDING) ancien.before(x); else app.append(x);
+  }
+  return true;
+}
+
 function rendre() {
   const tel = estTel();
   const vues = { chargement: vueChargement, appairage: vueAppairage, erreur: vueErreur, equipe: vueEquipe,
     salle: vueSalle, commande: vueCommande };
-  const defil = Object.fromEntries(['.produits', '.lignes2', '.grille-tables', '.zone-plan', '.mob', '.cats-mp'].map(sel => [sel, (sel === '.cats-mp' ? app.querySelector(sel)?.scrollLeft : app.querySelector(sel)?.scrollTop) || 0]));
+  const defil = Object.fromEntries(['.produits', '.lignes2', '.grille-tables', '.liste-tables', '.salle-cote', '.zone-plan', '.mob', '.cats-mp'].map(sel => [sel, (sel === '.cats-mp' ? app.querySelector(sel)?.scrollLeft : app.querySelector(sel)?.scrollTop) || 0]));
   const focus = document.activeElement?.id;
   // La carte des produits n'est jamais retirée de l'écran (sinon elle remonte) : on remplace tout autour, et seuls les compteurs des tuiles changent
   const ancienMain = S.vue === 'commande' ? app.querySelector('main.commande2') : null;
@@ -161,6 +186,8 @@ function rendre() {
       if (nouveauMain.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_PRECEDING) ancienMain.before(x); else app.append(x);
     }
     delete defil['.produits'];
+  } else if (S.vue === 'salle' && app.dataset.vue === 'salle' && majSalle(tpl)) {
+    delete defil['.liste-tables']; delete defil['.salle-cote']; delete defil['.zone-plan'];
   } else {
     app.innerHTML = '';
     app.append(tpl.content);
