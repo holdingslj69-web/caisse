@@ -37,7 +37,7 @@ Logiciel de caisse maison du Bistrot, sur le modèle de L'Addition : appli web i
 ## Limites de la v1 (prochaines étapes)
 - Pas de mode hors ligne : il faut internet pour encaisser.
 - Pas encore de partage de l'addition par article ni de règlement partiel en plusieurs fois.
-- Liens à venir : Les Fidèles du Bistrot (scan de la carte client, points), Brigade (coût matière des ventes), Ma Com'.
+- Liens à venir : Les Fidèles du Bistrot (scan de la carte client, points), Ma Com'. Brigade : voir plus bas.
 
 ## Nouveautés v3 à v5
 
@@ -123,3 +123,13 @@ Une seule identité graphique (vert forêt, sauge, ivoire ; orange pour ce qui a
 ## v15 — renforcement fiscal (non déclaré conforme)
 
 Exigences de l'article 286-I-3° bis du CGI et du BOFiP BOI-TVA-DECLA-30-10-30 : voir **`docs/CONFORMITE-FISCALE.md`** (mécanismes, limites, points à faire valider). Script : `supabase/caisse_v15.sql`. Tests automatisés : `tests/fiscal/` (62 contrôles, relancés par GitHub Actions). Le logiciel **ne doit pas être présenté comme conforme** avant validation technique et juridique et obtention du justificatif (certificat ou attestation).
+
+## Brigade (factures fournisseurs, prix, inventaire, food cost)
+
+`brigade/` : l'appli Brigade, reprise de l'artefact « Brigade, atelier du chef » fait sur Claude, servie avec la caisse (adresse de la caisse suivie de `/brigade/`).
+- **Accès** : bouton « Brigade › » de l'espace gérant, ou directement. Même compte que la caisse et Schedule (gérant, administrateurs, managers) ; déjà connecté si l'espace gérant l'est sur le même appareil.
+- **Données** : table `brigade_docs` du même projet Supabase, une par établissement (gérant et responsables partagent les mêmes factures, prix et inventaires). Script : `supabase/brigade_v1.sql`, à exécuter une fois dans le SQL Editor.
+- **Fichiers** : `brigade/index.html` (l'appli, telle que l'artefact), `brigade/runtime.js` + `brigade/connexion.js` (connexion et branchement sur Supabase à la place des services de Claude).
+- **Pas encore branché hors de Claude** : lecture des factures en photo et assistant de fiches (IA), dictée. La saisie manuelle et les factures électroniques (Factur-X, UBL, CII) fonctionnent.
+- **Prochaines étapes** : factures publiées → entrée en stock de la caisse (`caisse_stock_facture`, par la « Référence Brigade »), ventes lues directement dans la caisse au lieu de l'import L'Addition, food cost des articles de la carte.
+
