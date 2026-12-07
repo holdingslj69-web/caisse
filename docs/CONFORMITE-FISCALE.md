@@ -259,3 +259,33 @@ les tests fiscaux GitHub de la dernière version ne sont pas réussis ; l'édite
 réelle d'édition de logiciels de caisse (BOFiP § 375) ; la validation juridique et technique n'est pas confirmée ; une rubrique
 obligatoire manque. Chaque génération est inscrite au journal sécurisé (version, empreinte SHA-256 du document, projet ou non).
 Un changement de version majeure (16) exige une nouvelle attestation signée.
+
+## 12. Contrôle fiscal mensuel automatique
+
+Le 2 de chaque mois, GitHub Actions (`.github/workflows/controle-mensuel.yml`, gratuit) :
+
+1. relance les tests fiscaux dans une base de **test** jetable ;
+2. contrôle les **données réelles** avec un code secret (`caisse_controle_mensuel`) :
+   - chaînes, signatures et numérotation ;
+   - base déclarée « production » ;
+   - **verrous d'inaltérabilité toujours actifs** (une désactivation est signalée) ;
+   - aucun droit d'écriture pour l'application ;
+   - RLS activée partout ;
+   - clôtures journalières et mensuelle du mois écoulé ;
+   - archive mensuelle figée et intègre ;
+   - avoirs motivés ;
+   - total perpétuel cohérent ;
+   - clé de signature présente ;
+   - adresse e-mail renseignée ;
+3. envoie un **résumé détaillé** à l'e-mail de l'établissement (espace gérant › Réglages), avec l'**archive du mois en pièce
+   jointe**. L'envoi est tracé (`caisse_archives_envois`, journal) ;
+4. écrit dans `controles/AAAA-MM.md` le seul résultat des tests, sans aucune donnée de l'établissement, puisque le dépôt est
+   public. Ce fichier garde aussi le dépôt actif : GitHub suspend les tâches planifiées après 60 jours sans activité.
+
+Le contrôle est inscrit au journal sécurisé. Secrets GitHub nécessaires :
+
+- `CAISSE_CODE_CONTROLE`, créé dans le SQL Editor avec `select caisse_controle_nouveau_code();` ;
+- `GMAIL_ADRESSE` et `GMAIL_MOT_DE_PASSE`, le mot de passe d'application d'un compte Gmail dédié, avec la validation en deux
+  étapes.
+
+Ce contrôle ne vaut ni certification ni attestation.

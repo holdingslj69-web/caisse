@@ -132,6 +132,21 @@ select pg_temp.verifier(not (caisse_verifier_interne('11111111-1111-1111-1111-11
 select caisse_attestation_generee('15.0', 'abc', true);
 select pg_temp.verifier(exists (select 1 from caisse_journal where code = 'attestation' and libelle like '%PROJET%15.0%'), 'attestation générée inscrite au journal (version, projet)');
 
+-- ------------------------------------------------------------------ Contrôle mensuel automatique (code secret)
+update caisse_parametres set email = 'controle@exemple.fr' where owner_id = '11111111-1111-1111-1111-111111111111';
+select set_config('test.code', caisse_controle_nouveau_code('11111111-1111-1111-1111-111111111111'), false);
+select pg_temp.doit_echouer($$select caisse_controle_mensuel('mauvais-code', '{}')$$, 'contrôle mensuel avec un mauvais code');
+select pg_temp.verifier((select (r::jsonb->>'destinataire') = 'controle@exemple.fr' and jsonb_array_length(r::jsonb->'controles') >= 10
+  and exists (select 1 from jsonb_array_elements(r::jsonb->'controles') x where x->>'point' like 'Verrous%' and (x->>'ok')::boolean)
+  from caisse_controle_mensuel(current_setting('test.code'), '{"ok": true, "reussis": 50, "echecs": 0}') r),
+  'contrôle mensuel : destinataire, verrous actifs, 10 points contrôlés');
+select pg_temp.verifier(exists (select 1 from caisse_journal where code = 'controle_mensuel'), 'contrôle mensuel inscrit au journal');
+-- Un verrou désactivé est signalé
+alter table caisse_journal disable trigger caisse_journal_inalterable;
+select pg_temp.verifier((select exists (select 1 from jsonb_array_elements(r::jsonb->'controles') x where x->>'point' like 'Verrous%' and not (x->>'ok')::boolean and x->>'detail' like '%caisse_journal%')
+  from caisse_controle_mensuel(current_setting('test.code'), '{"ok": true}') r), 'contrôle mensuel : verrou désactivé détecté');
+alter table caisse_journal enable trigger caisse_journal_inalterable;
+
 -- ------------------------------------------------------------------ 8. Export complet
 select pg_temp.verifier((select (e::jsonb ?& array['tickets', 'journal', 'clotures', 'archives', 'fermetures', 'ouvertures', 'etablissement', 'verification', 'empreinte_export_sha256'])
   from caisse_export_fiscal('2000-01-01', '2100-01-01') e), 'export fiscal complet (tickets, journal, clôtures, archives, fermetures, ouvertures, vérification)');

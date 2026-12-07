@@ -1,0 +1,42 @@
+# Contrôle fiscal mensuel : tests dans une base de TEST jetable + contrôle des données réelles + e-mail de résumé.
+# Le 2 de chaque mois à 5 h UTC (6 h ou 7 h à Paris), ou à la demande (Actions › Contrôle fiscal mensuel › Run workflow).
+name: Contrôle fiscal mensuel
+on:
+  schedule:
+    - cron: '0 5 2 * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  controle:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: test
+      BASE_TEST: caisse_tests_fiscaux
+    steps:
+      - uses: actions/checkout@v4
+      - name: Client PostgreSQL
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+      - name: Tests fiscaux (base de test)
+        run: bash tests/fiscal/lancer.sh > resultat-tests.txt 2>&1 || true
+      - name: Contrôle des données réelles et e-mail
+        env:
+          CAISSE_CODE_CONTROLE: ${{ secrets.CAISSE_CODE_CONTROLE }}
+          GMAIL_ADRESSE: ${{ secrets.GMAIL_ADRESSE }}
+          GMAIL_MOT_DE_PASSE: ${{ secrets.GMAIL_MOT_DE_PASSE }}
+        run: python3 tests/fiscal/controle_mensuel.py resultat-tests.txt
+      - name: Garder la trace des tests (sans donnée de l'établissement)
+        if: always()
+        run: |
+          git config user.name "controle-fiscal" && git config user.email "controle-fiscal@users.noreply.github.com"
+          git add controles/ && git commit -qm "Contrôle fiscal automatique $(date +%Y-%m)" && git push -q || true

@@ -688,6 +688,7 @@ async function vueReglages() {
     <div class="row"><label>Adresse<input name="adresse" value="${p.adresse || ''}" maxlength="80" placeholder="10 rue de Sèze" ${brut(dis)}></label>
       <label>Code postal et ville<input name="code_postal_ville" value="${p.code_postal_ville || ''}" maxlength="60" placeholder="69006 Lyon" ${brut(dis)}></label>
       <label>Téléphone<input name="telephone" value="${p.telephone || ''}" maxlength="20" ${brut(dis)}></label></div>
+    <label>E-mail de l'établissement <span class="muted small">(reçoit chaque mois le contrôle fiscal et l'archive du mois)</span><input name="email" type="email" value="${p.email || ''}" maxlength="120" placeholder="ex. compta@lebistrot.fr" ${brut(dis)}></label>
     <div class="row"><label>SIRET (14 chiffres)<input name="siret" value="${p.siret || ''}" maxlength="14" inputmode="numeric" pattern="[0-9]{14}" ${brut(dis)}></label>
       <label>Code NAF<input name="naf" value="${p.naf || ''}" maxlength="10" placeholder="56.10A" ${brut(dis)}></label>
       <label>N° TVA intracommunautaire<input name="tva_intra" value="${p.tva_intra || ''}" maxlength="13" placeholder="FR12345678901" ${brut(dis)}></label></div>
@@ -732,7 +733,7 @@ async function vueReglages() {
 
   document.getElementById('f-etab').onsubmit = async e => {
     e.preventDefault(); const f = e.target;
-    const v = Object.fromEntries(['enseigne', 'raison_sociale', 'forme_capital', 'rcs', 'adresse', 'code_postal_ville', 'telephone', 'siret', 'naf', 'pied_ticket'].map(k => [k, f[k].value.trim()]));
+    const v = Object.fromEntries(['enseigne', 'raison_sociale', 'forme_capital', 'rcs', 'adresse', 'code_postal_ville', 'telephone', 'siret', 'naf', 'pied_ticket', 'email'].filter(k => f[k]).map(k => [k, f[k].value.trim()]));
     v.siret = v.siret.replace(/\s/g, ''); v.tva_intra = f.tva_intra.value.replace(/\s/g, '').toUpperCase();
     v.heure_bascule = Number(f.heure_bascule.value); if (f.mois_debut_exercice) v.mois_debut_exercice = Number(f.mois_debut_exercice.value); v.note_auto = f.note_auto.checked; v.numeros_places = f.numeros_places.checked; v.updated_at = new Date().toISOString();
     await enregistrerParams(v);
