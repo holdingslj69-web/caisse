@@ -4,6 +4,7 @@
 import { CONFIG } from './config.js';
 import { rpc, eur, nb2, arrondi, heure, esc, html, brut, toast, modale, demander, confirmer, MODES, enregistrerSW } from './outils.js';
 import { ic } from './icones.js';
+import { ouvrirMenuApplis } from './applis.js';
 import { payerAuTerminal } from './paiement.js';
 import { imprimer, ouvrirTiroir, docTicket, docBon, docAnnulation, docAnnulationSignee, docFermeture, docOuverture, VALEURS_ESPECES, docRapport, docAddition, nomSuite, versHtml } from './impression.js';
 
@@ -252,13 +253,13 @@ function topbarBase() {
   const cloche = html`<button class="mp-icone ${n ? 'prets alerte' : ''}" data-a="prets" aria-label="Prêts à servir">${icone('cloche')}${n ? html`<b class="badge">${n}</b>` : ''}</button>`;
   if (estTel()) {
     return html`<header class="topbar mp-tete tel">
-      <div class="brand"><span class="mp-logo">${icone('table')}</span><div><strong class="mp-enseigne">${enseigne()}</strong><small>${S.moi?.prenom ? 'Service : ' + S.moi.prenom : ''}</small></div></div>
+      <div class="brand"><span class="logo sm">C</span><div><strong class="mp-enseigne">${enseigne()}</strong><small>${S.moi?.prenom ? 'Service : ' + S.moi.prenom : ''}</small></div></div>
       <span class="espace"></span>${S.jour && !S.jour.ouverture ? html`<button class="mp-pilule service ${sv.cls}" data-a="aujourdhui"><i class="pt"></i><span>${sv.txt}</span></button>` : ''}${cloche}
     </header>`;
   }
   return html`<header class="topbar mp-tete">
     <button class="mp-icone" data-a="menu" aria-label="Menu">${icone('menu')}</button>
-    <div class="brand"><span class="mp-logo">${icone('table')}</span><div><strong class="mp-enseigne">${enseigne()}</strong><small>${S.init?.appareil || ''}</small></div></div>
+    <div class="brand"><span class="logo sm">C</span><div><strong class="mp-enseigne">${enseigne()}</strong><small>${S.init?.appareil || ''}</small></div></div>
     <div class="mp-heure">${icone('horloge')}<div><b data-horloge>${t.h}</b><small data-date>${t.j}</small></div></div>
     <span class="espace"></span>
     <button class="mp-pilule" data-a="verrouiller" title="Changer de serveur">${icone('personne')}<span>Service : <b>${S.moi?.prenom || ''}</b></span>${icone('cadenas', 'petit')}</button>
@@ -2925,5 +2926,11 @@ window.addEventListener('resize', () => { clearTimeout(minuteurResize); minuteur
 let derniereAction = Date.now();
 ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { derniereAction = Date.now(); }, { passive: true }));
 setInterval(() => { if (S.op && !estTel() && Date.now() - derniereAction > 5 * 60000 && !S.attente.length) verrouiller(); }, 30000);
+
+// Toucher le logo « C » ouvre le menu des applis (Schedule, gestion, cuisine, MARGE+, Fidèles), comme dans Schedule
+app.addEventListener('click', e => {
+  const marque = e.target.closest('.topbar .brand'); if (!marque) return;
+  e.stopPropagation(); ouvrirMenuApplis('caisse', marque);
+});
 
 demarrer();

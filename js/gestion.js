@@ -5,6 +5,7 @@ import { sb, rpc, traduire, eur, nb2, arrondi, dateHeure, dateCourte, isoJour, e
   telecharger, MODES, TVA, DESTINATIONS, enregistrerSW } from './outils.js';
 import { imprimer, docTicket, docRapport, versHtml } from './impression.js';
 import { editeurPlan } from './plan-editeur.js';
+import { brancherMenuApplis } from './applis.js';
 
 const vue = document.getElementById('vue');
 const G = { onglet: 'carte', cats: [], arts: [], tables: [], params: null, catSel: null, periode: 'jour', debut: null, fin: null };
@@ -38,6 +39,7 @@ async function ouvrir() {
   document.getElementById('ecran-login').hidden = !!s;
   document.getElementById('ecran-app').hidden = !s;
   if (!s) return;
+  brancherMenuApplis('#ecran-app .topbar .brand', 'gestion', [{ icone: '⎋', label: 'Se déconnecter', danger: true, action: async () => { await sb.auth.signOut(); location.reload(); } }]);
   let niveau = 'aucun';
   try { niveau = await rpc('mon_niveau'); } catch {}
   if (!['proprietaire', 'admin', 'manager'].includes(niveau)) {

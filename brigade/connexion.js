@@ -2,9 +2,12 @@
 // Les données de Brigade sont des documents (table brigade_docs, voir supabase/brigade_v1.sql), propres à l'établissement.
 import { CONFIG } from '../js/config.js';
 import { sb, rpc, traduire } from '../js/outils.js';
+import { brancherMenuApplis } from '../js/applis.js';
 
 const $ = s => document.querySelector(s);
 const voile = $('#bg-login');
+// Toucher le « M » ouvre le menu des applis (comme le logo de Schedule)
+brancherMenuApplis('#b-logo', 'brigade', () => [{ icone: '⎋', label: 'Se déconnecter', danger: true, action: async () => { await sb.auth.signOut(); location.reload(); } }]);
 
 // ------------------------------------------------------------------ Connexion (même logique que l'espace gérant)
 async function connexion(identifiant, motdepasse) {

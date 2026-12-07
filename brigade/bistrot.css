@@ -1,0 +1,30 @@
+/* Brigade (MARGE+) au style bistrot commun à toutes les applis : chargé après le style de l'artefact,
+   il ne change que les couleurs, les polices et le bandeau du haut. */
+:root{--bg:light-dark(#fffaf2,#1d1410);--paper:light-dark(#fff,#2b1e17);--ink:light-dark(#2b1a12,#fbeee0);--mute:light-dark(#7a5a46,#d2b49c);
+  --line:light-dark(#ecc9a0,#5a3f2e);--herb:light-dark(#2b1a12,#4a3022);--herb2:light-dark(#fdeedb,#2b1e17);--saf:#f6b73c;
+  --tom:light-dark(#d9482b,#ff8a5c);--ok:light-dark(#2f7a3d,#8fdc8f);--warn:light-dark(#a8580f,#ffc266);
+  --b-sun:light-dark(#f6b73c,#5a3a1c)}
+body{font-family:Inter,system-ui,sans-serif}
+h1,h2,h3,.nom,.res b,.kpis b,.qa b,.price b,.mod .n,.pch .pp b{font-family:"Big Shoulders Display",Impact,sans-serif!important;letter-spacing:.01em}
+header{background:var(--b-sun);color:var(--ink);position:relative;padding-bottom:10px}
+header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:10px;background:repeating-conic-gradient(var(--tom) 0 25%,transparent 0 50%) 0 0/10px 10px;opacity:.85}
+.brand{align-items:center}
+.brand h1{font-size:clamp(34px,5vw,46px)}
+.brand p{color:var(--ink);opacity:.8;font-weight:600}
+.b-logo{width:44px;height:44px;border-radius:12px;background:var(--ink);color:var(--b-sun);display:grid;place-items:center;font:800 28px/1 "Big Shoulders Display",Impact,sans-serif;flex:none;cursor:pointer;border:0}
+.gear{color:var(--ink);border-color:var(--ink)}
+.bg-qui{color:var(--ink)}
+nav a{color:var(--ink);opacity:.85}
+nav a[aria-current=page]{background:var(--bg);color:var(--tom)}
+nav a:focus-visible{outline-color:var(--tom)}
+@media(max-width:700px){nav{background:var(--b-sun)}nav a[aria-current=page]{background:var(--bg);color:var(--tom)}}
+.pk{background:var(--saf);color:#2b1a12}
+.bg-carte{border-top:4px solid #f7d6a6}
+.bg-carte h2{font-size:38px}
+/* Inventaire (composant à part) : même palette */
+#invHost{--wine:light-dark(#2b1a12,#f6b73c)}
+/* Les titres de l'artefact demandent « Archivo » : on lui donne la police d'enseigne du bistrot */
+@font-face{font-family:Archivo;src:url(../css/polices/big-shoulders.woff2) format("woff2");font-weight:100 900;font-display:swap}
+/* Menu des applis : les styles de boutons de l'artefact ne s'y appliquent pas */
+#menu-applis .ma-ligne{min-height:48px;border:0;border-radius:10px;padding:.5rem .6rem;justify-content:flex-start;font-weight:400}
+#menu-applis button.ma-ligne{background:none;color:#b3261e}

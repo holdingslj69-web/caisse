@@ -3,6 +3,7 @@
 // l'écran reste allumé pendant tout le service.
 // Avancement d'un bon : à faire → en préparation → prêt → servi. La caisse voit les bons prêts.
 import { rpc, html, brut, toast, enregistrerSW } from './outils.js';
+import { brancherMenuApplis } from './applis.js';
 
 const app = document.getElementById('app');
 const K = {
@@ -107,6 +108,7 @@ function rendre() {
   const liste = K.onglet === 'servis' ? K.servis : K.bons;
   const compte = s => K.bons.filter(b => b.statut === s).length;
   app.innerHTML = String(html`<header class="kds-tete">
+    <div class="brand kds-marque"><span class="logo sm">K</span><strong>Cuisine</strong></div>
     <div class="kds-postes">
       <button class="puce ${K.choix ? '' : 'actif'}" data-poste="">Tous</button>
       ${K.postes.map(p => html`<button class="puce ${K.choix?.includes(p.code) ? 'actif' : ''}" data-poste="${p.code}" style="--c:${p.couleur}">${p.nom}</button>`)}
@@ -124,6 +126,7 @@ function rendre() {
   <main class="kds-grille">
     ${liste.length ? liste.map(carteBon) : brut(`<p class="kds-vide">${K.onglet === 'servis' ? 'Aucun bon servi récemment.' : 'Aucun bon en attente. Bon service !'}</p>`)}
   </main>`);
+  brancherMenuApplis(app.querySelector('.kds-marque'), 'cuisine');
 }
 
 function carteBon(b) {

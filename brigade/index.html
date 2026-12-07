@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Brigade, atelier du chef</title>
-<meta name="theme-color" content="#1d5640">
+<meta name="theme-color" content="#f6b73c">
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -10,8 +10,6 @@
 <meta name="apple-mobile-web-app-title" content="MARGE+">
 <link rel="stylesheet" href="brigade.css">
 <script src="runtime.js"></script>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: outil de cuisine franc et chaleureux, précis comme une fiche punaisée au passe
    IDEA: la fiche technique du passe — carton blanc net, chiffres qui comptent en très gros
@@ -249,9 +247,12 @@ td input,td select{min-height:40px;padding:6px 8px}
 @media(max-width:600px){.btn{white-space:normal;text-align:center}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media(prefers-reduced-motion:no-preference){.res b{transition:color .3s}.card{animation:up .25s ease-out}@keyframes up{from{opacity:0;transform:translateY(6px)}}}
-</style></head><body>
+</style>
+<link rel="stylesheet" href="../css/applis.css">
+<link rel="stylesheet" href="bistrot.css">
+</head><body>
 <header>
- <div class="brand"><h1>Brigade</h1><p>Contrôle tes prix fournisseurs.</p><a class="pro" href="#accueil" id="proLink" hidden></a><a class="gear" href="#reglages" aria-label="Réglages">Réglages</a><a class="gear" href="../index.html" title="Espace gérant de la caisse">Caisse ›</a><span class="bg-qui" id="bg-qui"></span></div>
+ <div class="brand"><button type="button" class="b-logo" id="b-logo" aria-label="Changer d'appli">M</button><h1>Brigade</h1><p>Contrôle tes prix fournisseurs.</p><a class="pro" href="#accueil" id="proLink" hidden></a><a class="gear" href="#reglages" aria-label="Réglages">Réglages</a><a class="gear" href="../index.html" title="Espace gérant de la caisse">Caisse ›</a><span class="bg-qui" id="bg-qui"></span></div>
  <nav aria-label="Sections" id="nav"></nav>
 </header>
 <div class="onb" id="onb" hidden><div class="onbIn" role="dialog" aria-modal="true" aria-labelledby="onbT">

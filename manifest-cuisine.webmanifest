@@ -6,12 +6,12 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#1d1f24",
-  "theme_color": "#1d1f24",
+  "background_color": "#1d1410",
+  "theme_color": "#1d1410",
   "lang": "fr",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icons/cuisine-icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/cuisine-icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/cuisine-icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }
