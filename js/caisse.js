@@ -5,6 +5,7 @@ import { CONFIG } from './config.js';
 import { rpc, eur, nb2, arrondi, heure, esc, html, brut, toast, modale, demander, confirmer, MODES, enregistrerSW } from './outils.js';
 import { ic } from './icones.js';
 import { payerAuTerminal } from './paiement.js';
+import { ancrerEnAttente } from './ancrage.js';
 import { imprimer, ouvrirTiroir, docTicket, docBon, docAnnulation, docAnnulationSignee, docFermeture, docOuverture, VALEURS_ESPECES, docRapport, docAddition, nomSuite, versHtml } from './impression.js';
 
 const app = document.getElementById('app');
@@ -2852,5 +2853,14 @@ window.addEventListener('resize', () => { clearTimeout(minuteurResize); minuteur
 let derniereAction = Date.now();
 ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { derniereAction = Date.now(); }, { passive: true }));
 setInterval(() => { if (S.op && !estTel() && Date.now() - derniereAction > 5 * 60000 && !S.attente.length) verrouiller(); }, 30000);
+
+// Ancrage externe (v16) : les sceaux des clôtures journalières partent vers les serveurs d'horodatage publics
+function ancrer() {
+  if (!S.op) return;
+  ancrerEnAttente(() => appel('caisse_sceaux_a_ancrer'), (id, cal, preuve) => appel('caisse_sceau_preuve', { p_sceau: id, p_calendrier: cal, p_preuve: preuve }))
+    .catch(() => { /* script v16 pas encore exécuté ou réseau absent : réessayé plus tard */ });
+}
+setTimeout(ancrer, 60000);
+setInterval(ancrer, 30 * 60000);
 
 demarrer();

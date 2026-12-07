@@ -21,10 +21,11 @@ Logiciel de caisse maison du Bistrot, sur le modèle de L'Addition : appli web i
 - **Conservation** : clôtures journalières, mensuelles et annuelles automatiques, avec grand total perpétuel.
 - **Archivage** : export signé d'une période (à garder 6 ans).
 - Journal des événements : connexions, annulations après envoi, remises, offerts, duplicatas, tiroir, changements de prix, clôtures, archives.
-- Depuis la loi de finances pour 2026, l'attestation individuelle de l'éditeur est de nouveau admise : pour une caisse développée en interne, c'est l'exploitant (éditeur de son propre logiciel) qui la rédige.
+- **Attention, certification** : depuis la loi de finances pour 2026, l'attestation individuelle de l'éditeur est de nouveau admise, mais une caisse développée par l'exploitant pour ses propres besoins ne peut être justifiée que par un **certificat d'un organisme accrédité** (NF525, LNE), sauf activité réelle d'édition de logiciels de caisse (BOFiP BOI-TVA-DECLA-30-10-30, § 375). À voir avec l'expert-comptable.
+- **Horodatage externe (v16)** : chaque clôture journalière est scellée et horodatée par OpenTimestamps, pour que même le propriétaire de la base ne puisse pas réécrire un ticket sans que ça se voie.
 
 ## Installation (gratuite)
-1. **Base** : dans Supabase (projet de Schedule) › SQL Editor, exécuter dans l'ordre les scripts `supabase/caisse_v1.sql` à `supabase/caisse_v11.sql` (il n'y a pas de v7). Schedule doit être à jour (v15).
+1. **Base** : dans Supabase (projet de Schedule) › SQL Editor, exécuter dans l'ordre les scripts `supabase/caisse_v1.sql` à `supabase/caisse_v16.sql` (il n'y a pas de v7, v13, v14 ni v15). Schedule doit être à jour (v15).
 2. **Fichiers** : GitHub Pages (ce dépôt). Paramètres dans `js/config.js`.
 3. **Espace gérant** : se connecter avec le compte de Schedule, remplir Réglages (mentions légales), créer la carte et les tables.
 4. **Appareils** : onglet **📱 Appareils** de l'espace gérant › « Créer un code », puis taper le code sur le téléphone ou l'iPad (sur téléphone, l'espace gérant affiche un bouton « Autoriser un autre appareil (code) »). Pour l'ordinateur lui-même : « Utiliser cet ordinateur comme caisse ». Installer ensuite l'appli sur l'écran d'accueil.
@@ -106,3 +107,11 @@ Une seule identité graphique (vert forêt, sauge, ivoire ; orange pour ce qui a
 
 À la demande, la caisse reprend la disposition d'avant, plus rapide en service : plan de salle en plein écran ; prise de commande avec actions à gauche, note, tuiles de couleur et **catégories en colonne à droite** (y compris sur iPhone, onglet Carte). Le **plan est réaliste** : parquet, murs, tables en bois avec leurs chaises selon le nombre de places, nappe colorée selon l'état (corail occupée, ambre à régler), bar, plantes, porte. Palette pastel d'origine. Ce qu'a apporté MARGE+ reste : menu ☰ des outils, photos des plats sur les tuiles, bandeau hors connexion, ouverture de caisse, − / + sur la note, écran cuisine. Styles : `css/salle.css` (chargé en dernier).
 - v14 : la liste des tables défile ; outils de la salle dans une colonne à gauche (Sans table, Plan/Liste, n° de table, salles, ventes sans table) pour que le plan prenne tout l'écran ; bandeau vertical « Envoi » (Auto, Direct, à suivre 1 à 4) et « Place » (table, P1, P2…, ＋) à côté des catégories dans la prise de commande, iPhone compris. Les places s'activent dès qu'on en choisit une.
+
+## Nouveautés v16 : horodatage externe des clôtures
+
+- **Le problème** : la chaîne SHA-256 et la signature HMAC empêchent l'appli de modifier un ticket. Mais le propriétaire de la base (éditeur SQL de Supabase) pourrait désactiver les protections, réécrire un ticket et recalculer toute la chaîne, car la clé de signature est dans la même base. La vérification d'intégrité ne verrait rien.
+- **La parade** : après chaque clôture journalière (Z), la base crée un **sceau** numéroté et chaîné qui fige l'état des trois chaînes (dernier ticket, dernier événement du journal, dernière clôture). La caisse (toutes les 30 minutes) et l'espace gérant envoient l'empreinte SHA-256 du sceau aux serveurs publics et gratuits **OpenTimestamps**, qui l'ancrent dans la blockchain Bitcoin. La preuve reçue est gardée dans la base (inaltérable).
+- **Vérifier l'intégrité** contrôle aussi les sceaux : un ticket, un événement ou une clôture réécrit après scellement est signalé.
+- **Vérification indépendante** : Espace gérant › Ventes › Horodatage externe › Télécharger (.txt + .ots), puis déposer les deux fichiers sur [opentimestamps.org](https://opentimestamps.org). Aucune donnée de vente ne part : seule une empreinte de 64 caractères est envoyée.
+- Fichiers : `supabase/caisse_v16.sql`, `js/ancrage.js`. Tant que le script n'est pas exécuté, la caisse fonctionne comme avant.
