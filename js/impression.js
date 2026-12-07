@@ -178,7 +178,8 @@ export function docRapport(titre, r, p) {
 export const VALEURS_ESPECES = ['500', '200', '100', '50', '20', '10', '5', '2', '1', '0.5', '0.2', '0.1', '0.05', '0.02', '0.01'];
 export function docFermeture(f, p) {
   const t = f.totaux || {};
-  const d = [...entete(p), sep(), texte(`FERMETURE DE CAISSE N°${f.numero}`, { align: 'center', gras: true, grand: true }),
+  const d = [...entete(p), sep(), texte(f.fin_de_journee ? `FIN DE JOURNÉE - CLÔTURE Z N°${f.cloture?.numero}` : 'FIN DE SERVICE', { align: 'center', gras: true }),
+    texte(`FERMETURE DE CAISSE N°${f.numero}`, { align: 'center', gras: true, grand: true }),
     texte(`Journée du ${new Date(f.jour + 'T12:00').toLocaleDateString('fr-FR')}`, { align: 'center' }),
     texte(`${dateHeure(f.cree_le)} - ${f.employe_nom}${f.appareil_nom ? ' - ' + f.appareil_nom : ''}`, { align: 'center' }), sep(),
     texte('VENTES', { gras: true }),
@@ -201,7 +202,9 @@ export function docFermeture(f, p) {
     cols('À REMETTRE EN BANQUE', nb2(f.remise_banque) + ' €', { gras: true, grand: true }));
   if (Number(f.tables_ouvertes)) d.push(sep(), texte(`Attention : ${f.tables_ouvertes} table(s) encore ouverte(s) à la fermeture.`, { gras: true }));
   if (f.commentaire) d.push(sep(), texte('Note : ' + f.commentaire));
-  if (f.cumul != null) d.push(sep(), cols('Grand total perpétuel', nb2(f.cumul)));
+  if (f.fin_de_journee && f.cloture) d.push(sep(), texte(`Clôture Z n°${f.cloture.numero} : journée figée`, { gras: true }),
+    cols('Grand total de l\'exercice', nb2(f.cloture.totaux?.grand_total_periode ?? 0)), texte('Empreinte Z ' + String(f.cloture.hash || '').slice(0, 16)));
+  if (f.cumul != null) d.push(sep(), cols('Total perpétuel', nb2(f.cumul)));
   d.push(sep(), texte('Signature :'), vide(), vide(), texte('_'.repeat(30)), vide(),
     texte('Fermeture enregistrée et non modifiable.', { align: 'center' }));
   return d;

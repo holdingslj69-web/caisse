@@ -124,6 +124,12 @@ La production n'a pas de mode « école ». La formation se fait dans un projet 
   - le **grand total de la période**, compté depuis le début de l'exercice (`grand_total_periode`) ;
   - le **total perpétuel** (`total_perpetuel`), qui n'est jamais remis à zéro, y compris lors d'un changement de version.
 - Le mois de début d'exercice se règle dans espace gérant › Réglages. Ce réglage est tracé au journal.
+- **Fin de journée à la fermeture du soir** (`caisse_v18.sql`, version 15.1) : quand la fermeture de caisse est
+  marquée « Fin de journée », la clôture journalière (Z) est créée tout de suite et imprimée sur le ticket de fermeture.
+  Une vente faite après ce Z va sur la journée suivante : un Z figé ne reçoit plus rien. Il ne peut y avoir qu'une fin
+  de journée par date, la journée d'exploitation n'a donc jamais plus d'un jour d'avance. Une fermeture « Fin de service »
+  (le midi) ne clôture rien. Si la caisse n'est pas fermée, la clôture automatique continue de jouer.
+- La première ouverture d'une journée est inscrite au journal « Ouverture de la journée », les suivantes « Ouverture du service ».
 - Les ouvertures et fermetures de caisse (comptage du tiroir, écarts, remise en banque) sont inaltérables. Leur empreinte
   SHA-256 est inscrite au journal chaîné.
 

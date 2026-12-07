@@ -142,3 +142,7 @@ main.salle { flex: 1; min-height: 0; display: grid !important; grid-template-col
 
 /* Base de test : bandeau permanent (BOFiP § 150) */
 .bandeau-test { background: repeating-linear-gradient(45deg, #c2414b 0 14px, #a8333d 14px 28px); color: #fff; font-weight: 800; text-align: center; font-size: .8rem; padding: .25rem; letter-spacing: .04em; }
+
+/* Fermeture : fin de journée ou fin de service */
+.choix-fin { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.choix-fin .choix-n.actif { border: 2px solid var(--vert); background: var(--menthe); }

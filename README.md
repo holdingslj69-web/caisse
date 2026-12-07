@@ -102,6 +102,12 @@ Une seule identité graphique (vert forêt, sauge, ivoire ; orange pour ce qui a
 - **Terminal de paiement** : aucun paiement bancaire n'est simulé. `js/paiement.js` prévoit le branchement d'un TPE connecté plus tard (`brancherTerminal`) ; aujourd'hui le montant se tape sur le TPE indépendant.
 - Fichiers : `css/marge.css` (design system), `js/icones.js` (icônes), `js/paiement.js` ; écrans dans `js/caisse.js` (`vueService` pour la tablette, `vueMobile` et `vueCommandeTel` pour le téléphone).
 
+## Nouveautés v18 : fin de journée à la fermeture du soir
+- À la fermeture de caisse, choisir **🌙 Fin de journée** (le soir) ou **☕ Fin de service** (le midi). La fin de journée fait tout de suite la clôture Z, imprimée sur le ticket de fermeture.
+- Une vente faite après le Z part sur la journée suivante.
+- L'ouverture affiche et inscrit au journal **« Ouverture de la journée »** (première du jour) ou **« Ouverture du service »**.
+- Script : `supabase/caisse_v18.sql` (après v17).
+
 ## Retour aux écrans classiques (v13)
 
 À la demande, la caisse reprend la disposition d'avant, plus rapide en service : plan de salle en plein écran ; prise de commande avec actions à gauche, note, tuiles de couleur et **catégories en colonne à droite** (y compris sur iPhone, onglet Carte). Le **plan est réaliste** : parquet, murs, tables en bois avec leurs chaises selon le nombre de places, nappe colorée selon l'état (corail occupée, ambre à régler), bar, plantes, porte. Palette pastel d'origine. Ce qu'a apporté MARGE+ reste : menu ☰ des outils, photos des plats sur les tuiles, bandeau hors connexion, ouverture de caisse, − / + sur la note, écran cuisine. Styles : `css/salle.css` (chargé en dernier).
@@ -109,4 +115,4 @@ Une seule identité graphique (vert forêt, sauge, ivoire ; orange pour ce qui a
 
 ## v15 — renforcement fiscal (non déclaré conforme)
 
-Exigences de l'article 286-I-3° bis du CGI et du BOFiP BOI-TVA-DECLA-30-10-30 : voir **`docs/CONFORMITE-FISCALE.md`** (mécanismes, limites, points à faire valider). Script : `supabase/caisse_v15.sql`. Tests automatisés : `tests/fiscal/` (47 contrôles, relancés par GitHub Actions). Le logiciel **ne doit pas être présenté comme conforme** avant validation technique et juridique et obtention du justificatif (certificat ou attestation).
+Exigences de l'article 286-I-3° bis du CGI et du BOFiP BOI-TVA-DECLA-30-10-30 : voir **`docs/CONFORMITE-FISCALE.md`** (mécanismes, limites, points à faire valider). Script : `supabase/caisse_v15.sql`. Tests automatisés : `tests/fiscal/` (58 contrôles, relancés par GitHub Actions). Le logiciel **ne doit pas être présenté comme conforme** avant validation technique et juridique et obtention du justificatif (certificat ou attestation).
