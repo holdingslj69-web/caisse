@@ -54,8 +54,11 @@ function entete(p) {
 
 // Option repas : la note reprend le ticket (numéro, total, TVA, règlements, empreinte) mais présente
 // les consommations en « N x Repas complet » (note de frais), N = nombre de couverts choisi après le règlement.
+// Base de TEST : chaque document porte « SIMULATION — FACTICE » (BOFiP BOI-TVA-DECLA-30-10-30 § 150)
+const simulation = p => (p?.environnement === 'test' ? [texte('*** SIMULATION - TICKET FACTICE ***', { align: 'center', gras: true }), texte('Base de test : sans valeur fiscale', { align: 'center' })] : []);
+
 export function docTicket(t, p, { repas = 0 } = {}) {
-  const d = [...entete(p), sep()];
+  const d = [...simulation(p), ...entete(p), sep()];
   if (t.type === 'avoir') d.push(texte(`AVOIR - annule le ticket n°${t.origine}`, { align: 'center', gras: true }));
   else d.push(texte('NOTE', { align: 'center', gras: true }));
   if (t.duplicata) d.push(texte(`DUPLICATA n°${t.duplicata}`, { align: 'center', gras: true }));
@@ -82,7 +85,8 @@ export function docTicket(t, p, { repas = 0 } = {}) {
   if (t.motif) d.push(texte('Motif : ' + t.motif));
   d.push(sep());
   if (p.pied_ticket) d.push(texte(p.pied_ticket, { align: 'center' }));
-  d.push(texte(`${CONFIG.logiciel} v${CONFIG.version} - ${t.appareil || ''} - empreinte ${t.empreinte}`, { align: 'center' }));
+  d.push(texte(`${CONFIG.logiciel} v${CONFIG.version} - caisse ${t.appareil || ''} - empreinte ${t.empreinte}`, { align: 'center' }));
+  d.push(...simulation(p));
   return d;
 }
 

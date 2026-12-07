@@ -79,7 +79,11 @@ function oublierAppareil() {
 async function demarrer() {
   enregistrerSW();
   if (!S.jeton) { S.vue = 'appairage'; return rendre(); }
-  try { S.init = await rpc('caisse_init', { p_token: S.jeton }); }
+  try {
+    S.init = await rpc('caisse_init', { p_token: S.jeton });
+    // Environnement de la base (production / test) : en test, tout est marqué « simulation »
+    try { const env = await rpc('caisse_environnement_info'); if (S.init?.parametres) S.init.parametres.environnement = env.environnement; } catch {}
+  }
   catch (e) { S.vue = 'erreur'; S.erreur = e.message; return rendre(); }
   if (!S.init) return oublierAppareil();
   S.init.salles ||= []; S.init.decors ||= []; S.init.options ||= [];
@@ -213,6 +217,9 @@ function etatService() {
 }
 
 function topbar() {
+  return (params().environnement === 'test' ? '<div class="bandeau-test">MODE TEST · base de simulation : rien n\'a de valeur fiscale</div>' : '') + topbarBase();
+}
+function topbarBase() {
   const t = horloge(), sv = etatService(), n = S.prets.length;
   const cloche = html`<button class="mp-icone ${n ? 'prets alerte' : ''}" data-a="prets" aria-label="Prêts à servir">${icone('cloche')}${n ? html`<b class="badge">${n}</b>` : ''}</button>`;
   if (estTel()) {

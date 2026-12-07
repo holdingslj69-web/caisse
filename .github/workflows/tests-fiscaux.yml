@@ -1,0 +1,30 @@
+# Tests automatisés de conformité fiscale (inaltérabilité, chaînage, avoirs, clôtures, archives, droits d'accès).
+# Ils tournent dans une base PostgreSQL de TEST jetable, jamais dans la base de production.
+name: Tests fiscaux
+on:
+  push:
+    paths: ['supabase/**', 'tests/fiscal/**', '.github/workflows/tests-fiscaux.yml']
+  pull_request:
+  workflow_dispatch:
+jobs:
+  inalterabilite:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: test
+      BASE_TEST: caisse_tests_fiscaux
+    steps:
+      - uses: actions/checkout@v4
+      - name: Client PostgreSQL
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+      - name: Lancer les tests fiscaux
+        run: bash tests/fiscal/lancer.sh

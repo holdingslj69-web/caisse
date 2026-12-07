@@ -431,10 +431,13 @@ async function vueVentes() {
     ${clotures.length ? '' : brut('<p class="muted">Pas encore de clôture : la première sera faite automatiquement après la première journée de ventes.</p>')}
   </section>
 
-  <section class="bloc"><h3>Conformité</h3>
-    <p class="muted small">Grand total perpétuel : <strong>${eur(r.cumul || 0)}</strong>. Les tickets, clôtures et le journal sont chaînés et signés ; ils ne peuvent être ni modifiés ni supprimés.</p>
+  <section class="bloc"><h3>Données fiscales</h3>
+    <p class="muted small">Total perpétuel : <strong>${eur(r.cumul || 0)}</strong>. Les tickets, clôtures, archives et le journal sont chaînés et signés ; ils ne peuvent être ni modifiés ni supprimés.
+      Une archive est créée automatiquement à chaque fin de mois et d'exercice. <strong>Télécharge-la et garde-la 6 ans hors de Supabase</strong> (clé USB, disque, cloud) : une sauvegarde de la base n'est pas un archivage fiscal.</p>
     <div class="actions gauche"><button class="btn" data-a="verifier">Vérifier l'intégrité</button>
-      ${G.admin ? brut('<button class="btn" data-a="archive">Télécharger l\'archive fiscale de la période</button>') : ''}</div>
+      <button class="btn" data-a="archives">Archives conservées</button>
+      <button class="btn" data-a="export-fiscal">Export pour l'administration fiscale (période)</button>
+      ${G.admin ? brut('<button class="btn" data-a="archive">Créer une archive de la période</button>') : ''}</div>
   </section>`;
   G.tickets = tickets; G.clotures = clotures;
 }
@@ -492,7 +495,7 @@ async function verifier() {
   try {
     const r = await rpc('caisse_verifier');
     modale(html`<h2>${r.ok ? '✅ Intégrité vérifiée' : '⚠️ Anomalies détectées'}</h2>
-      <p>${r.tickets} ticket(s), ${r.clotures} clôture(s) et ${r.evenements} événement(s) du journal contrôlés : chaînage, signatures et numérotation continue.</p>
+      <p>${r.tickets} ticket(s), ${r.clotures} clôture(s), ${r.archives ?? 0} archive(s) et ${r.evenements} événement(s) du journal contrôlés : chaînage, signatures, empreintes et numérotation continue.</p>
       ${r.erreurs.length ? html`<ul class="erreurs">${r.erreurs.map(x => html`<li>${x}</li>`)}</ul>` : ''}
       <div class="actions"><button class="btn primary" data-fermer>OK</button></div>`);
   } catch (e) { toast(e.message, 'err'); }
@@ -501,8 +504,41 @@ async function verifier() {
 async function archive() {
   try {
     const r = await rpc('caisse_archive', { p_debut: G.debut, p_fin: G.fin });
-    telecharger(`archive-fiscale-${G.debut}-au-${G.fin}.json`, JSON.stringify(r, null, 1), 'application/json');
-    toast('Archive téléchargée : garde-la 6 ans (disque, cloud).');
+    telecharger(`archive-fiscale-n${r.numero}-${G.debut}-au-${G.fin}.json`, JSON.stringify(r, null, 1), 'application/json');
+    toast('Archive créée, conservée dans la caisse et téléchargée : garde ce fichier 6 ans (clé USB, disque, cloud).');
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+// Archives conservées dans la caisse (mensuelles, annuelles, de période) : téléchargement avec notice et preuves
+async function archivesConservees() {
+  let liste;
+  try { liste = await rpc('caisse_archives_liste'); } catch (e) { return toast(e.message, 'err'); }
+  const TYPES = { mois: 'Mensuelle', annee: 'Annuelle (exercice)', periode: 'Période' };
+  const m = modale(html`<h2>Archives fiscales conservées</h2>
+    <p class="muted small">Chaque archive est figée, horodatée, chaînée et signée. Le fichier contient le texte archivé, son empreinte SHA-256 (vérifiable avec <code>sha256sum</code>) et une notice explicative.</p>
+    <table class="tableau compact"><thead><tr><th>N°</th><th>Type</th><th>Période</th><th>Créée le</th><th>Empreinte</th><th></th></tr></thead><tbody>
+    ${liste.length ? liste.map(a => html`<tr><td>${a.numero}</td><td>${TYPES[a.type] || a.type}</td><td>${dateCourte(a.debut)} → ${dateCourte(a.fin)}</td><td>${dateHeure(a.cree_le)}</td>
+      <td><code>${a.empreinte.slice(0, 12)}…</code></td><td><button class="btn petit" data-dl="${a.id}">Télécharger</button></td></tr>`)
+      : brut('<tr><td colspan="6" class="muted">Pas encore d\'archive : la première sera créée à la fin du premier mois de ventes.</td></tr>')}</tbody></table>
+    <div class="actions"><button class="btn" data-fermer>Fermer</button></div>`, { large: true });
+  m.addEventListener('click', async e => {
+    const b = e.target.closest('[data-dl]'); if (!b) return;
+    try {
+      const f = await rpc('caisse_archive_fichier', { p_archive: b.dataset.dl });
+      telecharger(`archive-fiscale-n${f.numero}-${f.debut}-au-${f.fin}.json`, JSON.stringify(f, null, 1), 'application/json');
+      // Le texte archivé seul, pour vérifier l'empreinte avec sha256sum
+      telecharger(`archive-fiscale-n${f.numero}-contenu.json`, f.contenu, 'application/json');
+    } catch (err) { toast(err.message, 'err'); }
+  });
+}
+
+// Export complet pour l'administration fiscale (format ouvert JSON + notice), avec contrôle d'intégrité
+async function exportFiscal() {
+  toast('Préparation de l\'export…');
+  try {
+    const r = await rpc('caisse_export_fiscal', { p_debut: G.debut, p_fin: G.fin });
+    telecharger(`export-administration-fiscale-${G.debut}-au-${G.fin}.json`, JSON.stringify(r, null, 1), 'application/json');
+    toast(r.verification?.ok ? 'Export téléchargé · intégrité vérifiée ✓' : 'Export téléchargé · ATTENTION : la vérification signale des anomalies', r.verification?.ok ? '' : 'err');
   } catch (e) { toast(e.message, 'err'); }
 }
 
@@ -537,6 +573,7 @@ async function vueReglages() {
       <label>Code NAF<input name="naf" value="${p.naf || ''}" maxlength="10" placeholder="56.10A" ${brut(dis)}></label>
       <label>N° TVA intracommunautaire<input name="tva_intra" value="${p.tva_intra || ''}" maxlength="13" placeholder="FR12345678901" ${brut(dis)}></label></div>
     <label>Bas de la note<textarea name="pied_ticket" rows="2" maxlength="200" ${brut(dis)}>${p.pied_ticket ?? 'Prix nets, service compris. Merci et à bientôt !'}</textarea></label>
+    <div class="row"><label>Début de l'exercice comptable<select name="mois_debut_exercice" ${brut(dis)}>${['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'].map((nom, i) => html`<option value="${i + 1}" ${brut((p.mois_debut_exercice ?? 1) === i + 1 ? 'selected' : '')}>1er ${nom}</option>`)}</select></label></div>
     <div class="row"><label>Fin de la journée comptable<select name="heure_bascule" ${brut(dis)}>${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(h => html`<option value="${h}" ${brut((p.heure_bascule ?? 5) === h ? 'selected' : '')}>${h} h du matin</option>`)}</select></label>
       <label class="check"><input type="checkbox" name="note_auto" ${brut(p.note_auto !== false ? 'checked' : '')} ${brut(dis)}> Imprimer la note d'office à partir de 25 € TTC</label></div>
     <label class="check"><input type="checkbox" name="numeros_places" ${brut(p.numeros_places ? 'checked' : '')} ${brut(dis)}> Numéros de place (« seat numbers ») : chaque article est attribué à une place (P1, P2…), visible en cuisine et pour encaisser place par place</label>
@@ -578,7 +615,7 @@ async function vueReglages() {
     e.preventDefault(); const f = e.target;
     const v = Object.fromEntries(['enseigne', 'raison_sociale', 'forme_capital', 'rcs', 'adresse', 'code_postal_ville', 'telephone', 'siret', 'naf', 'pied_ticket'].map(k => [k, f[k].value.trim()]));
     v.siret = v.siret.replace(/\s/g, ''); v.tva_intra = f.tva_intra.value.replace(/\s/g, '').toUpperCase();
-    v.heure_bascule = Number(f.heure_bascule.value); v.note_auto = f.note_auto.checked; v.numeros_places = f.numeros_places.checked; v.updated_at = new Date().toISOString();
+    v.heure_bascule = Number(f.heure_bascule.value); if (f.mois_debut_exercice) v.mois_debut_exercice = Number(f.mois_debut_exercice.value); v.note_auto = f.note_auto.checked; v.numeros_places = f.numeros_places.checked; v.updated_at = new Date().toISOString();
     await enregistrerParams(v);
   };
   document.getElementById('f-imp').onsubmit = async e => {
@@ -748,6 +785,8 @@ vue.addEventListener('click', async e => {
   }
   if (a === 'verifier') verifier();
   if (a === 'archive') archive();
+  if (a === 'archives') archivesConservees();
+  if (a === 'export-fiscal') exportFiscal();
   if (a === 'cet-appareil') cetAppareil();
   if (a === 'code-appairage') codeAppairage();
   if (a === 'deconnexion') { await sb.auth.signOut(); location.reload(); }

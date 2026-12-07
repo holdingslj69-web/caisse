@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Lance les tests fiscaux dans une base PostgreSQL de TEST jetable (jamais la production).
+# Usage : tests/fiscal/lancer.sh   (variables PG* standard pour se connecter à un PostgreSQL local ou de CI)
+set -euo pipefail
+ICI="$(cd "$(dirname "$0")" && pwd)"; RACINE="$ICI/../.."
+BASE="${BASE_TEST:-caisse_tests_fiscaux}"
+case "$BASE" in *prod*) echo "Refus : nom de base de production." >&2; exit 1;; esac
+dropdb --if-exists "$BASE"; createdb "$BASE"
+P="env PGOPTIONS=-cclient_min_messages=warning psql -X -q -v ON_ERROR_STOP=1 -d $BASE"
+$P -f "$ICI/00_socle_supabase.sql"
+for f in caisse_v1 caisse_v2 caisse_v3 caisse_v4 caisse_v5 caisse_v6 caisse_v8 caisse_v9 caisse_v10 caisse_v11 caisse_v12 caisse_photos caisse_v15; do
+  echo "→ $f.sql"; $P -f "$RACINE/supabase/$f.sql" > /dev/null
+done
+psql -X -v ON_ERROR_STOP=1 -d "$BASE" -f "$ICI/10_inalterabilite.sql" 2>&1 | sed -n 's/^.*NOTICE:  //p; /ÉCHEC\|ERROR\|TOUS LES TESTS/p'
+test "${PIPESTATUS[0]}" -eq 0
+dropdb "$BASE"
