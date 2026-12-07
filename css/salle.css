@@ -146,3 +146,4 @@ main.salle { flex: 1; min-height: 0; display: grid !important; grid-template-col
 /* Fermeture : fin de journée ou fin de service */
 .choix-fin { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
 .choix-fin .choix-n.actif { border: 2px solid var(--vert); background: var(--menthe); }
+.choix-fin .choix-n:disabled { opacity: .5; cursor: not-allowed; }

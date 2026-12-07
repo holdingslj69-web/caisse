@@ -107,6 +107,7 @@ Une seule identité graphique (vert forêt, sauge, ivoire ; orange pour ce qui a
 - Une vente faite après le Z part sur la journée suivante.
 - L'ouverture affiche et inscrit au journal **« Ouverture de la journée »** (première du jour) ou **« Ouverture du service »**.
 - Script : `supabase/caisse_v18.sql` (après v17).
+- v19 : la fin de journée est refusée tant qu'une table a des articles (il faut les encaisser ; une fin de service reste possible). Les tables restées vides sont libérées à la fin de journée. Script : `supabase/caisse_v19.sql`.
 
 ## Retour aux écrans classiques (v13)
 
@@ -115,4 +116,4 @@ Une seule identité graphique (vert forêt, sauge, ivoire ; orange pour ce qui a
 
 ## v15 — renforcement fiscal (non déclaré conforme)
 
-Exigences de l'article 286-I-3° bis du CGI et du BOFiP BOI-TVA-DECLA-30-10-30 : voir **`docs/CONFORMITE-FISCALE.md`** (mécanismes, limites, points à faire valider). Script : `supabase/caisse_v15.sql`. Tests automatisés : `tests/fiscal/` (58 contrôles, relancés par GitHub Actions). Le logiciel **ne doit pas être présenté comme conforme** avant validation technique et juridique et obtention du justificatif (certificat ou attestation).
+Exigences de l'article 286-I-3° bis du CGI et du BOFiP BOI-TVA-DECLA-30-10-30 : voir **`docs/CONFORMITE-FISCALE.md`** (mécanismes, limites, points à faire valider). Script : `supabase/caisse_v15.sql`. Tests automatisés : `tests/fiscal/` (61 contrôles, relancés par GitHub Actions). Le logiciel **ne doit pas être présenté comme conforme** avant validation technique et juridique et obtention du justificatif (certificat ou attestation).

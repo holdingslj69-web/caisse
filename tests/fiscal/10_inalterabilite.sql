@@ -160,6 +160,12 @@ select pg_temp.verifier((select jour from caisse_tickets where id = (select id f
 select pg_temp.verifier((caisse_fin_de_journee('11111111-1111-1111-1111-111111111111', current_setting('test.j0')::date + 1, 'X', 'Y')).id is null
   and not exists (select 1 from caisse_clotures where type = 'jour' and debut = current_setting('test.j0')::date + 1), 'une seule fin de journée par date (pas de Z en avance)');
 
+-- ------------------------------------------------------------------ Tables vides libérées à la fin de journée
+insert into caisse_commandes (owner_id, libelle) values ('11111111-1111-1111-1111-111111111111', 'Vide');
+select pg_temp.verifier(caisse_liberer_tables_vides('11111111-1111-1111-1111-111111111111', 'Léa M', 'iPad test') >= 1, 'fin de journée : des tables vides à libérer');
+select pg_temp.verifier(not exists (select 1 from caisse_commandes where libelle = 'Vide' and statut = 'ouverte'), 'fin de journée : les tables vides sont libérées');
+select pg_temp.verifier(exists (select 1 from caisse_journal where code = 'tables_liberees'), 'tables libérées inscrites au journal');
+
 -- ------------------------------------------------------------------ 8. Export complet
 select pg_temp.verifier((select (e::jsonb ?& array['tickets', 'journal', 'clotures', 'archives', 'fermetures', 'ouvertures', 'etablissement', 'verification', 'empreinte_export_sha256'])
   from caisse_export_fiscal('2000-01-01', '2100-01-01') e), 'export fiscal complet (tickets, journal, clôtures, archives, fermetures, ouvertures, vérification)');

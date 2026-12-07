@@ -128,7 +128,8 @@ La production n'a pas de mode « école ». La formation se fait dans un projet 
   marquée « Fin de journée », la clôture journalière (Z) est créée tout de suite et imprimée sur le ticket de fermeture.
   Une vente faite après ce Z va sur la journée suivante : un Z figé ne reçoit plus rien. Il ne peut y avoir qu'une fin
   de journée par date, la journée d'exploitation n'a donc jamais plus d'un jour d'avance. Une fermeture « Fin de service »
-  (le midi) ne clôture rien. Si la caisse n'est pas fermée, la clôture automatique continue de jouer.
+  (le midi) ne clôture rien. Depuis `caisse_v19.sql`, la fin de journée est refusée tant qu'une table contient des
+  articles non encaissés ; les tables restées vides sont libérées et la libération est tracée au journal. Si la caisse n'est pas fermée, la clôture automatique continue de jouer.
 - La première ouverture d'une journée est inscrite au journal « Ouverture de la journée », les suivantes « Ouverture du service ».
 - Les ouvertures et fermetures de caisse (comptage du tiroir, écarts, remise en banque) sont inaltérables. Leur empreinte
   SHA-256 est inscrite au journal chaîné.

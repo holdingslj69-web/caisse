@@ -1339,7 +1339,7 @@ async function fermetureCaisse() {
   const tot = prep.totaux || {};
   const F = { etape: 1, fond: String(prep.fond_initial ?? 0), billets: {}, totalDirect: '', modeTotal: false, sorties: '', sortiesLib: '',
     compte: { cb: '', titre_resto: '', cheque: '', autre: '' }, fondLaisse: null, commentaire: '', occupe: false,
-    finJournee: !prep.journee_deja_cloturee };
+    finJournee: !prep.journee_deja_cloturee && !prep.tables_ouvertes.length };
   const num = v => Number(String(v ?? '').replace(',', '.').replace(/[^\d.]/g, '')) || 0;
   const especesComptees = () => F.modeTotal ? num(F.totalDirect) : VALEURS_ESPECES.reduce((t, v) => t + Number(v) * (F.billets[v] || 0), 0);
   const regl = m => Number(tot.reglements?.[m] || 0);
@@ -1359,7 +1359,7 @@ async function fermetureCaisse() {
         <div><small>Tickets</small><b>${tot.nb_tickets || 0}</b></div><div><small>Couverts</small><b>${tot.couverts || 0}</b></div></div>
       ${prep.deja_aujourdhui ? html`<p class="bandeau-info">Déjà ${prep.deja_aujourdhui} fermeture(s) aujourd'hui : celle-ci reprend toute la journée.</p>` : ''}
       ${prep.tables_ouvertes.length ? html`<div class="ferm-alerte"><b>⚠️ ${prep.tables_ouvertes.length} table(s) encore ouverte(s)</b>
-          <p>Encaisse-les avant de fermer : elles ne sont pas dans le chiffre du jour.</p>
+          <p>Encaisse-les avant de fermer. <b>Tant qu'elles sont ouvertes, la fin de journée (clôture Z) est impossible</b> : tu peux seulement faire une fin de service.</p>
           <ul>${prep.tables_ouvertes.map(t => html`<li>${/^\d/.test(t.nom) ? 'Table ' + t.nom : t.nom} · ${t.serveur} · <b>${eur(t.total)}</b></li>`)}</ul></div>`
         : brut('<p class="ferm-ok">✓ Toutes les tables sont encaissées.</p>')}
       <p class="muted">La fermeture se fait en 3 étapes : tu comptes le tiroir, tu notes le total de la carte bleue, la caisse calcule les écarts et imprime le ticket de fermeture.</p>
@@ -1391,7 +1391,7 @@ async function fermetureCaisse() {
       <label>Note (facultatif)<input data-champ="commentaire" maxlength="200" placeholder="ex. écart expliqué : erreur de rendu table 4" value="${F.commentaire}"></label>
       <h3>C'est…</h3>
       ${prep.journee_deja_cloturee ? brut('<p class="bandeau-info">La journée est déjà clôturée (Z fait) : cette fermeture est une fin de service, ses ventes iront dans la journée suivante.</p>')
-        : html`<div class="choix-fin"><button class="choix-n ${F.finJournee ? 'actif' : ''}" data-f="fin-journee"><b>🌙 Fin de journée</b><small>clôture Z imprimée, la journée est figée</small></button>
+        : html`<div class="choix-fin"><button class="choix-n ${F.finJournee ? 'actif' : ''}" data-f="fin-journee" ${prep.tables_ouvertes.length ? 'disabled' : ''}><b>🌙 Fin de journée</b><small>${prep.tables_ouvertes.length ? `impossible : ${prep.tables_ouvertes.length} table(s) à encaisser` : 'clôture Z imprimée, la journée est figée'}</small></button>
           <button class="choix-n ${F.finJournee ? '' : 'actif'}" data-f="fin-service"><b>☕ Fin de service</b><small>ex. après le midi : la journée continue</small></button></div>`}`;
     }
     fond.innerHTML = html`<header class="enc3-tete"><button class="rond" data-f="fermer" aria-label="Fermer">✕</button>
@@ -1400,7 +1400,7 @@ async function fermetureCaisse() {
         <ol class="ferm-etapes">${etapes.map((x, i) => html`<li class="${i + 1 === e ? 'actif' : i + 1 < e ? 'fait' : ''}"><i>${i + 1 < e ? '✓' : i + 1}</i>${x}</li>`)}</ol></header>
       <div class="ferm-corps ${F.occupe ? 'occupe' : ''}"><div class="ferm-carte">${brut(corps)}</div></div>
       <footer class="ferm-pied">${e > 1 ? brut('<button class="btn grand" data-f="prec">‹ Retour</button>') : ''}<span class="espace"></span>
-        ${e < 4 ? html`<button class="btn primary grand" data-f="suiv">${e === 1 && prep.tables_ouvertes.length ? 'Fermer quand même ›' : 'Continuer ›'}</button>`
+        ${e < 4 ? html`<button class="btn primary grand" data-f="suiv">${e === 1 && prep.tables_ouvertes.length ? 'Fin de service quand même ›' : 'Continuer ›'}</button>`
           : brut(`<button class="btn primary grand" data-f="valider">✓ ${F.finJournee ? 'Terminer la journée (clôture Z)' : 'Terminer le service'}</button>`)}</footer>`;
     const c = fond.querySelector('.ferm-corps'); if (c) c.scrollTop = defil;
   };
@@ -1430,7 +1430,7 @@ async function fermetureCaisse() {
     if (f === 'prec') { F.etape--; return dessiner(); }
     if (f === 'suiv') { F.etape++; return dessiner(); }
     if (f === 'historique') return historiqueFermetures();
-    if (f === 'fin-journee') { F.finJournee = true; return dessiner(); }
+    if (f === 'fin-journee') { if (prep.tables_ouvertes.length) return toast('Encaisse d\'abord les tables encore ouvertes.', 'err'); F.finJournee = true; return dessiner(); }
     if (f === 'fin-service') { F.finJournee = false; return dessiner(); }
     if (f === 'valider') {
       F.occupe = true; dessiner();
@@ -1445,7 +1445,7 @@ async function fermetureCaisse() {
         fermer();
         const res = await imprimer('ticket', docFermeture(r, params()), imprimantes());
         if (!res.ok && !res.absente) toast(res.message, 'err');
-        chargerJour().then(() => { if (S.vue === 'salle') rendre(); });
+        rafraichir();   // journée, tables et chiffres repartent de zéro à l'écran
         const m = modale(html`<h2>${r.fin_de_journee ? '🌙 Journée terminée' : '☕ Service terminé'}</h2><p>Fermeture n°${r.numero} enregistrée.</p>
           ${r.fin_de_journee ? html`<p class="fid-ok">Clôture Z n°${r.cloture.numero} de la journée du ${new Date(r.cloture.jour + 'T12:00').toLocaleDateString('fr-FR')} faite et imprimée.</p>` : ''}
           ${r.message ? html`<p class="bandeau-info">${r.message}</p>` : ''}
