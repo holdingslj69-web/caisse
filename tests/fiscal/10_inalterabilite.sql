@@ -101,6 +101,9 @@ select pg_temp.verifier(exists (select 1 from caisse_journal where code = 'param
 update caisse_parametres set mois_debut_exercice = 1 where owner_id = '11111111-1111-1111-1111-111111111111';
 
 -- ------------------------------------------------------------------ Lignes payées
+-- Journée pas ouverte : aucune commande ni article
+select pg_temp.doit_echouer($$insert into caisse_commandes (owner_id, libelle) values ('11111111-1111-1111-1111-111111111111', 'X')$$, 'journée pas ouverte : impossible d''ouvrir une table');
+select set_config('caisse.sans_controle_service', 'on', false);   -- la suite insère des commandes directement
 insert into caisse_commandes (id, owner_id, libelle, employee_id, statut) values ('33333333-3333-3333-3333-333333333333', '11111111-1111-1111-1111-111111111111', 'Comptoir', '22222222-2222-2222-2222-222222222222', 'payee');
 insert into caisse_lignes (id, owner_id, commande_id, libelle, prix, tva, quantite, statut) values
   ('44444444-4444-4444-4444-444444444444', '11111111-1111-1111-1111-111111111111', '33333333-3333-3333-3333-333333333333', 'Café', 2, 10, 1, 'payee');

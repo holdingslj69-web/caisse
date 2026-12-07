@@ -12,7 +12,7 @@ export function traduire(msg = '') {
   if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) return 'Pas de connexion internet.';
   if (/Invalid login credentials/i.test(msg)) return 'Identifiant ou mot de passe incorrect.';
   if (/JWT|jwt expired/i.test(msg)) return 'Session expirée, reconnecte-toi.';
-  return msg.replace(/^(APPAREIL|SESSION|TABLES): /, '');
+  return msg.replace(/^(APPAREIL|SESSION|TABLES|SERVICE): /, '');
 }
 
 export class ErreurCaisse extends Error {

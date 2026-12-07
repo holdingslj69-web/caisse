@@ -138,6 +138,7 @@ function majSalle(tpl) {
   const paires = [['.salle-cote'], ['.salle-zone']].map(([sel]) => [ancien.querySelector(sel), nouveau.querySelector(sel)]);
   if (paires.some(([a, b]) => !a || !b)) return false;
   const [[coteA, coteN], [zoneA, zoneN]] = paires;
+  if (zoneA.className !== zoneN.className) zoneA.className = zoneN.className;
   if (coteA.innerHTML !== coteN.innerHTML) coteA.innerHTML = coteN.innerHTML;
   const enfA = [...zoneA.children], enfN = [...zoneN.children];
   if (enfA.length === enfN.length && enfA.every((x, i) => x.className === enfN[i].className)) {
@@ -368,11 +369,26 @@ function vueSalle() {
       ${brut(barreSalle(onglets, salleId, parTable))}
       ${sansTable.length ? html`<div class="sans-table"><span>Sans table</span>${sansTable.map(c => html`<button class="puce-cmd etat-${etatCommande(c)}" data-a="ouvrir-cmd" data-id="${c.id}"><b>${c.libelle || 'Comptoir'}</b> ${eur(c.total)}</button>`)}</div>` : ''}
     </aside>
-    <div class="salle-zone">
+    <div class="salle-zone ${serviceFerme() && !S.voirTablesFerme ? 'barree' : ''}">
+      ${serviceFerme() && !S.voirTablesFerme ? brut(barriereService()) : ''}
       ${S.horsLigne ? html`<div class="bandeau-reseau">📡 <span>Pas de connexion : les articles tapés partiront au retour du réseau.</span></div>` : ''}
       ${brut(liste ? listeTables(onglets, salleId, parTable) : planSalle(onglets.find(o => o.id === salleId), parTable))}
     </div>
   </main>`;
+}
+
+function barriereService() {
+  const J = S.jour, journee = J.premiere_ouverture !== false;
+  const restantes = S.commandes.filter(c => Number(c.total) > 0).length;
+  return html`<div class="barriere"><div class="barriere-carte">
+    <i>${journee ? '☀️' : '☕'}</i>
+    <h2>${journee ? 'La journée n\'est pas ouverte' : 'Le service n\'est pas ouvert'}</h2>
+    ${J.peut_ouvrir
+      ? html`<p>Compte le fond de caisse puis ouvre ${journee ? 'la journée' : 'le service'} : les tables seront prêtes.</p>
+        <button class="btn primary grand" data-a="ouvrir-caisse">${journee ? '☀️ Ouvrir la journée' : '☕ Ouvrir le service'}</button>`
+      : html`<p>Attends qu'un responsable (manager, directeur) ouvre ${journee ? 'la journée' : 'le service'}. Ensuite tu pourras prendre les commandes.</p>`}
+    ${restantes ? html`<button class="lien" data-a="voir-tables-ferme">${restantes > 1 ? `Voir les ${restantes} tables encore à encaisser` : 'Voir la table encore à encaisser'}</button>` : ''}
+  </div></div>`;
 }
 
 function barreSalle(onglets, salleId, parTable) {
@@ -952,9 +968,19 @@ function verrouiller(prevenir = true) {
 }
 
 // ------------------------------------------------------------------ Ouverture d'une table
+// La journée (ou le service) doit être ouverte avant de prendre une commande
+const serviceFerme = () => !!S.jour && !S.jour.ouverture;
+function exigerService() {
+  if (!serviceFerme()) return true;
+  if (S.jour.peut_ouvrir) ouvertureCaisse();
+  else toast('La journée n\'est pas ouverte : attends qu\'un responsable l\'ouvre (☀️).', 'err');
+  return false;
+}
+
 async function ouvrirTable(t) {
   const existante = S.commandes.find(c => c.table_id === t.id);
   if (existante) return afficherCommande(existante);
+  if (!exigerService()) return;
   const couverts = await choisirCouverts(t.places, `Table ${t.nom}`);
   if (couverts == null) return;
   try { afficherCommande(await appel('caisse_commande_ouvrir', { p_table: t.id, p_libelle: '', p_couverts: couverts })); }
@@ -971,6 +997,7 @@ function choisirCouverts(defaut = 2, titre = 'Couverts', { sansCouverts = true }
 }
 
 async function venteComptoir() {
+  if (!exigerService()) return;
   const nom = await demander('Vente sans table : nom (facultatif)', { placeholder: 'ex. Marc, à emporter', ok: 'Ouvrir' });
   if (nom == null) return;
   try { afficherCommande(await appel('caisse_commande_ouvrir', { p_table: null, p_libelle: nom || 'Comptoir', p_couverts: 0 })); }
@@ -1325,7 +1352,8 @@ async function ouvertureCaisse() {
         fond.remove();
         const res = await imprimer('ticket', docOuverture(o, params()), imprimantes());
         if (!res.ok && !res.absente) toast(res.message, 'err');
-        toast(`Caisse ouverte ✓ (n°${o.numero}, fond ${eur(o.fond_compte)})`);
+        toast(`${o.type_ouverture === 'service' ? 'Service ouvert' : 'Journée ouverte'} ✓ (n°${o.numero}, fond ${eur(o.fond_compte)})`);
+        S.voirTablesFerme = false;
         rafraichir();
       } catch (err) { F.occupe = false; toast(err.message, 'err'); dessiner(); }
     }
@@ -2777,6 +2805,7 @@ async function agir(a, b) {
     ouvrirTable(S.init.tables.find(t => t.id === id));
   }
   if (a === 'comptoir') venteComptoir();
+  if (a === 'voir-tables-ferme') { S.voirTablesFerme = true; rendre(); }
   if (a === 'ouvrir-cmd') { if (S.cmd && S.vue === 'commande' && S.cmd.id !== id) { try { await vider(); } catch { return; } } afficherCommande(S.commandes.find(c => c.id === id)); }
   if (a === 'cat') { S.categorie = id; S.rechercheArticle = ''; S.rechercheOuverte = false; rendre(); app.querySelector('#produits')?.scrollTo(0, 0); b.scrollIntoView?.({ inline: 'nearest', block: 'nearest' }); }
   if (a === 'suite') { const s = b.dataset.s === 'auto' ? null : Number(b.dataset.s); S.suiteForcee = s; rendre(); }

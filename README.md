@@ -102,6 +102,12 @@ Une seule identité graphique (vert forêt, sauge, ivoire ; orange pour ce qui a
 - **Terminal de paiement** : aucun paiement bancaire n'est simulé. `js/paiement.js` prévoit le branchement d'un TPE connecté plus tard (`brancherTerminal`) ; aujourd'hui le montant se tape sur le TPE indépendant.
 - Fichiers : `css/marge.css` (design system), `js/icones.js` (icônes), `js/paiement.js` ; écrans dans `js/caisse.js` (`vueService` pour la tablette, `vueMobile` et `vueCommandeTel` pour le téléphone).
 
+## Nouveautés v20 : ouvrir la journée avant de servir
+- Tant que la journée (ou le service du soir après une fin de service) n'est pas ouverte, le plan est grisé avec un gros bouton **☀️ Ouvrir la journée**. Seuls les profils avec le droit « Fermeture » peuvent l'ouvrir ; un serveur voit « Attends qu'un responsable ouvre la journée ».
+- Le blocage est aussi dans la base : aucune table, aucun article, depuis aucun appareil, tant que ce n'est pas ouvert. Les tables restées ouvertes peuvent toujours être encaissées.
+- Une ouverture d'hier jamais fermée ne compte plus. À l'ouverture, les journées oubliées (sans fin de journée) sont clôturées automatiquement (Z).
+- Script : `supabase/caisse_v20.sql` (après v19).
+
 ## Nouveautés v18 : fin de journée à la fermeture du soir
 - À la fermeture de caisse, choisir **🌙 Fin de journée** (le soir) ou **☕ Fin de service** (le midi). La fin de journée fait tout de suite la clôture Z, imprimée sur le ticket de fermeture.
 - Une vente faite après le Z part sur la journée suivante.
@@ -116,4 +122,4 @@ Une seule identité graphique (vert forêt, sauge, ivoire ; orange pour ce qui a
 
 ## v15 — renforcement fiscal (non déclaré conforme)
 
-Exigences de l'article 286-I-3° bis du CGI et du BOFiP BOI-TVA-DECLA-30-10-30 : voir **`docs/CONFORMITE-FISCALE.md`** (mécanismes, limites, points à faire valider). Script : `supabase/caisse_v15.sql`. Tests automatisés : `tests/fiscal/` (61 contrôles, relancés par GitHub Actions). Le logiciel **ne doit pas être présenté comme conforme** avant validation technique et juridique et obtention du justificatif (certificat ou attestation).
+Exigences de l'article 286-I-3° bis du CGI et du BOFiP BOI-TVA-DECLA-30-10-30 : voir **`docs/CONFORMITE-FISCALE.md`** (mécanismes, limites, points à faire valider). Script : `supabase/caisse_v15.sql`. Tests automatisés : `tests/fiscal/` (62 contrôles, relancés par GitHub Actions). Le logiciel **ne doit pas être présenté comme conforme** avant validation technique et juridique et obtention du justificatif (certificat ou attestation).

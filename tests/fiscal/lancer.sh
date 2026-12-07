@@ -8,7 +8,7 @@ case "$BASE" in *prod*) echo "Refus : nom de base de production." >&2; exit 1;; 
 dropdb --if-exists "$BASE"; createdb "$BASE"
 P="env PGOPTIONS=-cclient_min_messages=warning psql -X -q -v ON_ERROR_STOP=1 -d $BASE"
 $P -f "$ICI/00_socle_supabase.sql"
-for f in caisse_v1 caisse_v2 caisse_v3 caisse_v4 caisse_v5 caisse_v6 caisse_v8 caisse_v9 caisse_v10 caisse_v11 caisse_v12 caisse_photos caisse_v15 caisse_v16 caisse_v17 caisse_v18 caisse_v19; do
+for f in caisse_v1 caisse_v2 caisse_v3 caisse_v4 caisse_v5 caisse_v6 caisse_v8 caisse_v9 caisse_v10 caisse_v11 caisse_v12 caisse_photos caisse_v15 caisse_v16 caisse_v17 caisse_v18 caisse_v19 caisse_v20; do
   echo "→ $f.sql"; $P -f "$RACINE/supabase/$f.sql" > /dev/null
 done
 psql -X -v ON_ERROR_STOP=1 -d "$BASE" -f "$ICI/10_inalterabilite.sql" 2>&1 | sed -n 's/^.*NOTICE:  //p; /ÉCHEC\|ERROR\|TOUS LES TESTS/p'
