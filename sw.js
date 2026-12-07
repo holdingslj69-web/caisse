@@ -1,7 +1,8 @@
 // Cache de l'interface pour un chargement rapide ; les données passent toujours par le réseau.
-const CACHE = 'caisse-v21';
+const CACHE = 'caisse-v22';
 const FICHIERS = ['./', 'index.html', 'caisse.html', 'cuisine.html', 'css/cuisine.css', 'js/cuisine.js', 'manifest-cuisine.webmanifest', 'css/commun.css', 'css/caisse.css', 'css/gestion.css', 'css/theme.css', 'css/commande.css', 'css/marge.css', 'css/salle.css', 'js/icones.js', 'js/paiement.js', 'js/config.js', 'js/outils.js',
-  'js/impression.js', 'js/caisse.js', 'js/gestion.js', 'js/plan-editeur.js', 'js/vendor/supabase.js', 'js/vendor/qrcode.js', 'manifest.webmanifest', 'manifest-caisse.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
+  'js/impression.js', 'js/caisse.js', 'js/gestion.js', 'js/plan-editeur.js', 'js/vendor/supabase.js', 'js/vendor/qrcode.js', 'manifest.webmanifest', 'manifest-caisse.webmanifest', 'icons/icon.svg', 'icons/icon-192.png',
+  'brigade/', 'brigade/index.html', 'brigade/runtime.js', 'brigade/connexion.js', 'brigade/brigade.css', 'brigade/manifest.webmanifest'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHIERS)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

@@ -28,13 +28,17 @@
       <button class="btn primary grand">Se connecter</button>
       <p class="erreur" id="login-erreur" role="alert"></p>
       <a class="btn ghost" href="caisse.html">Aller à la caisse</a>
+      <a class="btn ghost" href="brigade/">Ouvrir Brigade</a>
     </form>
   </section>
 
   <section id="ecran-app" hidden>
     <header class="topbar">
       <div class="brand"><span class="logo sm">C</span><div><strong>Caisse · Gestion</strong><small id="etab"></small></div></div>
-      <a class="btn-caisse" href="caisse.html">Ouvrir la caisse ›</a>
+      <div class="liens-tete" style="display:flex;gap:.5rem;flex-wrap:wrap;justify-content:flex-end">
+        <a class="btn-caisse" href="brigade/" title="Factures fournisseurs, prix, inventaire et food cost">Brigade ›</a>
+        <a class="btn-caisse" href="caisse.html">Ouvrir la caisse ›</a>
+      </div>
     </header>
     <nav class="tabbar" id="tabs"></nav>
     <main id="vue"></main>

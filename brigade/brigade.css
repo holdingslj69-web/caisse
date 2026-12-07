@@ -1,0 +1,5 @@
+/* Brigade dans la caisse : écran de connexion et bandeau (le reste du style est dans index.html, repris de l'artefact) */
+.bg-login{position:fixed;inset:0;z-index:60;background:rgba(10,20,15,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+.bg-carte{background:var(--paper,#fff);color:var(--ink,#16201a);border-radius:18px;padding:24px;max-width:420px;width:100%;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.bg-carte h2{margin:0 0 4px;font-size:30px}
+.bg-qui{color:#fff;opacity:.85;font-size:14px;white-space:nowrap}
