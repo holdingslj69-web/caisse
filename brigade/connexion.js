@@ -183,7 +183,7 @@ function lecteur() {
     for (const f of images.filter(Boolean).slice(0, 6)) pieces.push(await preparer(f));
     let r;
     try {
-      r = await fetch(`${CONFIG.supabaseUrl}/functions/v1/brigade-ia`, {
+      r = await fetch(CONFIG.iaUrl || `${CONFIG.supabaseUrl}/functions/v1/brigade-ia`, {   // Cloudflare (gratuit) si configuré
         method: 'POST',
         headers: { 'Content-Type': 'application/json', apikey: CONFIG.supabaseKey, Authorization: `Bearer ${s.access_token}` },
         body: JSON.stringify({ prompt, images: pieces }),
