@@ -137,9 +137,69 @@ function services(moi) {
       setTimeout(() => URL.revokeObjectURL(url), 2000);
     },
   };
-  // Lecture de factures et assistant (« sample ») et dictée : pas encore branchés hors de Claude ; l'appli passe en saisie manuelle.
-  const table = { user, db, downloads, sample: null, dictation: null };
+  // Dictée : pas encore branchée hors de Claude (le bouton reste caché).
+  const table = { user, db, downloads, sample: lecteur(), dictation: null };
   return { db, use: nom => (nom in table ? table[nom] : null) };
+}
+
+// ------------------------------------------------------------------ Lecture des photos et assistant (fonction serveur brigade-ia → Claude)
+function lecteur() {
+  const erreur = (message, code) => Object.assign(new Error(message), { code });
+
+  // Photo trop grande → JPEG d'au plus 2000 px de côté (lisible, et léger à envoyer)
+  async function preparer(f) {
+    const type = f.type || (/\.pdf$/i.test(f.name || '') ? 'application/pdf' : '');
+    if (type === 'application/pdf') return { type, data: await base64(f) };
+    let img;
+    try { img = await createImageBitmap(f); } catch { throw erreur('Image illisible : essaie en JPEG ou PNG.', 'bad_image'); }
+    const k = Math.min(1, 2000 / Math.max(img.width, img.height));
+    if (k === 1 && ['image/jpeg', 'image/png', 'image/webp'].includes(type) && f.size < 3.5e6) return { type, data: await base64(f) };
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+    return { type: 'image/jpeg', data: await base64(b) };
+  }
+  const base64 = b => new Promise((ok, ko) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result).split(',')[1] || '');
+    r.onerror = () => ko(erreur('Fichier illisible.', 'bad_image'));
+    r.readAsDataURL(b);
+  });
+  // Le JSON de la réponse (Claude peut l'entourer de ```json … ```)
+  function extraire(t) {
+    const s = String(t || '').replace(/```(?:json)?/gi, '').trim();
+    try { return JSON.parse(s); } catch {}
+    const i = Math.min(...['{', '['].map(c => s.indexOf(c)).filter(x => x >= 0));
+    const j = Math.max(s.lastIndexOf('}'), s.lastIndexOf(']'));
+    if (isFinite(i) && j > i) { try { return JSON.parse(s.slice(i, j + 1)); } catch {} }
+    throw erreur('Réponse illisible, réessaie.', 'bad_response');
+  }
+
+  async function demander(prompt, images = []) {
+    const s = (await sb.auth.getSession()).data.session;
+    if (!s) throw erreur('Session expirée, reconnecte-toi.', 'not_granted');
+    const pieces = [];
+    for (const f of images.filter(Boolean).slice(0, 6)) pieces.push(await preparer(f));
+    let r;
+    try {
+      r = await fetch(`${CONFIG.supabaseUrl}/functions/v1/brigade-ia`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: CONFIG.supabaseKey, Authorization: `Bearer ${s.access_token}` },
+        body: JSON.stringify({ prompt, images: pieces }),
+      });
+    } catch { throw erreur('Pas de connexion internet.', 'network'); }
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 404) throw erreur('La lecture des photos n\'est pas encore installée (fonction brigade-ia).', 'not_configured');
+    if (!r.ok) throw erreur(j.erreur || 'Lecture impossible pour le moment.', j.code || (r.status === 429 ? 'rate_limited' : 'error'));
+    return j.texte || '';
+  }
+
+  return {
+    limits: async () => ({ images: true }),
+    json: async (prompt, opts = {}) => extraire(await demander(prompt, opts.images || [])),
+    text: async (prompt, opts = {}) => demander(prompt, opts.images || []),
+  };
 }
 
 // ------------------------------------------------------------------ Base de documents (collections / documents) sur Supabase
