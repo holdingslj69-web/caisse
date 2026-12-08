@@ -5,6 +5,7 @@ import { CONFIG } from './config.js';
 import { rpc, eur, nb2, arrondi, heure, esc, html, brut, toast, modale, demander, confirmer, MODES, enregistrerSW } from './outils.js';
 import { ic } from './icones.js';
 import { payerAuTerminal } from './paiement.js';
+import { menuParLogo } from './applis.js';
 import { imprimer, ouvrirTiroir, docTicket, docBon, docAnnulation, docAnnulationSignee, docFermeture, docOuverture, VALEURS_ESPECES, docRapport, docAddition, nomSuite, versHtml } from './impression.js';
 
 const app = document.getElementById('app');
@@ -252,13 +253,13 @@ function topbarBase() {
   const cloche = html`<button class="mp-icone ${n ? 'prets alerte' : ''}" data-a="prets" aria-label="Prêts à servir">${icone('cloche')}${n ? html`<b class="badge">${n}</b>` : ''}</button>`;
   if (estTel()) {
     return html`<header class="topbar mp-tete tel">
-      <div class="brand"><span class="mp-logo">${icone('table')}</span><div><strong class="mp-enseigne">${enseigne()}</strong><small>${S.moi?.prenom ? 'Service : ' + S.moi.prenom : ''}</small></div></div>
+      <div class="brand cliquable" role="button" tabindex="0" aria-label="Changer d'appli"><span class="mp-logo">${icone('table')}</span><div><strong class="mp-enseigne">${enseigne()}</strong><small>${S.moi?.prenom ? 'Service : ' + S.moi.prenom : ''}</small></div></div>
       <span class="espace"></span>${S.jour && !S.jour.ouverture ? html`<button class="mp-pilule service ${sv.cls}" data-a="aujourdhui"><i class="pt"></i><span>${sv.txt}</span></button>` : ''}${cloche}
     </header>`;
   }
   return html`<header class="topbar mp-tete">
     <button class="mp-icone" data-a="menu" aria-label="Menu">${icone('menu')}</button>
-    <div class="brand"><span class="mp-logo">${icone('table')}</span><div><strong class="mp-enseigne">${enseigne()}</strong><small>${S.init?.appareil || ''}</small></div></div>
+    <div class="brand cliquable" role="button" tabindex="0" aria-label="Changer d'appli"><span class="mp-logo">${icone('table')}</span><div><strong class="mp-enseigne">${enseigne()}</strong><small>${S.init?.appareil || ''}</small></div></div>
     <div class="mp-heure">${icone('horloge')}<div><b data-horloge>${t.h}</b><small data-date>${t.j}</small></div></div>
     <span class="espace"></span>
     <button class="mp-pilule" data-a="verrouiller" title="Changer de serveur">${icone('personne')}<span>Service : <b>${S.moi?.prenom || ''}</b></span>${icone('cadenas', 'petit')}</button>
@@ -295,6 +296,8 @@ function outils() {
 const ligneOutil = o => o.a === 'lien'
   ? html`<a class="outil" href="${o.href}">${icone(o.i)}<span><b>${o.nom}</b><small>${o.sous}</small></span></a>`
   : html`<button class="outil" data-a="${o.a}">${icone(o.i)}<span><b>${o.nom}</b><small>${o.sous}</small></span></button>`;
+
+menuParLogo('.topbar .brand', 'caisse');
 
 function menuOutils() {
   const m = modale(html`<div class="menu-outils"><h2>${enseigne()}</h2>${outils().map(ligneOutil)}</div>
@@ -1749,7 +1752,8 @@ function ficheStock(s) {
           ${s ? '' : html`<label>Stock actuel<input data-v="quantite" inputmode="decimal" value="${v.quantite}" placeholder="0"></label>`}
           <label>Alerte quand il reste<input data-v="alerte" inputmode="decimal" value="${v.alerte}" placeholder="0"></label></div>
         <label class="check"><input type="checkbox" data-v="bloquer" ${brut(v.bloquer ? 'checked' : '')}> Bloquer la vente quand il n'en reste plus</label>
-        <label>Référence dans l'appli des factures (facultatif)<input data-v="ref_externe" maxlength="60" value="${v.ref_externe}" placeholder="ex. code article Brigade"></label>
+        <label>Nom sur les factures Brigade (facultatif)<input data-v="ref_externe" maxlength="60" value="${v.ref_externe}" placeholder="ex. CHATEAU X 75CL"></label>
+        <p class="muted small">Quand une livraison est pointée dans Brigade, elle entre ici toute seule. Le lien se fait par ce nom, ou à défaut par le nom du produit. Les kg/g et L/cl/ml sont convertis.</p>
         <div class="actions">${s ? brut('<button class="btn danger" data-x="supprimer">Ne plus suivre</button>') : ''}<span class="espace"></span><button class="btn" data-fermer>Annuler</button><button class="btn primary" data-x="ok">Enregistrer</button></div>`;
     };
     zone.addEventListener('click', async e => {

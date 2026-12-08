@@ -2,6 +2,8 @@
 // Les données de Brigade sont des documents (table brigade_docs, voir supabase/brigade_v1.sql), propres à l'établissement.
 import { CONFIG } from '../js/config.js';
 import { sb, rpc, traduire } from '../js/outils.js';
+import { brancherMenuApplis } from '../js/applis.js';
+brancherMenuApplis('#bg-logo', 'brigade');
 
 const $ = s => document.querySelector(s);
 const voile = $('#bg-login');
@@ -49,7 +51,71 @@ async function demarrer() {
   }
   voile.hidden = true;
   $('#bg-qui').textContent = moi.nom;
-  window.__brigadeBrancher(services(moi));
+  const sv = services(moi);
+  window.__brigadeBrancher(sv);
+  relierCaisse(moi, sv.db);
+}
+
+// ------------------------------------------------------------------ Lien avec la caisse du Bistrot
+// 1. Les ventes de la caisse remplissent Brigade (CA HT par taux, couverts, ventes par produit), sans import de fichier.
+// 2. Une livraison pointée dans Brigade entre en stock dans la caisse (voir supabase/brigade_v2.sql).
+function avis(texte, type = 'ok') {
+  let el = document.getElementById('bg-avis');
+  if (!el) { el = Object.assign(document.createElement('div'), { id: 'bg-avis', role: 'status' }); document.body.appendChild(el); }
+  el.className = 'bg-avis ' + type; el.innerHTML = texte; el.hidden = false;
+  clearTimeout(el._t); el._t = setTimeout(() => { el.hidden = true; }, 9000);
+  el.onclick = () => { el.hidden = true; };
+}
+const echap = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const isoJ = d => d.toISOString().slice(0, 10);
+
+function relierCaisse(moi, db) {
+  const PP = 'data/users/' + moi.etablissement + '/inventaire';
+  let derniere = 0;
+  async function syncVentes() {
+    if (Date.now() - derniere < 5 * 60000) return;
+    derniere = Date.now();
+    const fin = new Date(), debut = new Date(fin.getFullYear() - 1, fin.getMonth(), 1);
+    let r;
+    try { r = await rpc('brigade_ventes_caisse', { p_debut: isoJ(debut), p_fin: isoJ(fin) }); }
+    catch (e) { console.warn('Ventes de la caisse :', e.message); return; }
+    const deja = Object.fromEntries((await db.collection(PP + '/ventes').get()).docs.map(d => [d.id, d.data()]));
+    const dejaP = Object.fromEntries((await db.collection(PP + '/ventesProd').get()).docs.map(d => [d.id, d.data()]));
+    let n = 0;
+    for (const j of r.jours || []) {
+      const doc = { per: 'jour', d: j.d, ht55: +j.ht55 || 0, ht10: +j.ht10 || 0, ht20: +j.ht20 || 0, couverts: +j.couverts || 0, src: 'Caisse du Bistrot' };
+      const v = deja['j' + j.d];
+      if (v && v.src === doc.src && v.ht55 === doc.ht55 && v.ht10 === doc.ht10 && v.ht20 === doc.ht20 && v.couverts === doc.couverts) continue;
+      await db.doc(PP + '/ventes/j' + j.d).set({ ...doc, at: Date.now() }); n++;
+    }
+    for (const m of r.produits || []) {
+      const items = (m.items || []).slice(0, 400).map(i => ({ p: i.p, c: i.c || '', q: +i.q || 0, ht: +i.ht || 0 }));
+      const v = dejaP['m' + m.m];
+      if (v && v.src === 'Caisse du Bistrot' && JSON.stringify(v.items) === JSON.stringify(items)) continue;
+      await db.doc(PP + '/ventesProd/m' + m.m).set({ m: m.m, items, src: 'Caisse du Bistrot', at: Date.now() }); n++;
+    }
+    if (n) console.info(`Brigade : ${n} journée(s) ou mois mis à jour depuis la caisse`);
+  }
+
+  async function entreeStock(f) {
+    if (!f?.id) return;
+    const lignes = [...(f.livraison?.lignes || []).map(l => ({ p: l.p, qte: Number(l.recu) || 0, u: l.u })),
+      ...(f.livraison?.extra || []).map(l => ({ p: l.p, qte: Number(l.qte) || 0, u: l.u }))].filter(l => l.qte > 0);
+    if (!lignes.length) return;
+    const libelle = `Livraison ${f.fn || ''}${f.num ? ' n° ' + f.num : ''}`.trim();
+    try {
+      const r = await rpc('brigade_entree_stock', { p_facture: f.id, p_libelle: libelle, p_lignes: lignes });
+      if (r.deja) return avis('Cette livraison était déjà entrée dans le stock de la caisse.', 'info');
+      const e = r.entrees || [], ig = r.ignores || [];
+      avis(`<b>Stock de la caisse</b> : ${e.length ? e.map(x => `${echap(x.stock)} +${Number(x.qte).toLocaleString('fr-FR')} ${echap(x.unite)}`).join(', ') : 'aucun produit relié'}.`
+        + (ig.length ? `<br><small>Pas entré : ${ig.map(x => `${echap(x.p)} (${echap(x.raison)})`).join(', ')}. Pour les relier : dans la caisse, Stock › produit › « Nom sur les factures Brigade ».</small>` : ''),
+        e.length ? 'ok' : 'info');
+    } catch (err) { avis('Stock de la caisse non mis à jour : ' + echap(err.message), 'bad'); }
+  }
+
+  window.brigadeCaisse = { entreeStock, syncVentes };
+  syncVentes();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncVentes(); });
 }
 
 // ------------------------------------------------------------------ Services demandés par l'appli
@@ -73,7 +139,7 @@ function services(moi) {
   };
   // Lecture de factures et assistant (« sample ») et dictée : pas encore branchés hors de Claude ; l'appli passe en saisie manuelle.
   const table = { user, db, downloads, sample: null, dictation: null };
-  return { use: nom => (nom in table ? table[nom] : null) };
+  return { db, use: nom => (nom in table ? table[nom] : null) };
 }
 
 // ------------------------------------------------------------------ Base de documents (collections / documents) sur Supabase

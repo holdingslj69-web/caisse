@@ -5,6 +5,8 @@ import { sb, rpc, traduire, eur, nb2, arrondi, dateHeure, dateCourte, isoJour, e
   telecharger, MODES, TVA, DESTINATIONS, enregistrerSW } from './outils.js';
 import { imprimer, docTicket, docRapport, versHtml } from './impression.js';
 import { editeurPlan } from './plan-editeur.js';
+import { menuParLogo } from './applis.js';
+menuParLogo('#ecran-app .topbar .brand', 'gestion');
 
 const vue = document.getElementById('vue');
 const G = { onglet: 'carte', cats: [], arts: [], tables: [], params: null, catSel: null, periode: 'jour', debut: null, fin: null };

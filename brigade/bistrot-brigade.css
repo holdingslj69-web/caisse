@@ -1,0 +1,39 @@
+/* Brigade au style bistrot commun (comme Schedule, la caisse et les Fidèles) :
+   moutarde, brun café, rouge tomate, papier ; Big Shoulders + Inter hébergées (pas de Google Fonts).
+   Chargé après le style de l'appli : ne change que couleurs, polices et en-tête. */
+@import url(../css/applis.css);
+:root:not([data-theme=dark]) {
+  color-scheme: light;
+  --bg: #fffaf2; --paper: #fffdf9; --ink: #2b1a12; --mute: #7a5a46; --line: #ecc9a0;
+  --herb: #2b1a12; --herb2: #fdeedb; --saf: #f6b73c; --tom: #d9482b;
+}
+body { font-family: var(--b-texte); }
+h1, h2, h3, .ttl { font-family: var(--b-titre); font-weight: 800; letter-spacing: .01em; }
+
+/* En-tête : bandeau moutarde + nappe à carreaux */
+body > header { background: var(--b-soleil); color: var(--b-encre); position: relative; padding-bottom: 10px; }
+body > header::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 10px; pointer-events: none;
+  background: repeating-conic-gradient(var(--b-tomate) 0 25%, transparent 0 50%) 0 0 / 10px 10px; opacity: .85; }
+body > header .brand h1 { font-size: 40px; }
+body > header .brand p, .bg-qui { color: var(--b-encre); opacity: .8; }
+body > header nav a { color: var(--b-encre); }
+body > header nav a[aria-current=page] { background: var(--bg); color: var(--b-tomate); }
+.gear { color: var(--b-encre); border-color: rgba(43, 26, 18, .45); }
+.bg-logo { width: 40px; height: 40px; border-radius: 11px; background: var(--b-encre); color: var(--b-soleil); display: grid; place-items: center;
+  font-family: var(--b-titre); font-weight: 800; font-size: 26px; align-self: center; cursor: pointer; border: 0; }
+/* Boutons d'action principaux en tomate, comme dans les autres applis */
+.btn.herb, .btn.main { background: var(--b-tomate); border-color: var(--b-tomate); color: #fff; }
+.pk { background: var(--b-soleil); color: var(--b-encre); }
+.pk.inv { background: var(--b-encre); color: var(--b-fond); }
+@media (max-width: 700px) {
+  body > header nav { background: var(--b-encre); }
+  body > header nav a { color: var(--b-fond); }
+  body > header nav a[aria-current=page] { background: var(--b-tomate); color: #fff; }
+}
+.bg-carte a.btn { color: var(--ink); text-decoration: none; }
+
+/* Message du lien avec la caisse (entrée en stock) */
+.bg-avis { position: fixed; left: 12px; right: 12px; bottom: 84px; margin: 0 auto; width: fit-content; z-index: 70; max-width: 560px;
+  background: var(--b-encre); color: var(--b-fond); border-radius: 12px; padding: 12px 16px; box-shadow: 0 14px 36px rgba(43, 26, 18, .3); font-size: 15px; cursor: pointer; }
+.bg-avis.bad { background: #b3261e; color: #fff; }
+.bg-avis small { opacity: .85; }

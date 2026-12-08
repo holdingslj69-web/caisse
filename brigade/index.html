@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Brigade, atelier du chef</title>
-<meta name="theme-color" content="#1d5640">
+<meta name="theme-color" content="#f6b73c">
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -10,8 +10,6 @@
 <meta name="apple-mobile-web-app-title" content="MARGE+">
 <link rel="stylesheet" href="brigade.css">
 <script src="runtime.js"></script>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: outil de cuisine franc et chaleureux, précis comme une fiche punaisée au passe
    IDEA: la fiche technique du passe — carton blanc net, chiffres qui comptent en très gros
@@ -249,9 +247,11 @@ td input,td select{min-height:40px;padding:6px 8px}
 @media(max-width:600px){.btn{white-space:normal;text-align:center}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media(prefers-reduced-motion:no-preference){.res b{transition:color .3s}.card{animation:up .25s ease-out}@keyframes up{from{opacity:0;transform:translateY(6px)}}}
-</style></head><body>
+</style>
+<link rel="stylesheet" href="bistrot-brigade.css">
+</head><body>
 <header>
- <div class="brand"><h1>Brigade</h1><p>Contrôle tes prix fournisseurs.</p><a class="pro" href="#accueil" id="proLink" hidden></a><a class="gear" href="#reglages" aria-label="Réglages">Réglages</a><a class="gear" href="../index.html" title="Espace gérant de la caisse">Caisse ›</a><span class="bg-qui" id="bg-qui"></span></div>
+ <div class="brand"><button class="bg-logo" id="bg-logo" aria-label="Changer d'appli">M</button><h1>Brigade</h1><p>Contrôle tes prix fournisseurs.</p><a class="pro" href="#accueil" id="proLink" hidden></a><a class="gear" href="#reglages" aria-label="Réglages">Réglages</a><a class="gear" href="../index.html" title="Espace gérant de la caisse">Caisse ›</a><span class="bg-qui" id="bg-qui"></span></div>
  <nav aria-label="Sections" id="nav"></nav>
 </header>
 <div class="onb" id="onb" hidden><div class="onbIn" role="dialog" aria-modal="true" aria-labelledby="onbT">
@@ -339,7 +339,7 @@ td input,td select{min-height:40px;padding:6px 8px}
   <a class="pk inv" href="#inventaire"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" aria-hidden="true"><path d="M6 16 24 7l18 9v22L24 47 6 38z"/><path d="M6 16l18 9 18-9M24 25v22"/></svg><b>Inventaire</b><span>Compter le stock du mois, en photo</span></a>
  </div>
  <div class="pick2">
-  <label class="pk2"><input type="file" id="cImport" accept=".xlsx,.xls,.csv,.txt,.pdf,image/*" class="sr"><b>Importer les ventes de ma caisse</b><span>Fichier L'Addition (Excel, CSV, PDF) ou photo du ticket Z</span></label>
+  <label class="pk2"><input type="file" id="cImport" accept=".xlsx,.xls,.csv,.txt,.pdf,image/*" class="sr"><b>Ventes de ma caisse</b><span>Reprises toutes seules de la caisse du Bistrot. Un ancien fichier (L'Addition, ticket Z) s'importe encore ici.</span></label>
   <a class="pk2" href="#marge"><b>Ma marge du mois</b><span>Ventes, achats et inventaire réunis</span></a>
  </div>
  <details class="more"><summary>Autres outils et tableau de bord</summary>
@@ -1289,6 +1289,7 @@ $('#recep').addEventListener('click',async e=>{const b=e.target.closest('[data-r
  try{const f=clone(recep.fac),lig=recep.lignes.map(r=>({...r,...recLine(r)})),tot=Math.round(lig.reduce((s,r)=>s+r.montant,0)*100)/100;
   f.livraison={d:today(),lignes:lig.map(r=>({p:r.p,u:r.u,fact:r.fact,recu:r.recu,prix:r.prix})),extra:recep.extra};f.statut=tot>0?'ecarts':'conforme';f.ecarts=tot;
   await facCol().doc(f.id).set(f);
+  window.brigadeCaisse&&window.brigadeCaisse.entreeStock(f);
   if(a==='savelit'&&tot>0){const miss=lig.filter(r=>r.montant>0);
    await createLit({f:f.f,fn:f.fn||fName(f.f),motif:miss.some(r=>r.recu<=0)?'Produit manquant':'Poids manquant',montant:tot,dFac:f.d,factureId:f.id,
     detail:miss.map(r=>`${r.p} : facturé ${qfmt(r.fact,r.u)}, reçu ${qfmt(r.recu,r.u)} (${eur(r.montant)})`).join('\n')})}

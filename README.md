@@ -124,6 +124,10 @@ Une seule identité graphique (vert forêt, sauge, ivoire ; orange pour ce qui a
 
 Exigences de l'article 286-I-3° bis du CGI et du BOFiP BOI-TVA-DECLA-30-10-30 : voir **`docs/CONFORMITE-FISCALE.md`** (mécanismes, limites, points à faire valider). Script : `supabase/caisse_v15.sql`. Tests automatisés : `tests/fiscal/` (62 contrôles, relancés par GitHub Actions). Le logiciel **ne doit pas être présenté comme conforme** avant validation technique et juridique et obtention du justificatif (certificat ou attestation).
 
+## Style commun à toutes les applis (style bistrot)
+
+Même style que Schedule et Les Fidèles : bandeau moutarde et nappe à carreaux, brun café, rouge tomate, polices Big Shoulders + Inter hébergées ici (pas de Google Fonts : rien n'est envoyé à Google, et ça marche hors ligne). Fichiers : `css/bistrot.css` (chargé en dernier, ne change que couleurs, polices et en-têtes), `css/applis.css` (polices + menu), `js/applis.js` (menu des applis, même fichier dans Schedule). **Toucher le logo** (caisse, espace gérant, écran cuisine, Brigade, Schedule) ouvre la liste des applis. Icônes C (caisse), K (cuisine), M (Brigade), S (Schedule) au même style.
+
 ## Brigade (factures fournisseurs, prix, inventaire, food cost)
 
 `brigade/` : l'appli Brigade, reprise de l'artefact « Brigade, atelier du chef » fait sur Claude, servie avec la caisse (adresse de la caisse suivie de `/brigade/`).
@@ -131,5 +135,8 @@ Exigences de l'article 286-I-3° bis du CGI et du BOFiP BOI-TVA-DECLA-30-10-30 :
 - **Données** : table `brigade_docs` du même projet Supabase, une par établissement (gérant et responsables partagent les mêmes factures, prix et inventaires). Script : `supabase/brigade_v1.sql`, à exécuter une fois dans le SQL Editor.
 - **Fichiers** : `brigade/index.html` (l'appli, telle que l'artefact), `brigade/runtime.js` + `brigade/connexion.js` (connexion et branchement sur Supabase à la place des services de Claude).
 - **Pas encore branché hors de Claude** : lecture des factures en photo et assistant de fiches (IA), dictée. La saisie manuelle et les factures électroniques (Factur-X, UBL, CII) fonctionnent.
-- **Prochaines étapes** : factures publiées → entrée en stock de la caisse (`caisse_stock_facture`, par la « Référence Brigade »), ventes lues directement dans la caisse au lieu de l'import L'Addition, food cost des articles de la carte.
+- **Reliée à la caisse** (`supabase/brigade_v2.sql`, après brigade_v1) :
+  - livraison pointée dans Brigade → entrée en stock dans la caisse (lien par « Nom sur les factures Brigade » du produit de stock, sinon par le nom ; kg/g et L/cl/ml convertis ; une facture n'entre qu'une fois) ;
+  - ventes de la caisse → Brigade (CA HT par taux, couverts, ventes par produit), mises à jour toutes seules à l'ouverture de Brigade : plus besoin d'importer un fichier L'Addition.
+- **Prochaine étape** : food cost des articles de la carte (quand les fiches techniques seront reprises).
 
