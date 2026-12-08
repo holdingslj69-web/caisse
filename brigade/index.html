@@ -349,6 +349,7 @@ td input,td select{min-height:40px;padding:6px 8px}
   <a class="qa" href="#commandes" data-mod="commandes"><b>Passer une commande</b><span>Quantités proposées d'après ton historique</span></a>
   <a class="qa" href="#prix" data-mod="prix"><b>Variations de prix</b><span>Hausses et historique par fournisseur</span></a>
   <a class="qa" href="#fiches" data-mod="marge"><b>Food cost</b><span>Coût et marge de chaque plat, à jour</span></a>
+  <a class="qa" href="#stock"><b>Stock théorique</b><span>Ce que tu es censé avoir, à tout moment, et sa valeur</span></a>
   <a class="qa" href="#mercuriale" data-mod="mercuriale"><b>Mercuriale</b><span>Qui est le moins cher, produit par produit</span></a>
   <a class="qa" href="#saisons" data-mod="saison"><b>Recettes de saison</b><span>Idées et plats partagés entre chefs</span></a>
  </div>
@@ -1289,7 +1290,7 @@ $('#recep').addEventListener('click',async e=>{const b=e.target.closest('[data-r
  try{const f=clone(recep.fac),lig=recep.lignes.map(r=>({...r,...recLine(r)})),tot=Math.round(lig.reduce((s,r)=>s+r.montant,0)*100)/100;
   f.livraison={d:today(),lignes:lig.map(r=>({p:r.p,u:r.u,fact:r.fact,recu:r.recu,prix:r.prix})),extra:recep.extra};f.statut=tot>0?'ecarts':'conforme';f.ecarts=tot;
   await facCol().doc(f.id).set(f);
-  window.brigadeCaisse&&window.brigadeCaisse.entreeStock(f);
+  if(!(bls||[]).some(b=>b.f===f.f&&String(b.d||'').slice(0,7)===String(f.d||'').slice(0,7)))window.brigadeCaisse&&window.brigadeCaisse.entreeStock(f);
   if(a==='savelit'&&tot>0){const miss=lig.filter(r=>r.montant>0);
    await createLit({f:f.f,fn:f.fn||fName(f.f),motif:miss.some(r=>r.recu<=0)?'Produit manquant':'Poids manquant',montant:tot,dFac:f.d,factureId:f.id,
     detail:miss.map(r=>`${r.p} : facturé ${qfmt(r.fact,r.u)}, reçu ${qfmt(r.recu,r.u)} (${eur(r.montant)})`).join('\n')})}
@@ -1603,6 +1604,7 @@ function syncDocType(){const bl=isBL(),nd=$('#mType').value==='ndf';$('#ndfRow')
  $('#mPublish').dataset.bl=bl?'1':'';if(draft)updateCtrl()}
 $('#mType').addEventListener('change',syncDocType);
 $('#mNdf').onclick=publishNdf;
+const blStock=bl=>{try{window.brigadeCaisse&&window.brigadeCaisse.entreeStock({id:'bl-'+bl.id,fn:bl.fn,num:bl.num,livraison:{lignes:(bl.lignes||[]).map(l=>({p:l.p,u:l.u,recu:l.qb}))}})}catch(e){}};
 async function publishBL(){
  const nom=$('#mFour').value.trim(),ville=$('#mVille').value.trim();
  if(!nom){mSay('Indique le fournisseur.','bad');$('#mFour').focus();return}
@@ -1611,21 +1613,25 @@ async function publishBL(){
  if(mBusy)return;mBusy=true;mSay('Enregistrement…');
  try{const fid=fidFromInput()||await supplierId(nom,ville),d=/^\d{4}-\d{2}-\d{2}$/.test($('#mDate').value)?$('#mDate').value:today();
   const bl={id:newId(),f:fid,fn:nom,d,num:$('#mNum').value.trim(),lignes:l.map(r=>({p:r.p.trim(),u:r.u,qb:num(r.qb),prix:num(r.prix)||null})),at:Date.now()};
-  await blCol().doc(bl.id).set(bl);draft=null;renderDraft();$('#mNum').value='';$('#mType').value='facture';syncDocType();
-  mSay(`Bon de livraison enregistré (${pl(l.length,'ligne')}). Il sera comparé automatiquement à la facture de ${nom} dans l'onglet Mois.`,'ok');
+  await blCol().doc(bl.id).set(bl);blStock(bl);draft=null;renderDraft();$('#mNum').value='';$('#mType').value='facture';syncDocType();
+  mSay(`Bon de livraison enregistré (${pl(l.length,'ligne')}) : produits entrés en stock et ajoutés à la mercuriale s'ils n'y étaient pas.${l.some(r=>num(r.prix)>0)?' Prix du BL gardés pour contrôler la facture de fin de mois.':''} Comparaison avec la facture de ${nom} dans l'onglet Mois.`,'ok');
  }catch(err){mSay(errMsg(err),'bad')}finally{mBusy=false}}
 /* comparaison livré / facturé sur un mois, pour un fournisseur */
 function blCompare(f,mk){const B=(bls||[]).filter(b=>b.f===f&&(b.d||'').slice(0,7)===mk);if(!B.length)return null;
  const F=(facs||[]).filter(x=>x.f===f&&(x.d||'').slice(0,7)===mk),rows=[];
- F.forEach(x=>(x.lignes||[]).forEach(r=>{let row=rows.find(o=>o.u===r.u&&scoreName(o.p,r.p)>=0.6&&scoreName(r.p,o.p)>=0.6);if(!row){row={p:r.p,u:r.u,fact:0,liv:0,prix:num(r.prix)};rows.push(row)}row.fact+=num(r.qb);if(num(r.prix))row.prix=num(r.prix)}));
+ F.forEach(x=>(x.lignes||[]).forEach(r=>{let row=rows.find(o=>o.u===r.u&&scoreName(o.p,r.p)>=0.6&&scoreName(r.p,o.p)>=0.6);if(!row){row={p:r.p,u:r.u,fact:0,liv:0,prix:num(r.prix),fv:0,fq:0,bv:0,bq:0};rows.push(row)}row.fact+=num(r.qb);if(num(r.prix)){row.prix=num(r.prix);row.fv+=num(r.qb)*num(r.prix);row.fq+=num(r.qb)}}));
  B.forEach(b=>(b.lignes||[]).forEach(r=>{let best=null,bs=0;rows.forEach(o=>{if(o.u!==r.u)return;const s=Math.max(scoreName(o.p,r.p),scoreName(r.p,o.p));if(s>bs){bs=s;best=o}});
-  if(best&&bs>=0.5)best.liv+=num(r.qb);else{let row=rows.find(o=>o.u===r.u&&o.p===r.p&&o.fact===0);if(!row){row={p:r.p,u:r.u,fact:0,liv:0,prix:num(r.prix)||0};rows.push(row)}row.liv+=num(r.qb)}}));
- rows.forEach(o=>{o.diff=Math.round((o.fact-o.liv)*1000)/1000;o.nobl=o.liv===0&&o.fact>0;const tol=o.u==='pièce'?0.001:Math.max(0.001,o.fact*0.02);o.ok=!o.nobl&&Math.abs(o.diff)<=tol;o.mt=!o.nobl&&o.diff>tol?o.diff*o.prix:0});
- const sc=rows.filter(o=>!o.nobl);return{nB:B.length,nF:F.length,rows:sc.sort((a,b)=>b.mt-a.mt||a.ok-b.ok),nobl:rows.filter(o=>o.nobl),trop:rows.reduce((a,o)=>a+o.mt,0),bad:sc.filter(o=>!o.ok)}}
-function blTable(c){return`<table class="mt" style="min-width:0;margin-top:8px"><thead><tr><th>Produit</th><th class="num">Livré (BL)</th><th class="num">Facturé</th><th class="num">Écart</th></tr></thead><tbody>${c.rows.map(o=>`<tr><td>${esc(o.p)}</td><td class="num">${esc(qfmt(o.liv,o.u))}</td><td class="num">${esc(qfmt(o.fact,o.u))}</td><td class="num ${o.ok?'':o.diff>0?'bad':'warnc'}"><b>${o.ok?'✓':o.diff>0?'+'+esc(qfmt(o.diff,o.u))+(o.mt?' · '+eur(o.mt):''):esc(qfmt(o.diff,o.u))}</b></td></tr>`).join('')}</tbody></table>
+  let row=best&&bs>=0.5?best:null;if(!row){row=rows.find(o=>o.u===r.u&&o.p===r.p&&o.fact===0);if(!row){row={p:r.p,u:r.u,fact:0,liv:0,prix:num(r.prix)||0,fv:0,fq:0,bv:0,bq:0};rows.push(row)}}
+  row.liv+=num(r.qb);if(num(r.prix)>0){row.bv+=num(r.qb)*num(r.prix);row.bq+=num(r.qb)}}));
+ rows.forEach(o=>{o.diff=Math.round((o.fact-o.liv)*1000)/1000;o.nobl=o.liv===0&&o.fact>0;const tol=o.u==='pièce'?0.001:Math.max(0.001,o.fact*0.02);o.qok=!o.nobl&&Math.abs(o.diff)<=tol;o.mt=!o.nobl&&o.diff>tol?o.diff*o.prix:0;
+  /* BL chiffré : le prix du BL est comparé au prix facturé */
+  o.pBL=o.bq>0?o.bv/o.bq:null;o.pF=o.fq>0?o.fv/o.fq:null;o.pd=o.pBL&&o.pF?o.pF/o.pBL-1:null;o.pok=o.pd==null||Math.abs(o.pd)<=0.01;
+  o.pm=!o.pok&&o.pd>0?Math.round(Math.min(o.fact,o.liv||o.fact)*(o.pF-o.pBL)*100)/100:0;o.ok=o.qok&&o.pok});
+ const sc=rows.filter(o=>!o.nobl);return{nB:B.length,nF:F.length,rows:sc.sort((a,b)=>(b.mt+b.pm)-(a.mt+a.pm)||a.ok-b.ok),nobl:rows.filter(o=>o.nobl),trop:rows.reduce((a,o)=>a+o.mt+o.pm,0),prixTrop:rows.reduce((a,o)=>a+o.pm,0),chiffre:rows.some(o=>o.pBL),bad:sc.filter(o=>!o.ok)}}
+function blTable(c){return`<table class="mt" style="min-width:0;margin-top:8px"><thead><tr><th>Produit</th><th class="num">Livré (BL)</th><th class="num">Facturé</th><th class="num">Écart</th>${c.chiffre?'<th class="num">Prix BL → facture</th>':''}</tr></thead><tbody>${c.rows.map(o=>`<tr><td>${esc(o.p)}</td><td class="num">${esc(qfmt(o.liv,o.u))}</td><td class="num">${esc(qfmt(o.fact,o.u))}</td><td class="num ${o.qok?'':o.diff>0?'bad':'warnc'}"><b>${o.qok?'✓':o.diff>0?'+'+esc(qfmt(o.diff,o.u))+(o.mt?' · '+eur(o.mt):''):esc(qfmt(o.diff,o.u))}</b></td>${c.chiffre?`<td class="num ${o.pok?'':o.pd>0?'bad':'ok'}">${o.pd==null?'<span class="meta">—</span>':o.pok?'✓ '+esc(pu2(o.pF,o.u)):`${esc(pu2(o.pBL,o.u))} → <b>${esc(pu2(o.pF,o.u))}</b> ${esc(fmtV(o.pd*100))}${o.pm?' · '+eur(o.pm):''}`}</td>`:''}</tr>`).join('')}</tbody></table>
  ${c.nobl.length?`<p class="note warn" style="margin-top:8px"><b>Facturés sans bon de livraison scanné :</b> ${esc(c.nobl.map(o=>o.p+' ('+qfmt(o.fact,o.u)+')').join(', '))}. Scanne le BL correspondant, ou vérifie que tu les as bien reçus.</p>`:''}
- <p class="meta">${c.nB} bon${c.nB>1?'s':''} de livraison · ${pl(c.nF,'facture')}. Écart positif = facturé mais pas livré ; négatif = livré en plus. Tolérance de 2 % sur les poids.</p>`}
-
+ ${c.prixTrop>0?`<p class="note alert" style="margin-top:8px"><b>${eur(c.prixTrop)} facturés au-dessus du prix de tes bons de livraison.</b> Le prix noté sur le BL fait foi : réclame la différence.</p>`:''}
+ <p class="meta">${c.nB} bon${c.nB>1?'s':''} de livraison · ${pl(c.nF,'facture')}. Écart positif = facturé mais pas livré ; négatif = livré en plus. Tolérance de 2 % sur les poids et de 1 % sur les prix.</p>`}
 /* ---------- Demander des offres (IA) ---------- */
 const ofCol=()=>comp().collection('offres');
 let ofWP=null,offres=null,ofOpen=false,ofSel=null,ofMode='negocier',ofTo='',ofDraft=null;
@@ -1737,7 +1743,7 @@ async function autoPublish(v,k){
  const nom=(v.fournisseur||'').trim()||'Fournisseur non lu',ville=(v.ville||'').trim(),d=v.date||today(),at=(Date.parse(d)||Date.now())+432e5+k*1000;
  if(v.type==='ndf'){const ttc=num(v.ttc)||num(v.totalDoc);if(!(ttc>0))return'vide';const n={id:newId(),marchand:nom,d,ttc,tva:v.tva,cat:'Autre',at};await ndfCol().doc(n.id).set(n);return'ndf'}
  const fid=await bSupplier(nom,ville);
- if(v.type==='bl'){const l=v.lignes.filter(r=>r.p&&num(r.qb)>0);if(!l.length)return'vide';const bl={id:newId(),f:fid,fn:nom,d,num:v.num||'',lignes:l.map(r=>({p:r.p.trim(),u:r.u,qb:num(r.qb),prix:num(r.prix)||null})),at};await blCol().doc(bl.id).set(bl);return'bl'}
+ if(v.type==='bl'){const l=v.lignes.filter(r=>r.p&&num(r.qb)>0);if(!l.length)return'vide';const bl={id:newId(),f:fid,fn:nom,d,num:v.num||'',lignes:l.map(r=>({p:r.p.trim(),u:r.u,qb:num(r.qb),prix:num(r.prix)||null})),at};await blCol().doc(bl.id).set(bl);if(Date.now()-(Date.parse(d)||0)<5*864e5)blStock(bl);return'bl'}
  const l=v.lignes.filter(r=>r.p&&r.prix>0);if(!l.length)return'vide';
  const tot=num(v.totalDoc);
  if([...(facs||[]),...bFac].some(f=>f.f===fid&&((v.num&&f.num&&norm(f.num)===norm(v.num))||(f.d===d&&tot>0&&Math.abs((num(f.totalDoc)||num(f.total))-tot)<0.01))))return'doublon';
@@ -1976,7 +1982,7 @@ function renderMois(){
  const hzC=hz.reduce((a,{p})=>a+(num(p.qb)||0)*(p.prix-p._prev.prix),0),ecL=D.fs.reduce((a,f)=>a+(f.statut==='ecarts'?num(f.ecarts):0),0),avM=(lits||[]).filter(l=>l.statut==='avoir'&&(l.maj||0)>=s0&&(l.maj||0)<s1).reduce((a,l)=>a+(l.avoir||0),0);
  D.by.forEach(g=>g.bl=blCompare(g.f,moK));const blT=D.by.reduce((a,g)=>a+(g.bl?g.bl.trop:0),0);
  const recs=D.by.map(g=>({g,r:reconcile(g)})),okN=recs.filter(x=>x.r&&Math.abs(x.r.ec)<0.05&&!x.r.miss.length).length,todo=D.by.length-okN;
- K.innerHTML=[[eur(achats),`d'achats HT · ${pl(D.fs.length,'facture')}`],[eur(hzC),`de hausses (${pl(hz.length,'hausse')})`],[eur(ecL+blT),'facturés mais pas livrés'],[eur(avM),'d\'avoirs reçus'],[eur((ndfs||[]).filter(n=>(n.d||'').slice(0,7)===moK).reduce((a,n)=>a+num(n.ttc),0)),'de notes de frais TTC'],[`${okN}/${D.by.length}`,'fournisseurs rapprochés']].map(([v,t])=>`<div><b>${v}</b><small>${t}</small></div>`).join('');
+ K.innerHTML=[[eur(achats),`d'achats HT · ${pl(D.fs.length,'facture')}`],[eur(hzC),`de hausses (${pl(hz.length,'hausse')})`],[eur(ecL+blT),'facturés en trop (non livrés ou au-dessus du prix du BL)'],[eur(avM),'d\'avoirs reçus'],[eur((ndfs||[]).filter(n=>(n.d||'').slice(0,7)===moK).reduce((a,n)=>a+num(n.ttc),0)),'de notes de frais TTC'],[`${okN}/${D.by.length}`,'fournisseurs rapprochés']].map(([v,t])=>`<div><b>${v}</b><small>${t}</small></div>`).join('');
  if(!D.by.length){B.innerHTML='<div class="empty">Aucune facture sur ce mois.</div>';return}
  B.innerHTML=`<div class="panel" style="margin-top:14px"><h2>Rapprochement avec les relevés fournisseurs</h2><p class="hint">En fin de mois, chaque fournisseur t'envoie un relevé. Saisis son total ou photographie-le : Brigade le compare aux factures que tu as enregistrées et te signale ce qui manque.</p>
  ${recs.map(({g,r})=>{const st=!g.rel||g.rel.total==null?'<span class="tg warn">Relevé à saisir</span>':Math.abs(r.ec)<0.05&&!r.miss.length?'<span class="tg ok">Rapproché</span>':`<span class="tg bad">Écart ${r.ec>0?'+':''}${eur(r.ec)}</span>`,o=moOpen===g.f;
@@ -1987,14 +1993,14 @@ function renderMois(){
   <button class="btn sm ${g.rel&&g.rel.total!=null?'':'main'}" data-mo="${esc(g.f)}">${o?'Fermer':g.rel&&g.rel.total!=null?'Détail':'Rapprocher'}</button></div>
   ${o?`<div class="claim" style="margin:0 0 12px"><div class="two"><div><label class="f" for="rlTot">Total HT du relevé</label><input id="rlTot" type="number" step="0.01" min="0" value="${g.rel&&g.rel.total!=null?esc(g.rel.total):''}"></div><div style="align-self:end"><label class="btn sm" id="rlPhotoBtn">Photo du relevé<input type="file" id="rlPhoto" accept="image/*,application/pdf" class="sr"></label></div></div>
    <div class="row" style="margin-top:10px"><button class="btn herb sm" data-rlsave="${esc(g.f)}">Enregistrer</button><span class="status" id="rlSt"></span></div>
-   ${g.bl?`<h3 style="margin:14px 0 0;font-size:17px">Bons de livraison ↔ factures</h3>${g.bl.bad.length?`<p class="note alert" style="margin-top:6px">${g.bl.trop?`<b>${eur(g.bl.trop)} facturés mais non livrés.</b> `:''}${esc(g.bl.bad.map(o=>o.p).join(', '))} : quantités différentes entre livraison et facture.</p>${g.bl.trop>0.005?`<button class="btn sm main" data-blavoir="${esc(g.f)}">Demander un avoir de ${eur(g.bl.trop)}</button>`:''}`:''}${blTable(g.bl)}`:''}
+   ${g.bl?`<h3 style="margin:14px 0 0;font-size:17px">Bons de livraison ↔ factures</h3>${g.bl.bad.length?`<p class="note alert" style="margin-top:6px">${g.bl.trop?`<b>${eur(g.bl.trop)} facturés en trop</b>${g.bl.prixTrop?` (dont ${eur(g.bl.prixTrop)} de prix au-dessus du BL)`:''}. `:''}${esc(g.bl.bad.map(o=>o.p).join(', '))} : quantités ou prix différents entre livraison et facture.</p>${g.bl.trop>0.005?`<button class="btn sm main" data-blavoir="${esc(g.f)}">Demander un avoir de ${eur(g.bl.trop)}</button>`:''}`:''}${blTable(g.bl)}`:''}
    <h3 style="margin:14px 0 0;font-size:17px">Factures du mois</h3>
    <table class="mt" style="min-width:0;margin-top:10px"><thead><tr><th>Facture</th><th class="num">Montant HT</th><th>Livraison</th></tr></thead><tbody>${g.l.map(f=>`<tr><td>${dfr(Date.parse(f.d)||f.at)}${f.num?'<span class="pu">n° '+esc(f.num)+'</span>':''}</td><td class="num">${eur(num(f.totalDoc)||num(f.total))}</td><td>${f.statut==='conforme'?'conforme':f.statut==='ecarts'?'écarts '+eur(f.ecarts||0):'à pointer'}</td></tr>`).join('')||'<tr><td colspan="3" class="meta">Aucune facture enregistrée ce mois-ci.</td></tr>'}</tbody></table>
    ${r?`${r.miss.length?`<p class="note alert"><b>Sur le relevé mais absentes de Brigade :</b> ${r.miss.map(x=>`${x.date?esc(x.date)+' ':''}${x.numero?'n° '+esc(x.numero)+' ':''}(${eur(num(x.montant))})`).join(', ')}. Scanne ces factures ou demande-les au fournisseur.</p>`:''}${r.extra.length?`<p class="note warn"><b>Enregistrées dans Brigade mais absentes du relevé :</b> ${r.extra.map(f=>dfr(Date.parse(f.d)||f.at)+' ('+eur(num(f.totalDoc)||num(f.total))+')').join(', ')}.</p>`:''}${Math.abs(r.ec)>=0.05?`<p class="note ${r.ec>0?'alert':''}">Le relevé ${r.ec>0?'dépasse':'est inférieur à'} tes factures de <b>${eur(Math.abs(r.ec))}</b>.${r.ec>0?' Vérifie qu\'aucune facture ne manque et que tes avoirs ont bien été déduits.':''}</p>`:'<p class="note">Le total du relevé correspond à tes factures.</p>'}`:''}</div>`:''}`}).join('')}</div>`;
 }
 $('#moPrev').onclick=()=>{const [y,m]=moK.split('-').map(Number),d=new Date(y,m-2,1);moK=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');moOpen=null;renderMois()};
 $('#moNext').onclick=()=>{const [y,m]=moK.split('-').map(Number),d=new Date(y,m,1);moK=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');moOpen=null;renderMois()};
-$('#moBody').addEventListener('click',async e=>{const ba=e.target.closest('[data-blavoir]');if(ba){const f=ba.dataset.blavoir,c=blCompare(f,moK);if(c)askAvoir({f,fn:fName(f),motif:'Facturé non livré',montant:c.trop,dFac:'',detail:'Factures de '+mLong(moK)+' :\n'+c.rows.filter(o=>o.mt>0).map(o=>`${o.p} : livré ${qfmt(o.liv,o.u)}, facturé ${qfmt(o.fact,o.u)} (${eur(o.mt)})`).join('\n')});return}const b=e.target.closest('[data-mo]');if(b){moOpen=moOpen===b.dataset.mo?null:b.dataset.mo;renderMois();return}
+$('#moBody').addEventListener('click',async e=>{const ba=e.target.closest('[data-blavoir]');if(ba){const f=ba.dataset.blavoir,c=blCompare(f,moK);if(c)askAvoir({f,fn:fName(f),motif:c.prixTrop>=c.trop-0.005?'Erreur de facturation':'Facturé non livré',montant:c.trop,dFac:'',detail:'Factures de '+mLong(moK)+' :\n'+c.rows.filter(o=>o.mt>0||o.pm>0).map(o=>[o.mt>0?`${o.p} : livré ${qfmt(o.liv,o.u)}, facturé ${qfmt(o.fact,o.u)} (${eur(o.mt)})`:'',o.pm>0?`${o.p} : prix du BL ${pu2(o.pBL,o.u)}, facturé ${pu2(o.pF,o.u)} (${eur(o.pm)})`:''].filter(Boolean).join('\n')).join('\n')});return}const b=e.target.closest('[data-mo]');if(b){moOpen=moOpen===b.dataset.mo?null:b.dataset.mo;renderMois();return}
  const s=e.target.closest('[data-rlsave]');if(s&&!busy){busy=true;const f=s.dataset.rlsave,id=f.replace(/[^A-Za-z0-9_.-]/g,'')+'_'+moK,cur=rels[f+'_'+moK]||{};
   try{const v={...cur,f,mois:moK,total:$('#rlTot').value===''?null:num($('#rlTot').value),at:Date.now()};rels[f+'_'+moK]=v;await relCol().doc(id).set(v);renderMois()}catch(err){$('#rlSt').className='status bad';$('#rlSt').textContent=errMsg(err)}finally{busy=false}}});
 $('#moBody').addEventListener('change',async e=>{if(e.target.id!=='rlPhoto')return;const file=e.target.files[0];e.target.value='';if(!file||!moOpen)return;const st=$('#rlSt');
@@ -2040,7 +2046,7 @@ function showOnboarding(){return;$('#onbList').innerHTML=chooserHTML(MODS.filter
 
 /* ---------- Navigation ---------- */
 const VIEWS=['accueil','commandes','factures','prix','fournisseurs','mois','inventaire','mercuriale','atelier','fiches','saisons','carte','communaute','reglages'],GROUP={atelier:'fiches',communaute:'saisons'};
-function route(){const h0=location.hash.slice(1),h=h0==='marge'?'inventaire':h0,v=VIEWS.includes(h)?h:'accueil',g=GROUP[v]||v;
+function route(){const h0=location.hash.slice(1),h=h0==='marge'||h0==='stock'?'inventaire':h0,v=VIEWS.includes(h)?h:'accueil',g=GROUP[v]||v;
  VIEWS.forEach(x=>$('#v-'+x).classList.toggle('on',x===v));
  document.querySelectorAll('nav a').forEach(a=>{if(a.getAttribute('href')==='#'+g)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  $('#segFiches').hidden=g!=='fiches';$('#segSaison').hidden=g!=='saisons';
@@ -2192,6 +2198,7 @@ tr.grp td{font:700 19px Archivo,Inter,sans-serif;color:var(--wine);border-bottom
   </div>
   <nav role="tablist">
     <button id="t-compter" role="tab" aria-selected="true">Compter</button>
+    <button id="t-stock" role="tab" aria-selected="false">Stock</button>
     <button id="t-ecarts" role="tab" aria-selected="false">Écarts</button>
     <button id="t-hist" role="tab" aria-selected="false">Historique</button>
     <button id="t-merc" role="tab" aria-selected="false">Mercuriale</button>
@@ -2205,6 +2212,7 @@ tr.grp td{font:700 19px Archivo,Inter,sans-serif;color:var(--wine);border-bottom
       <div id="clist"></div>
     </div>
   </section>
+  <section id="v-stock" hidden></section>
   <section id="v-ecarts" hidden></section>
   <section id="v-hist" hidden></section>
   <section id="v-marge" hidden></section>
@@ -2259,7 +2267,7 @@ const val=m=>lines(m).reduce((a,[,v])=>a+v.q*v.prix,0);
 const locked=m=>(S.inv[m]||{}).statut==='validé';
 const P=id=>S.prods[id]||{id,nom:'Produit supprimé',unite:'',cat:'Divers'};
 function putProd(p){S.prods={...S.prods,[p.id]:p};saveLocal();if(db){const c=JSON.parse(JSON.stringify(p));enq('p'+p.id,()=>db.doc(PP+'/produits/'+p.id).set(c))}}
-function delProd(id){const o={...S.prods};delete o[id];S.prods=o;saveLocal();if(db)enq('p'+id,()=>db.doc(PP+'/produits/'+id).delete())}
+function delProd(id){const dp=S.prods[id];if(dp&&dp.lien&&dp.lien.k)ignoreKey(dp.lien.k);const o={...S.prods};delete o[id];S.prods=o;saveLocal();if(db)enq('p'+id,()=>db.doc(PP+'/produits/'+id).delete())}
 const ZONES=['Général','Cave','Bar','Cuisine','Chambre froide','Réserve','Terrasse','Salle'];
 let zone='Général';try{zone=localStorage.getItem('inv-zone')||'Général'}catch(e){}
 function fixLine(v){if(!v||!v.parts)return v;return{...v,q:Math.round(Object.values(v.parts).reduce((a,b)=>a+(+b||0),0)*1000)/1000}}
@@ -2785,16 +2793,128 @@ function renderMarge(){
     ventes={...(ventes||{}),['m'+m]:doc};await enq('vm'+m,()=>db.doc(PP+'/ventes/m'+m).set(doc));cMsg='Chiffre d’affaires de '+lab(m)+' enregistré.';cMsgK='ok';renderMarge()};
 }
 
+/* ---------- MARGE+ : mercuriale automatique + stock théorique valorisé ---------- */
+/* Les bons de livraison font foi : une livraison = une entrée en stock. Une facture compte comme entrée
+   seulement si aucun BL de ce fournisseur n'a été saisi ce mois-là (sinon on compterait deux fois). */
+let blsI=null,fichesI=null,mvts={},regl=null,vDep=null,vDepT='',vDepBusy=false,stQ='',stOnly='';
+const RG=()=>PP+'/reglages';
+/* une ligne de BL ou de facture (produit, unité de base kg|L|pièce) → article de la mercuriale */
+function prodIndex(){const ps=Object.values(S.prods).filter(p=>!p.ex),byK=new Map();ps.forEach(p=>{if(p.lien&&p.lien.k)byK.set(p.lien.k,p)});
+  const cache=new Map();
+  return(p,u)=>{const k=keyOf(p,u);if(cache.has(k))return cache.get(k);let r=byK.get(k)||null;
+    if(!r){let bs=0;ps.forEach(x=>{const xu=x.lien?x.lien.k.split('|').pop():baseU(x.unite);if(xu!==u)return;const s=Math.min(score(x.nom,p),score(p,x.nom));if(s>bs){bs=s;r=x}});if(bs<.75)r=null}
+    cache.set(k,r);return r}}
+/* quantité exprimée dans l'unité de l'article (ex. 12 L facturés, 1 bidon = 6 L → 2 bidons) */
+function toProd(p,q,u){if(!p)return null;if(p.lien&&p.lien.k.split('|').pop()===u)return q/(+p.lien.f||1);if(baseU(p.unite)===u)return q;return null}
+/* 1. chaque produit acheté (facture ou BL) devient un article de la mercuriale, sans rien faire */
+let autoBusy=false;
+function autoMerc(){
+  if(!db||!uid||!live||buys==null||blsI==null||regl==null||autoBusy)return;autoBusy=true;
+  try{const G=groups(),find=prodIndex(),ign=new Set(regl.ignores||[]),neu=[];
+    const cand=new Map();Object.values(G).forEach(g=>cand.set(g.k,{p:g.p,u:g.u,c:g.c,prix:g.x.prix,f:g.x.f,d:g.x.d,at:g.x.at||0}));
+    (blsI||[]).forEach(b=>(b.lignes||[]).forEach(l=>{if(!l.p||!BU.includes(l.u))return;const k=keyOf(l.p,l.u),o=cand.get(k),t=Date.parse(b.d)||b.at||0;
+      if(!o)cand.set(k,{p:l.p,u:l.u,c:'',prix:+l.prix||0,f:b.f,d:b.d,at:t});else if(!(o.prix>0)&&+l.prix>0)o.prix=+l.prix}));
+    cand.forEach((c,k)=>{if(ign.has(k)||find(c.p,c.u))return;const fo=fours[c.f];
+      const p={id:'a-'+slugB(k).slice(0,70),nom:c.p,unite:c.u,prix:Math.round((+c.prix||0)*1000)/1000,cat:CATBACK[c.c]||guessCatI(c.p),lien:{k,f:1},auto:true,srcAt:c.at,srcD:c.d};
+      if(fo&&fo.nom)p.fournisseur=String(fo.nom);if(S.prods[p.id])return;putProd(p);neu.push(p.nom)});
+    if(neu.length){toast(neu.length===1?'Mercuriale : « '+neu[0]+' » ajouté depuis tes factures et BL':'Mercuriale : '+neu.length+' produits ajoutés depuis tes factures et BL');renderAll()}
+  }finally{autoBusy=false}}
+const RXCAT=[['Boissons',/\b(vin|biere|eau|jus|soda|sirop|coca|limonade|tonic|cafe|the|whisky|rhum|vodka|gin|champagne|cidre|pastis)\b/],['Crèmerie',/\b(lait|creme|beurre|fromage|oeuf|oeufs|yaourt|mozzarella|parmesan|comte|emmental|chevre)\b/],['Boucherie-charcuterie',/\b(boeuf|veau|porc|agneau|volaille|poulet|canard|jambon|lard|saucisse|viande|bavette|entrecote|steak|hache|magret)\b/],['Marée',/\b(poisson|saumon|cabillaud|bar|dorade|thon|crevette|moule|huitre|merlu|truite|calamar|poulpe)\b/],['Fruits et légumes',/\b(legume|fruit|salade|tomate|pomme|carotte|oignon|ail|echalote|courge|poireau|chou|persil|citron|orange|fraise|champignon|aubergine|courgette|poivron|epinard|haricot|radis)\b/],['Surgelés',/surgel|congel/]];
+const guessCatI=n=>{const s=nB(n);const c=RXCAT.find(([,r])=>r.test(s));return c?c[0]:'Épicerie'};
+/* un article supprimé de la mercuriale ne revient plus tout seul */
+function ignoreKey(k){if(!k||!db)return;const l=[...new Set([...((regl&&regl.ignores)||[]),k])].slice(-500);regl={...(regl||{}),ignores:l};enq('rg',()=>db.doc(RG()+'/auto').set({ignores:l}))}
+
+/* 2. stock théorique = dernier inventaire validé + entrées (BL, factures) − sorties (ventes × fiches techniques) − pertes */
+function depart(){const ms=Object.keys(S.inv).filter(m=>locked(m)).sort();const m=ms[ms.length-1];
+  if(!m)return{m:null,t:new Date(new Date().getFullYear(),new Date().getMonth(),1).getTime(),L:{}};
+  const inv=S.inv[m];return{m,t:Date.parse(inv.le)||new Date(+m.slice(0,4),+m.slice(5,7),0,23).getTime(),L:inv.lignes||{}}}
+const dayT=d=>{const t=Date.parse(d);return isFinite(t)?t+12*36e5:0};  /* une date sans heure = midi */
+function entrees(t0){const find=prodIndex(),out=new Map(),skip=[];
+  const add=(p,u,q,prix,src,d,ref)=>{const x=find(p,u);const qq=toProd(x,q,u);if(!x||qq==null){skip.push({p,u,q,src});return}
+    const o=out.get(x.id)||{q:0,v:0,n:[],prix:null};o.q+=qq;o.n.push({src,d,q:qq,ref});if(prix>0){o.prix=prix*(x.lien&&x.lien.k.endsWith('|'+u)?(+x.lien.f||1):1)}out.set(x.id,o)};
+  const blMois=new Set();(blsI||[]).forEach(b=>blMois.add(b.f+'|'+String(b.d||'').slice(0,7)));
+  (blsI||[]).forEach(b=>{const t=dayT(b.d)||b.at||0;if(t<=t0)return;(b.lignes||[]).forEach(l=>add(l.p,l.u,+l.qb||0,+l.prix||0,'BL'+(b.num?' '+b.num:''),b.d,b.fn))});
+  (facsM||[]).forEach(f=>{const t=dayT(f.d)||f.at||0;if(t<=t0||blMois.has(f.f+'|'+String(f.d||'').slice(0,7)))return;
+    const L=f.livraison&&f.livraison.lignes?f.livraison.lignes.map(l=>({p:l.p,u:l.u,qb:+l.recu||0,prix:+l.prix||0})).concat((f.livraison.extra||[]).map(l=>({p:l.p,u:l.u,qb:+l.qte||0,prix:0}))):(f.lignes||[]);
+    L.forEach(l=>add(l.p,l.u,+l.qb||0,+l.prix||0,'Facture'+(f.num?' '+f.num:''),f.d,f.fn))});
+  return{out,skip}}
+/* ventes de la caisse depuis le départ, transformées en ingrédients par les fiches techniques */
+async function chargerVentes(t0){const k=String(t0);if(vDepBusy||(vDepT===k&&vDep&&Date.now()-vDep.at<120000))return;vDepBusy=true;
+  try{const sv=window.claude?await window.claude.use('caisse'):null;const r=sv?await sv.ventesDepuis(new Date(t0).toISOString()):null;vDep={rows:Array.isArray(r)?r:[],at:Date.now(),ok:!!sv};vDepT=k}
+  catch(e){console.warn(e);vDep={rows:[],at:Date.now(),ok:false,err:e&&e.message};vDepT=k}finally{vDepBusy=false}if(tab==='stock')renderStock()}
+function sorties(){const out=new Map(),find=prodIndex(),sansFiche=[],ingLibres=new Map();
+  const F=(fichesI||[]).filter(f=>f&&f.nom&&(f.ingredients||[]).length),fiche=lib=>{let best=null,bs=0;F.forEach(f=>{const s=Math.min(score(f.nom,lib),score(lib,f.nom));if(nB(f.nom)===nB(lib)){bs=2;best=f}else if(s>bs){bs=s;best=f}});return bs>=.8?best:null};
+  const ps=Object.values(S.prods).filter(p=>!p.ex);
+  ((vDep&&vDep.rows)||[]).forEach(v=>{const q=+v.q||0;if(!q)return;const f=fiche(v.p);
+    if(!f){const d=ps.find(p=>nB(p.nom)===nB(v.p));if(d){const o=out.get(d.id)||{q:0,n:[]};o.q+=q;o.n.push({p:v.p,q});out.set(d.id,o)}else sansFiche.push(v);return}
+    const por=Math.max(1,+f.portions||1);(f.ingredients||[]).forEach(i=>{if(!i.nom||!(+i.qte>0))return;const u=i.unite==='g'||i.unite==='kg'?'kg':i.unite==='pièce'?'pièce':'L';
+      const per=baseQ(+i.qte,i.unite)/por,x=find(i.nom,u),qq=toProd(x,per*q,u);
+      if(!x||qq==null){const o=ingLibres.get(nB(i.nom))||{nom:i.nom,plats:new Set()};o.plats.add(f.nom);ingLibres.set(nB(i.nom),o);return}
+      const o=out.get(x.id)||{q:0,n:[]};o.q+=qq;o.n.push({p:v.p,q:Math.round(qq*1000)/1000});out.set(x.id,o)})});
+  return{out,sansFiche,ingLibres:[...ingLibres.values()]}}
+function pertes(t0){const out=new Map();Object.values(mvts).forEach(m=>{if(!m||!m.pid||(Date.parse(m.d)||m.at||0)<=t0)return;const o=out.get(m.pid)||{q:0,n:[]};o.q+=+m.q||0;o.n.push(m);out.set(m.pid,o)});return out}
+function stockTheo(){const D=depart(),E=entrees(D.t),Sx=sorties(),Px=pertes(D.t),cm=mois,Lc=(S.inv[cm]&&!locked(cm))?(S.inv[cm].lignes||{}):{};
+  const rows=Object.values(S.prods).filter(p=>!p.ex).map(p=>{const l0=D.L[p.id],q0=l0&&isFinite(l0.q)?+l0.q:0,e=E.out.get(p.id),s=Sx.out.get(p.id),pe=Px.get(p.id);
+    const q=q0+(e?e.q:0)-(s?s.q:0)+(pe?pe.q:0),prix=+p.prix||0,c=Lc[p.id];
+    return{p,q0,e:e?e.q:0,s:s?s.q:0,pe:pe?pe.q:0,q:Math.round(q*1000)/1000,v:q*prix,prix,mini:+p.mini||0,cpt:c&&isFinite(c.q)?+c.q:null,det:{e,s,pe}}})
+   .filter(r=>r.q0||r.e||r.s||r.pe||r.mini||r.cpt!=null);
+  return{D,rows,skip:E.skip,sansFiche:Sx.sansFiche,ingLibres:Sx.ingLibres}}
+const baseQ=(q,u)=>({g:q/1000,kg:q,ml:q/1000,cl:q/100,L:q})[u]??q;
+const q3=x=>(Math.round(x*1000)/1000).toLocaleString('fr-FR');
+function renderStock(){const el=$('#v-stock');if(!el)return;
+  if(!db||!uid){el.innerHTML='<p class="note">Connecte-toi pour voir ton stock théorique.</p>';return}
+  const D=depart();if(vDepT!==String(D.t)||!vDep||Date.now()-vDep.at>120000)chargerVentes(D.t);
+  const T=stockTheo(),rows=T.rows.sort((a,b)=>cmpP(a.p,b.p)),tot=rows.reduce((a,r)=>a+Math.max(0,r.v),0);
+  const neg=rows.filter(r=>r.q<-1e-6),bas=rows.filter(r=>r.mini>0&&r.q<r.mini),ecs=rows.filter(r=>r.cpt!=null),ecV=ecs.reduce((a,r)=>a+(r.cpt-r.q)*r.prix,0);
+  const qf=nB(stQ),list=rows.filter(r=>(!qf||nB(r.p.nom+' '+r.p.cat).includes(qf))&&(stOnly!=='bas'||(r.mini>0&&r.q<r.mini))&&(stOnly!=='neg'||r.q<-1e-6));
+  let g='';
+  el.innerHTML=`<div class="head"><h2 class="sec">Stock théorique</h2><span class="hint" style="margin:0">${D.m?'Depuis l’inventaire validé de '+esc(lab(D.m))+' ('+new Date(D.t).toLocaleDateString('fr-FR')+')':'Pas encore d’inventaire validé : départ à zéro le 1er du mois'}</span></div>
+   <div class="figs"><div><small>Valeur du stock</small><b>${eur(tot)}</b></div><div><small>Articles en stock</small><b>${rows.filter(r=>r.q>1e-6).length}</b></div>
+    <div><small>Sous le minimum</small><b class="${bas.length?'up':''}">${bas.length}</b></div><div><small>Stock négatif</small><b class="${neg.length?'up':''}">${neg.length}</b></div>
+    ${ecs.length?`<div><small>Écart compté / théorique</small><b class="${ecV<0?'up':'down'}">${ecV>0?'+':''}${eur(ecV)}</b></div>`:''}</div>
+   ${!D.m?'<p class="note">Valide un premier inventaire (onglet Compter) : il sert de point de départ. Ensuite tout se calcule seul : chaque BL ou facture ajoute, chaque vente de la caisse retire les ingrédients de sa fiche technique, chaque perte déclarée retire.</p>':''}
+   ${vDep&&!vDep.ok?'<p class="note">Ventes de la caisse non disponibles'+(vDep.err?' ('+esc(vDep.err)+')':'')+' : exécute <b>supabase/brigade_v3.sql</b> dans Supabase. En attendant, seules les entrées et les pertes comptent.</p>':''}
+   ${T.sansFiche.length?`<details><summary>${T.sansFiche.length} plat${T.sansFiche.length>1?'s':''} vendu${T.sansFiche.length>1?'s':''} sans fiche technique (pas déduits du stock)</summary><p class="hint">${esc(T.sansFiche.slice(0,40).map(v=>v.p+' ×'+q3(+v.q)).join(', '))}</p><p class="ex">Crée leur fiche dans Food cost › Créer une fiche, avec le même nom que dans la caisse.</p></details>`:''}
+   ${T.ingLibres.length?`<details><summary>${T.ingLibres.length} ingrédient${T.ingLibres.length>1?'s':''} des fiches sans article dans la mercuriale</summary><p class="hint">${esc(T.ingLibres.slice(0,40).map(i=>i.nom+' ('+[...i.plats].slice(0,3).join(', ')+')').join(' · '))}</p><p class="ex">Donne à l’ingrédient le même nom qu’à l’article, ou crée l’article dans la Mercuriale.</p></details>`:''}
+   ${T.skip.length?`<details><summary>${T.skip.length} ligne${T.skip.length>1?'s':''} de BL ou facture non reliée${T.skip.length>1?'s':''}</summary><p class="hint">${esc([...new Set(T.skip.map(s=>s.p+' ('+s.u+')'))].slice(0,40).join(', '))}</p><p class="ex">Unité différente de l’article : ouvre l’article dans la Mercuriale et indique l’équivalence (ex. 1 carton = 6 pièces).</p></details>`:''}
+   <div class="card" style="margin:14px 0"><b>Déclarer une perte ou un ajustement</b><p class="hint" style="margin:2px 0 8px">Casse, périmé, repas du personnel, offert hors caisse… Une quantité négative retire du stock.</p>
+    <div class="g2"><div><label for="pe_p">Article</label><select id="pe_p"><option value="">Choisir…</option>${Object.values(S.prods).filter(p=>!p.ex).sort(cmpP).map(p=>`<option value="${esc(p.id)}">${esc(p.nom)} (${esc(p.unite)})</option>`).join('')}</select></div>
+    <div><label for="pe_q">Quantité</label><input id="pe_q" inputmode="decimal" placeholder="-1,5"></div></div>
+    <label for="pe_m">Motif</label><select id="pe_m"><option>Perte / casse</option><option>Périmé</option><option>Repas du personnel</option><option>Offert hors caisse</option><option>Ajustement</option></select>
+    <button class="btn main sm" id="pe_ok" style="margin-top:10px">Enregistrer</button></div>
+   <div class="head"><input id="st_q" placeholder="Filtrer un article ou une catégorie" value="${esc(stQ)}" autocomplete="off" style="max-width:340px">
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" data-so=""${!stOnly?' aria-pressed="true" style="background:var(--ink);color:var(--bg)"':''}>Tout</button><button class="btn sm" data-so="bas"${stOnly==='bas'?' style="background:var(--ink);color:var(--bg)"':''}>À commander (${bas.length})</button><button class="btn sm" data-so="neg"${stOnly==='neg'?' style="background:var(--ink);color:var(--bg)"':''}>Négatifs (${neg.length})</button><button class="btn sm" id="st_x">Exporter</button></div></div>
+   <div class="scroll"><table><thead><tr><th>Article</th><th>Départ</th><th>Entrées</th><th>Ventes</th><th>Pertes</th><th>Théorique</th><th>Valeur</th><th>Mini</th>${ecs.length?'<th>Compté</th>':''}</tr></thead><tbody>
+   ${list.map(r=>{const h=grpOf(r.p)!==g?`<tr class="grp"><td colspan="${ecs.length?9:8}">${esc(g=grpOf(r.p))}</td></tr>`:'';const low=r.mini>0&&r.q<r.mini;
+     return h+`<tr><td><b>${esc(r.p.nom)}</b><br><small class="hint">${esc(r.p.unite)} · ${eur(r.prix)}${r.p.auto?' · <span class="lk">ajouté depuis tes achats</span>':''}</small>${r.det.e?`<br><small class="hint">${esc(r.det.e.n.slice(-3).map(n=>n.src+' '+dfr(n.d)+' +'+q3(n.q)).join(' · '))}</small>`:''}</td>
+      <td>${q3(r.q0)}</td><td>${r.e?'+'+q3(r.e):'—'}</td><td>${r.s?'−'+q3(r.s):'—'}</td><td>${r.pe?q3(r.pe):'—'}</td>
+      <td><b class="${r.q<-1e-6||low?'up':''}">${q3(r.q)}</b>${low?'<br><small class="up">à commander</small>':''}</td><td>${eur(Math.max(0,r.v))}</td>
+      <td><input class="p" data-mini="${esc(r.p.id)}" inputmode="decimal" value="${r.mini?esc(String(r.mini).replace('.',',')):''}" placeholder="—" aria-label="Stock minimum de ${esc(r.p.nom)}" style="width:5em"></td>
+      ${ecs.length?`<td>${r.cpt==null?'—':`${q3(r.cpt)}<br><small class="${r.cpt<r.q?'up':'down'}">${r.cpt-r.q>0?'+':''}${q3(r.cpt-r.q)} · ${eur((r.cpt-r.q)*r.prix)}</small>`}</td>`:''}</tr>`}).join('')||`<tr><td colspan="9">Rien à afficher.</td></tr>`}
+   </tbody></table></div>
+   <p class="ex">Théorique = inventaire de départ + livraisons (BL, ou facture quand il n’y a pas de BL de ce fournisseur ce mois-là) − ventes de la caisse passées par les fiches techniques − pertes. Valeur au dernier prix d’achat. « Compté » compare avec l’inventaire en cours de ${esc(lab(mois))} : l’écart, c’est la démarque (perte, vol, portion trop généreuse, oubli de saisie).</p>`;
+  const qi=$('#st_q');qi.oninput=()=>{stQ=qi.value;const pos=qi.selectionStart;renderStock();const n=$('#st_q');n.focus();n.setSelectionRange(pos,pos)};
+  el.querySelectorAll('[data-so]').forEach(b=>b.onclick=()=>{stOnly=b.dataset.so;renderStock()});
+  el.querySelectorAll('[data-mini]').forEach(i=>i.onchange=()=>{const p=S.prods[i.dataset.mini],x=i.value.trim()===''?0:pnum(i.value);if(!p||!isFinite(x)||x<0){toast('Minimum invalide');return}putProd({...p,mini:x});toast('Minimum enregistré');renderStock()});
+  $('#pe_ok').onclick=()=>{const pid=$('#pe_p').value,q=pnum($('#pe_q').value);if(!pid||!isFinite(q)||!q){toast('Choisis un article et une quantité');return}
+    const m={id:newId(),pid,q:q>0&&/Perte|Périmé|Repas|Offert/.test($('#pe_m').value)?-q:q,motif:$('#pe_m').value,d:new Date().toISOString(),at:Date.now()};
+    mvts={...mvts,[m.id]:m};enq('mv'+m.id,()=>db.doc(PP+'/mouvements/'+m.id).set(m));toast('Enregistré : '+P(pid).nom+' '+q3(m.q));renderStock()};
+  $('#st_x').onclick=()=>{const L=[['Article','Catégorie','Unité','Départ','Entrées','Ventes','Pertes','Théorique','Prix HT','Valeur','Minimum']].concat(rows.map(r=>[r.p.nom,r.p.cat||'',r.p.unite,r.q0,r.e,-r.s,r.pe,r.q,r.prix,Math.round(r.v*100)/100,r.mini||'']));
+    const csv='﻿'+L.map(l=>l.map(v=>typeof v==='number'?String(Math.round(v*1000)/1000).replace('.',','):'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\r\n');
+    const a=Object.assign(document.createElement('a'),{href:URL.createObjectURL(new Blob([csv],{type:'text/csv'})),download:'stock-theorique-'+today()+'.csv'});document.body.appendChild(a);a.click();a.remove()};
+}
+
 /* ---------- navigation ---------- */
-const TABS=['compter','ecarts','hist','merc','marge'];
+const TABS=['compter','stock','ecarts','hist','merc','marge'];
 function renderAll(){
   $('#mLab').textContent=lab(mois);
   TABS.forEach(t=>{$('#t-'+t).setAttribute('aria-selected',t===tab);$('#v-'+t).hidden=t!==tab});
   if(tab==='compter')renderCount();if(tab==='ecarts')renderEcarts();if(tab==='hist')renderHist();
   if(tab==='merc'&&!root.activeElement?.matches('#v-merc input,#v-merc textarea,#v-merc select'))renderMerc();
   if(tab==='marge'&&!root.activeElement?.matches('#v-marge input'))renderMarge();
+  if(tab==='stock'&&!root.activeElement?.matches('#v-stock input,#v-stock select'))renderStock();
 }
-const hashTab=()=>{if(location.hash==='#marge'){tab='marge';renderAll()}};addEventListener('hashchange',hashTab);hashTab();
+const hashTab=()=>{if(location.hash==='#marge'){tab='marge';renderAll()}if(location.hash==='#stock'){tab='stock';renderAll()}};addEventListener('hashchange',hashTab);hashTab();
 {const hf=document.getElementById('cImport');if(hf)hf.onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;location.hash='marge';importCaisse(f)}}
 TABS.forEach(t=>$('#t-'+t).onclick=()=>{tab=t;renderAll()});
 $('#mPrev').onclick=()=>{mois=shift(mois,-1);cur=null;step='start';renderAll();renderScan()};
@@ -2813,15 +2933,19 @@ async function boot(){
   PP='data/users/'+uid+'/inventaire';
   db=d;S.prods={};S.inv={};renderAll();
   let got=0;const timer=setTimeout(()=>{if(got<2)$('#sub').textContent='Données pas encore joignables, réessaie dans un instant'},10000);
-  const ok=()=>{if(++got===2){clearTimeout(timer);live=true;setSub();syncFromFactures()}};
+  const ok=()=>{if(++got===2){clearTimeout(timer);live=true;setSub();syncFromFactures();autoMerc()}};
   const fail=e=>{console.warn(e);clearTimeout(timer);$('#sub').textContent='Connexion aux données perdue : recharge la page'};
   let f1=1,f2=1;
   db.collection(PP+'/produits').onSnapshot(s=>{const o={};s.docs.forEach(x=>{o[x.id]={...x.data(),id:x.id}});S.prods=o;if(f1&&!s.metadata.fromCache){f1=0;ok()}renderAll();if(step==='start')renderScan()},fail);
-  db.doc('prix/'+uid).onSnapshot(s=>{buys=s.exists?(((s.data()||{}).items)||[]).filter(x=>x&&x.p&&x.prix>0&&BU.includes(x.u)):[];syncFromFactures();if(tab==='merc'&&!root.activeElement?.matches('#v-merc input,#v-merc textarea,#v-merc select'))renderMerc()},()=>{buys=buys||[]});
+  db.doc('prix/'+uid).onSnapshot(s=>{buys=s.exists?(((s.data()||{}).items)||[]).filter(x=>x&&x.p&&x.prix>0&&BU.includes(x.u)):[];syncFromFactures();autoMerc();if(tab==='merc'&&!root.activeElement?.matches('#v-merc input,#v-merc textarea,#v-merc select'))renderMerc()},()=>{buys=buys||[]});
   db.collection('fournisseurs').onSnapshot(s=>{const o={};s.docs.forEach(x=>{const v=x.data();if(v&&v.nom)o[x.id]=v});fours=o},()=>{});
   db.collection(PP+'/ventes').onSnapshot(s=>{const o={};s.docs.forEach(x=>{o[x.id]=x.data()});ventes=o;if(tab==='marge')renderAll()},()=>{ventes=ventes||{}});
   db.collection(PP+'/ventesProd').onSnapshot(s=>{const o={};s.docs.forEach(x=>{o[x.id]=x.data()});vprods=o;if(tab==='marge')renderAll()},()=>{vprods=vprods||{}});
-  db.collection('data/users/'+uid+'/compta/factures').onSnapshot(s=>{facsM=s.docs.map(x=>x.data()).filter(f=>f&&f.d);if(tab==='marge')renderAll()},()=>{facsM=facsM||[]});
+  db.collection('data/users/'+uid+'/compta/factures').onSnapshot(s=>{facsM=s.docs.map(x=>x.data()).filter(f=>f&&f.d);if(tab==='marge'||tab==='stock')renderAll()},()=>{facsM=facsM||[]});
+  db.collection('data/users/'+uid+'/compta/bls').onSnapshot(s=>{blsI=s.docs.map(x=>x.data()).filter(b=>b&&b.id);autoMerc();if(tab==='stock')renderAll()},()=>{blsI=blsI||[]});
+  db.collection('data/users/'+uid).onSnapshot(s=>{fichesI=s.docs.map(x=>x.data()).filter(f=>f&&f.ingredients);if(tab==='stock')renderAll()},()=>{fichesI=fichesI||[]});
+  db.collection(PP+'/mouvements').onSnapshot(s=>{const o={};s.docs.forEach(x=>{o[x.id]=x.data()});mvts=o;if(tab==='stock')renderAll()},()=>{});
+  db.doc(RG()+'/auto').onSnapshot(s=>{regl=s.exists?{ignores:[],...s.data()}:{ignores:[]};autoMerc()},()=>{regl=regl||{ignores:[]}});
   db.collection(PP+'/mois').onSnapshot(s=>{const o={};s.docs.forEach(x=>{o[x.id]=fixInv(x.data())});S.inv=o;if(f2&&!s.metadata.fromCache){f2=0;ok()}renderAll()},fail);
 }
 boot();

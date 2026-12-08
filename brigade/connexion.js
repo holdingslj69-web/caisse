@@ -138,7 +138,9 @@ function services(moi) {
     },
   };
   // Dictée : pas encore branchée hors de Claude (le bouton reste caché).
-  const table = { user, db, downloads, sample: lecteur(), dictation: null };
+  // Lien direct avec la caisse : ventes depuis un instant (stock théorique, voir supabase/brigade_v3.sql)
+  const caisse = { ventesDepuis: depuis => rpc('brigade_ventes_depuis', { p_depuis: depuis }) };
+  const table = { user, db, downloads, sample: lecteur(), dictation: null, caisse };
   return { db, use: nom => (nom in table ? table[nom] : null) };
 }
 
