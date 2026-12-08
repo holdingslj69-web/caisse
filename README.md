@@ -141,3 +141,10 @@ Même style que Schedule et Les Fidèles : bandeau moutarde et nappe à carreaux
   - ventes de la caisse → Brigade (CA HT par taux, couverts, ventes par produit), mises à jour toutes seules à l'ouverture de Brigade : plus besoin d'importer un fichier L'Addition.
 - **Prochaine étape** : food cost des articles de la carte (quand les fiches techniques seront reprises).
 
+### MARGE+ : mercuriale automatique, stock théorique, BL chiffrés (brigade_v3)
+- **Mercuriale automatique** : chaque produit d'une facture ou d'un bon de livraison devient un article de l'inventaire (Inventaire › Mercuriale), avec son dernier prix. Un article supprimé ne revient plus tout seul.
+- **Un BL = une entrée en stock** : dans le stock théorique de Brigade et, pour les produits reliés, dans le stock de la caisse. Une facture compte comme entrée seulement s'il n'y a pas de BL de ce fournisseur ce mois-là.
+- **BL chiffré** : son prix est gardé et comparé au prix facturé en fin de mois (onglet Mois) ; l'écart s'ajoute à la demande d'avoir.
+- **Stock théorique** (Inventaire › Stock) : dernier inventaire validé + livraisons − ventes de la caisse passées par les fiches techniques − pertes déclarées. Valeur au dernier prix d'achat, stock minimum par article (« à commander »), stocks négatifs, écart avec l'inventaire en cours (démarque), export CSV.
+- Script : `supabase/brigade_v3.sql` (ventes de la caisse depuis le dernier inventaire), à exécuter après `brigade_v2.sql`.
+
