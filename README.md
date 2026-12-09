@@ -124,9 +124,9 @@ Une seule identité graphique (vert forêt, sauge, ivoire ; orange pour ce qui a
 
 Exigences de l'article 286-I-3° bis du CGI et du BOFiP BOI-TVA-DECLA-30-10-30 : voir **`docs/CONFORMITE-FISCALE.md`** (mécanismes, limites, points à faire valider). Script : `supabase/caisse_v15.sql`. Tests automatisés : `tests/fiscal/` (62 contrôles, relancés par GitHub Actions). Le logiciel **ne doit pas être présenté comme conforme** avant validation technique et juridique et obtention du justificatif (certificat ou attestation).
 
-## Style commun à toutes les applis (style bistrot)
+## Style commun à toutes les applis (thème des Fidèles du Bistrot)
 
-Même style que Schedule et Les Fidèles : bandeau moutarde et nappe à carreaux, brun café, rouge tomate, polices Big Shoulders + Inter hébergées ici (pas de Google Fonts : rien n'est envoyé à Google, et ça marche hors ligne). Fichiers : `css/bistrot.css` (chargé en dernier, ne change que couleurs, polices et en-têtes), `css/applis.css` (polices + menu), `js/applis.js` (menu des applis, même fichier dans Schedule). **Toucher le logo** (caisse, espace gérant, écran cuisine, Brigade, Schedule) ouvre la liste des applis. Icônes C (caisse), K (cuisine), M (Brigade), S (Schedule) au même style.
+Même thème que Les Fidèles du Bistrot : bandeau vert bouteille, fond crème, touche d'or, titres en Georgia (police du système : rien n'est chargé depuis internet). Fichiers : `css/bistrot.css` (chargé en dernier, ne change que couleurs, polices et en-têtes), `css/applis.css` (polices + menu), `js/applis.js` (menu des applis, même fichier dans Schedule). **Toucher le logo** (caisse, espace gérant, écran cuisine, Brigade, Schedule) ouvre la liste des applis. Icônes C (caisse), K (cuisine), B (Brigade), S (Schedule) au même style.
 
 ## Brigade (factures fournisseurs, prix, inventaire, food cost)
 

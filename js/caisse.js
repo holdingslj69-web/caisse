@@ -438,6 +438,9 @@ function vueCommande() {
   const aReclamer = suiteAReclamer(c);
   const q = (S.rechercheArticle || '').trim().toLowerCase();
   const parCat = k => S.init.articles.filter(a => (a.categorie || '') === k.id && (!q || a.nom.toLowerCase().includes(q)));
+  // Une catégorie touchée = on ne montre que ses produits (en recherche : tous les produits trouvés)
+  const actif = cats.some(k => k.id === S.categorie && parCat(k).length) ? S.categorie : (cats.find(k => parCat(k).length) || cats[0])?.id ?? null;
+  const visibles = q ? cats : cats.filter(k => k.id === actif);
   const nbCat = k => S.init.articles.filter(a => (a.categorie || '') === k.id).reduce((t, a) => t + (n[a.id] || 0), 0);
   return html`<main class="commande2 ${tel ? 'tel onglet-' + S.ongletTel : ''}">
     <aside class="rail">
@@ -457,16 +460,16 @@ function vueCommande() {
       <div class="lignes2">${brut(blocLignes(c))}</div>
       <div class="note2-pied">${Number(c.regle) ? html`<span class="muted">Déjà réglé ${eur(c.regle)}</span>` : ''}<span>${Number(c.regle) ? 'Reste' : 'Total'}</span><strong>${eur(totalAffiche())}</strong></div>
     </section>
-    <section class="produits" id="produits" data-cle="${c.id}|${S.rechercheOuverte ? 1 : 0}|${q}|${Object.keys(S.photos || {}).length}">
+    <section class="produits" id="produits" data-cle="${c.id}|${S.rechercheOuverte ? 1 : 0}|${q}|${q ? '' : actif}|${Object.keys(S.photos || {}).length}">
       ${S.rechercheOuverte ? html`<label class="recherche-art"><span>🔍</span><input id="recherche-article" placeholder="Chercher un produit" value="${S.rechercheArticle || ''}" autocomplete="off"><button class="lien-suite" data-a="fermer-recherche">Fermer</button></label>` : ''}
-      ${cats.map(k => { const arts = parCat(k); return arts.length ? html`<h4 class="sec" id="sec-${k.id || 'divers'}" style="--c:${k.couleur}">${k.logo ? html`<span class="sec-logo">${logoCat(k)}</span>` : brut('<i></i>')}${k.nom}</h4>
+      ${visibles.map(k => { const arts = parCat(k); return arts.length ? html`<h4 class="sec" id="sec-${k.id || 'divers'}" style="--c:${k.couleur}">${k.logo ? html`<span class="sec-logo">${logoCat(k)}</span>` : brut('<i></i>')}${k.nom}</h4>
         <div class="grille2">${arts.map(a => { const nb = n[a.id] || 0; const st = S.stockArt?.[a.id]; const reste = st?.reste;
           const epuise = st && st.reste <= 0;
           const photo = S.photos?.[a.id];
           return html`<button class="tuile ${nb ? 'choisie' : ''} ${epuise ? 'epuise' : ''} ${photo ? 'avec-photo' : ''}" style="--c:${a.couleur || k.couleur}" data-a="art" data-id="${a.id}">
           ${photo ? html`<img class="t-photo" src="${photo}" alt="" loading="lazy" decoding="async">` : ''}<span class="t-nom">${a.nom}</span><span class="t-prix">${a.options?.length ? '⋯ ' : ''}${nb2(a.prix)}</span>${nb ? html`<b class="nb">${nb}</b>` : ''}
           ${st && (epuise || st.alerte || st.reste <= 5) ? html`<i class="t-stock ${epuise ? 'zero' : 'bas'}">${epuise ? 'Épuisé' : 'reste ' + reste}</i>` : ''}</button>`; })}</div>` : ''; })}
-      ${brut(q && !cats.some(k => parCat(k).length) ? '<p class="muted vide">Aucun produit trouvé.</p>' : '')}
+      ${brut(q && !cats.some(k => parCat(k).length) ? '<p class="muted vide">Aucun produit trouvé.</p>' : !q && !visibles.some(k => parCat(k).length) ? '<p class="muted vide">Aucun produit dans cette catégorie.</p>' : '')}
     </section>
     <nav class="rail-envoi" aria-label="Suite et place des prochains articles">
       <small class="re-titre">Envoi</small>
@@ -478,7 +481,7 @@ function vueCommande() {
     </nav>
     <nav class="rail-cats">
       <button class="rc ${S.rechercheOuverte ? 'actif' : ''}" data-a="chercher-article"><i>🔍</i><span>Recherche</span></button>
-      ${cats.map(k => { const nb = nbCat(k); return html`<button class="rc ${S.categorie === k.id ? 'actif' : ''}" style="--c:${k.couleur}" data-a="cat" data-id="${k.id}"><i class="${k.logo ? 'avec-logo' : ''}">${logoCat(k)}</i><span>${k.nom}</span>${nb ? html`<b class="nb">${nb}</b>` : ''}</button>`; })}
+      ${cats.map(k => { const nb = nbCat(k); return html`<button class="rc ${!q && actif === k.id ? 'actif' : ''}" style="--c:${k.couleur}" data-a="cat" data-id="${k.id}"><i class="${k.logo ? 'avec-logo' : ''}">${logoCat(k)}</i><span>${k.nom}</span>${nb ? html`<b class="nb">${nb}</b>` : ''}</button>`; })}
     </nav>
     ${tel ? html`<nav class="bascule-tel"><button class="${S.ongletTel === 'carte' ? 'actif' : ''}" data-a="onglet-tel" data-o="carte">Carte</button>
       <button class="${S.ongletTel === 'note' ? 'actif' : ''}" data-a="onglet-tel" data-o="note">Note · ${eur(totalAffiche())}</button></nav>` : ''}
@@ -2811,7 +2814,7 @@ async function agir(a, b) {
   if (a === 'comptoir') venteComptoir();
   if (a === 'voir-tables-ferme') { S.voirTablesFerme = true; rendre(); }
   if (a === 'ouvrir-cmd') { if (S.cmd && S.vue === 'commande' && S.cmd.id !== id) { try { await vider(); } catch { return; } } afficherCommande(S.commandes.find(c => c.id === id)); }
-  if (a === 'cat') { S.categorie = id; S.rechercheArticle = ''; S.rechercheOuverte = false; rendre(); app.querySelector('#produits')?.scrollTo(0, 0); b.scrollIntoView?.({ inline: 'nearest', block: 'nearest' }); }
+  if (a === 'cat') { S.categorie = id; S.rechercheArticle = ''; S.rechercheOuverte = false; if (S.ongletTel === 'note') S.ongletTel = 'carte'; rendre(); app.querySelector('#produits')?.scrollTo(0, 0); b.scrollIntoView?.({ inline: 'nearest', block: 'nearest' }); }
   if (a === 'suite') { const s = b.dataset.s === 'auto' ? null : Number(b.dataset.s); S.suiteForcee = s; rendre(); }
   if (a === 'mode-salle') { S.modeSalle = b.dataset.m; localStorage.setItem('caisse-mode', S.modeSalle); rendre(); }
   if (a === 'chercher-article') { S.rechercheOuverte = !S.rechercheOuverte; if (!S.rechercheOuverte) S.rechercheArticle = ''; rendre(); setTimeout(() => document.getElementById('recherche-article')?.focus(), 30); }
