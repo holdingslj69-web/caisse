@@ -2541,22 +2541,61 @@ function chargerQR() {
   });
   return qrCharge;
 }
+// Nouveau fidèle en 20 secondes : le serveur tape prénom + e-mail, le client coche lui-même ses accords sur l'écran
 async function nouveauFidele() {
+  const regle = CONFIG.fideliteSite.replace(/\/$/, '') + '/reglement.html';
+  const m = modale(html`<form class="nf-form" autocomplete="off">
+    <h2>⭐ Nouveau fidèle</h2>
+    <p class="muted">Sa carte est créée tout de suite et ajoutée à la note. Il la retrouvera sur son téléphone grâce à l'e-mail.</p>
+    <div class="nf-champs">
+      <label>Prénom *<input name="prenom" required maxlength="40" autocapitalize="words" enterkeyhint="next"></label>
+      <label>E-mail *<input name="email" type="email" required maxlength="120" inputmode="email" autocapitalize="off" enterkeyhint="next"></label>
+      <label>Téléphone <small>(facultatif)</small><input name="telephone" type="tel" maxlength="20" inputmode="tel"></label>
+      <label>Anniversaire <small>(facultatif, pour un verre offert)</small><input name="date_naissance" type="date"></label>
+    </div>
+    <fieldset class="nf-accords"><legend>À cocher par le client</legend>
+      <label class="case"><input type="checkbox" name="majeur"> J'ai 18 ans ou plus</label>
+      <label class="case"><input type="checkbox" name="cgu"> J'accepte le <a href="${regle}" target="_blank" rel="noopener">règlement du programme</a></label>
+      <label class="case"><input type="checkbox" name="consent_sms"> J'accepte de recevoir les offres du Bistrot par SMS <small>(facultatif)</small></label>
+    </fieldset>
+    <p class="muted small">Ces informations servent uniquement au programme de fidélité du Bistrot. Le client peut les consulter ou supprimer son compte à tout moment depuis sa carte (<a href="${CONFIG.fideliteSite.replace(/\/$/, '')}/confidentialite.html" target="_blank" rel="noopener">confidentialité</a>).</p>
+    <p class="nf-err" role="alert"></p>
+    <div class="actions"><button type="button" class="btn" data-qr>Il préfère le faire sur son téléphone</button><button class="btn primary grand" data-creer>Créer la carte</button></div>
+  </form>`, { large: true });
+  const f = m.querySelector('form'), err = m.querySelector('.nf-err');
+  setTimeout(() => f.prenom.focus(), 50);
+  m.querySelector('[data-qr]').onclick = () => { m.fermer(); fideleParQR(); };
+  f.onsubmit = async e => {
+    e.preventDefault(); err.textContent = '';
+    if (!f.majeur.checked) return (err.textContent = 'Le client doit confirmer qu\'il a 18 ans ou plus.');
+    if (!f.cgu.checked) return (err.textContent = 'Le client doit accepter le règlement du programme.');
+    const bouton = m.querySelector('[data-creer]'); bouton.disabled = true; bouton.textContent = 'Création…';
+    try {
+      const r = await appel('caisse_client_creer', { p_commande: S.cmd?.id || null, p_donnees: {
+        prenom: f.prenom.value.trim(), email: f.email.value.trim(), telephone: f.telephone.value.trim(), date_naissance: f.date_naissance.value,
+        majeur: f.majeur.checked, cgu: f.cgu.checked, consent_sms: f.consent_sms.checked } });
+      m.fermer(); toast(r.message || 'Carte créée ✓');
+      if (r.commande) { majCommande(r.commande); ficheClient(r.fiche); }
+    } catch (ex) { err.textContent = ex.message; bouton.disabled = false; bouton.textContent = 'Créer la carte'; }
+  };
+}
+
+// Variante : le client crée sa carte lui-même en scannant un QR avec son téléphone
+async function fideleParQR() {
   const url = CONFIG.fideliteSite;
   let svg = '';
   try { const qr = (await chargerQR())(0, 'M'); qr.addData(url); qr.make(); svg = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); }
   catch (e) { toast(e.message, 'err'); }
   const m = modale(html`<div class="nf">
-    <h2>⭐ Nouveau fidèle</h2>
+    <h2>⭐ Carte sur son téléphone</h2>
     <div class="nf-etapes">
       <div class="nf-qr">${brut(svg)}</div>
       <ol>
         <li>Le client scanne ce QR avec l'appareil photo de son téléphone.</li>
-        <li>Il touche <b>« Créer ma carte »</b> : prénom, e-mail, téléphone s'il veut, et il accepte le règlement.</li>
+        <li>Il touche <b>« Créer ma carte »</b> et suit les étapes.</li>
         <li>Sa carte s'affiche : scanne-la, les points de cette note lui sont crédités.</li>
       </ol>
     </div>
-    <p class="muted small">${url.replace(/^https:\/\//, '').replace(/\/$/, '')} · il pourra compléter sa fiche plus tard depuis son téléphone.</p>
     <div class="actions"><button class="btn" data-fermer>Plus tard</button><button class="btn primary grand" data-scanner>📷 Il a sa carte : scanner</button></div>
   </div>`, { large: true });
   m.querySelector('[data-scanner]').onclick = () => { m.fermer(); scannerCarte(); };
