@@ -9,7 +9,7 @@
 // est le gérant ou un responsable (même contrôle que les autres fonctions). Rien n'est stocké.
 
 const SUPABASE = "https://hgxpvmviywaudtrhosdl.supabase.co";
-const ORIGINES = ["https://holdingslj69-web.github.io", "http://localhost:8765", "http://localhost:8766"];
+const ORIGINES = ["https://holdingslj69-web.github.io", "https://le-bistrot.pages.dev", "http://localhost:8765", "http://localhost:8766"];
 const MODELES = ["@cf/meta/llama-4-scout-17b-16e-instruct", "@cf/mistralai/mistral-small-3.1-24b-instruct"];
 const TYPES_IMAGE = ["image/jpeg", "image/png", "image/gif", "image/webp"];
 const MAX_IMAGES = 6;

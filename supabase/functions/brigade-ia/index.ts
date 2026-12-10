@@ -9,7 +9,7 @@
 // Les clés ne quittent jamais le serveur.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const ORIGINES = ["https://holdingslj69-web.github.io", "http://localhost:8765", "http://localhost:8766"];
+const ORIGINES = ["https://holdingslj69-web.github.io", "https://le-bistrot.pages.dev", "http://localhost:8765", "http://localhost:8766"];
 const MODELES_GEMINI = (Deno.env.get("GEMINI_MODELES") ?? "gemini-3.5-flash,gemini-2.5-flash").split(",").map((m) => m.trim()).filter(Boolean);
 const MODELE_CLAUDE = "claude-opus-5-5";
 const TYPES_IMAGE = ["image/jpeg", "image/png", "image/gif", "image/webp"];
