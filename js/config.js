@@ -9,5 +9,5 @@ export const CONFIG = {
   iaUrl: 'https://brigade-ia.holding-slj-69.workers.dev',
   // Appli Les Fidèles du Bistrot : page où le client crée sa carte (QR affiché par la caisse)
   fideliteSite: 'https://fideles-du-seze.pages.dev/',
-  scheduleUrl: 'https://holdingslj69-web.github.io/schedule/',
+  scheduleUrl: location.origin + '/schedule/',   // même site que la caisse (Cloudflare, ou GitHub en secours)
 };

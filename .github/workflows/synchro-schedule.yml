@@ -1,0 +1,28 @@
+# Site unique Cloudflare : quand Schedule change, on note sa nouvelle version ici.
+# Ce petit commit relance la construction Cloudflare (qui récupère Schedule). Aucun secret nécessaire.
+name: Synchro Schedule → site Cloudflare
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  synchro:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Nouvelle version de Schedule ?
+        run: |
+          NOUVELLE=$(git ls-remote https://github.com/holdingslj69-web/schedule.git refs/heads/main | cut -f1)
+          ANCIENNE=$(cat scripts/schedule.version 2>/dev/null || echo "")
+          if [ -n "$NOUVELLE" ] && [ "$NOUVELLE" != "$ANCIENNE" ]; then
+            echo "$NOUVELLE" > scripts/schedule.version
+            git config user.name "synchro-schedule"
+            git config user.email "synchro-schedule@users.noreply.github.com"
+            git add scripts/schedule.version
+            git commit -m "Synchro : Schedule ${NOUVELLE:0:7} sur le site Cloudflare"
+            git push
+          else
+            echo "Schedule inchangé"
+          fi

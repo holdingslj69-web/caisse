@@ -1,0 +1,8 @@
+# Les service workers et les manifestes doivent toujours être relus (mises à jour immédiates)
+/*/sw.js
+  Cache-Control: no-cache
+/*.webmanifest
+  Cache-Control: no-cache
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin

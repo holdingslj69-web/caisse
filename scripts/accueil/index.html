@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f2a24">
+  <title>Le Bistrot · Applis</title>
+  <link rel="icon" href="/caisse/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/caisse/icons/apple-touch-icon.png">
+  <style>
+    :root { --vert: #1f2a24; --creme: #f5efe4; --carte: #fffdf8; --or: #c8a45c; --gris: #5a6660; --ligne: #ddd2c0; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--creme); color: var(--vert); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    header { background: var(--vert); color: var(--creme); text-align: center; padding: 26px 18px 22px; }
+    header small { display: block; color: var(--or); letter-spacing: .18em; text-transform: uppercase; font-size: 12px; }
+    header h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: 30px; margin: 6px 0 0; }
+    main { max-width: 920px; margin: 0 auto; padding: 22px 16px 40px; }
+    h2 { font-family: Georgia, serif; font-weight: 400; font-size: 20px; margin: 18px 4px 10px; }
+    .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+    a.appli { display: flex; gap: 14px; align-items: center; background: var(--carte); border: 1px solid var(--ligne); border-radius: 14px; padding: 14px 16px; color: inherit; text-decoration: none; min-height: 76px; }
+    a.appli:hover, a.appli:focus-visible { border-color: var(--vert); outline: none; }
+    a.appli i { font-style: normal; width: 48px; height: 48px; flex: none; border-radius: 12px; background: var(--vert); color: var(--creme); box-shadow: inset 0 0 0 2px var(--or);
+      display: grid; place-items: center; font-family: Georgia, serif; font-size: 26px; }
+    a.appli b { display: block; font-size: 17px; }
+    a.appli span { color: var(--gris); font-size: 14px; }
+    footer { text-align: center; color: var(--gris); font-size: 12px; padding: 0 16px 30px; }
+  </style>
+</head>
+<body>
+  <header><small>Le Bistrot</small><h1>Toutes les applis</h1></header>
+  <main>
+    <h2>Le service</h2>
+    <div class="grille">
+      <a class="appli" href="/caisse/caisse.html"><i>C</i><div><b>Caisse</b><span>Prise de commande et encaissement</span></div></a>
+      <a class="appli" href="/caisse/cuisine.html"><i>K</i><div><b>Écran cuisine</b><span>Bons à préparer en cuisine et au bar</span></div></a>
+      <a class="appli" href="https://fideles-du-seze.pages.dev/"><i>F</i><div><b>Les Fidèles du Bistrot</b><span>Fidélité, abonnement café, comptoir</span></div></a>
+    </div>
+    <h2>La gestion</h2>
+    <div class="grille">
+      <a class="appli" href="/caisse/"><i>C</i><div><b>Espace gérant</b><span>Carte, plan de salle, ventes, réglages</span></div></a>
+      <a class="appli" href="/caisse/brigade/"><i>B</i><div><b>Brigade</b><span>Factures, prix fournisseurs, inventaire, marge</span></div></a>
+    </div>
+    <h2>L'équipe</h2>
+    <div class="grille">
+      <a class="appli" href="/schedule/"><i>S</i><div><b>Schedule</b><span>Planning, demandes, heures</span></div></a>
+      <a class="appli" href="/schedule/pointeuse.html"><i>S</i><div><b>Pointeuse</b><span>Sur la tablette fixe du Bistrot</span></div></a>
+    </div>
+  </main>
+  <footer>Le Bistrot · 10 rue de Sèze, 69006 Lyon · Données hébergées par Supabase, applis par Cloudflare</footer>
+</body>
+</html>
