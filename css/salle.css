@@ -158,14 +158,16 @@ main.salle { flex: 1; min-height: 0; display: grid !important; grid-template-col
 .barriere-carte p { margin: 0; color: var(--gris); }
 .barriere-carte .btn.grand { font-size: 1.15rem; padding: .9rem 1.6rem; }
 
-/* ---------------------------------------------------------------- Une salle à la fois : en-tête (nom, points, voisines) et glissement */
-.entete-salle { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px; padding: 2px 2px 0; flex-shrink: 0; }
-.entete-salle .salle-titre { display: grid; justify-items: center; gap: 4px; min-width: 0; }
-.entete-salle h2 { margin: 0; font-family: Georgia, serif; font-size: 1.2rem; line-height: 1.15; color: var(--encre); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46vw; }
-.entete-salle .points { display: flex; gap: 6px; }
-.entete-salle .points i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--gris); box-sizing: border-box; }
-.entete-salle .points i.actif { background: var(--encre); border-color: var(--encre); }
-.entete-salle .voisine { border: 0; background: none; font: inherit; color: var(--gris); font-size: .85rem; font-weight: 600; display: flex; align-items: center; gap: 4px; padding: .45rem .3rem; min-height: 40px; min-width: 0; cursor: pointer; border-radius: 10px; }
+/* ---------------------------------------------------------------- Une salle à la fois : en-tête compact (nom, points, voisines) et glissement */
+.entete-salle { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 4px; flex-shrink: 0; min-height: 40px; }
+.entete-salle .salle-titre { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.entete-salle .nom-salle { border: 0; background: none; font: inherit; font-family: Georgia, serif; font-size: 1.15rem; font-weight: 700; color: var(--encre); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 42vw; padding: .3rem .2rem; cursor: pointer; display: flex; align-items: center; gap: 4px; }
+.entete-salle .nom-salle i { font-style: normal; font-size: .7rem; color: var(--gris); }
+.entete-salle .points { display: flex; }
+.entete-salle .points button { border: 0; background: none; padding: 8px 4px; cursor: pointer; display: grid; place-items: center; }
+.entete-salle .points i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--gris); box-sizing: border-box; display: block; }
+.entete-salle .points .actif i { background: var(--encre); border-color: var(--encre); }
+.entete-salle .voisine { border: 0; background: none; font: inherit; color: var(--gris); font-size: .85rem; font-weight: 600; display: flex; align-items: center; gap: 4px; padding: .3rem .3rem; min-height: 40px; min-width: 0; cursor: pointer; border-radius: 10px; }
 .entete-salle .voisine span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .entete-salle .voisine i { font-style: normal; font-size: 1.5rem; line-height: 1; }
 .entete-salle .voisine.prec { justify-self: start; }
@@ -173,8 +175,42 @@ main.salle { flex: 1; min-height: 0; display: grid !important; grid-template-col
 .entete-salle .voisine:active { background: rgba(0,0,0,.05); }
 .panneau-salle { flex: 1; min-height: 0; display: flex; flex-direction: column; touch-action: pan-y; will-change: transform; }
 .panneau-salle .zone-plan { touch-action: pan-y; }
-.salle-zone { overflow: hidden; }
+.salle-zone { overflow: hidden; gap: 2px !important; }
+/* Le plan prend toute la place : moins de marges, partie vide de la salle coupée (voir ajusterPlan) */
+.salle-zone .zone-plan.realiste { padding: 2px; }
+.realiste .plan-cadre { overflow: hidden; border-radius: 6px; }
+/* Plan tourné d'un quart de tour : le texte des tables et du décor reste à l'endroit */
+.plan.pivote .t, .plan.pivote .decor { writing-mode: vertical-rl; text-orientation: sideways; }
+/* Choix de la salle (toucher son nom) */
+.choix-salles { display: grid; gap: .5rem; margin: .6rem 0; }
+.choix-salle { border: 1px solid var(--ligne); background: #fff; border-radius: 14px; padding: .9rem 1rem; font: inherit; font-weight: 700; font-size: 1.05rem; display: flex; justify-content: space-between; align-items: center; cursor: pointer; color: var(--encre); }
+.choix-salle.actif { background: var(--encre); color: #fff; border-color: var(--encre); }
+
+/* Téléphone : une seule ligne d'outils qui tient dans l'écran, sans onglets (on change de salle en glissant, par les flèches ou le nom) */
 @media (max-width: 760px) {
-  .entete-salle h2 { font-size: 1.05rem; }
+  main.salle { gap: 4px; padding: 4px 4px 4px; }
+  .salle-cote { overflow: visible; flex-wrap: wrap; gap: 4px; }
+  .salle-cote .barre-salles { width: 100%; gap: 6px; }
+  .salle-cote .onglets-salles { display: none; }
+  .sc-btn { min-width: 0; display: flex; align-items: center; gap: .3rem; padding: .45rem .7rem; border-radius: 12px; font-size: .85rem; }
+  .sc-btn i { font-size: 1.1rem; }
+  .salle-cote .bascule-mode { min-width: 0; display: flex; padding: 2px; }
+  .salle-cote .bascule-mode button { display: flex; align-items: center; gap: .25rem; padding: .35rem .55rem; font-size: 1rem; }
+  .salle-cote .bascule-mode button span { font-size: .75rem; }
+  .salle-cote .recherche { flex: 1; width: auto; min-width: 60px; }
+  .salle-cote .sans-table { width: 100%; overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; gap: 4px; }
+  .salle-cote .sans-table > span { display: none; }
+  .salle-cote .sans-table .puce-cmd { flex-shrink: 0; display: flex; align-items: center; gap: .3rem; padding: .25rem .6rem; min-height: 0; font-size: .78rem; border-radius: 99px; }
+  .entete-salle { min-height: 36px; }
+  .entete-salle .nom-salle { font-size: 1.05rem; max-width: 40vw; }
   .entete-salle .voisine { font-size: .78rem; }
+}
+
+/* Téléphone couché : les outils passent dans une colonne à gauche, le plan garde toute la hauteur */
+@media (max-width: 760px) and (orientation: landscape) {
+  main.salle { grid-template-columns: 130px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .salle-cote { flex-direction: column; flex-wrap: nowrap; overflow-y: auto; }
+  .salle-cote .barre-salles { flex-direction: column; align-items: stretch; }
+  .salle-cote .recherche { flex: none; }
+  .salle-cote .sans-table { flex-direction: column; overflow: visible; }
 }
