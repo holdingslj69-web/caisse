@@ -16,7 +16,9 @@ const PLATEFORMES = { google: 'Google', tripadvisor: 'TripAdvisor', thefork: 'Th
 const MENTION_EVIN = "L'abus d'alcool est dangereux pour la santé, à consommer avec modération.";
 const ALCOOL = /\b(alcool\w*|vins?|vigneron\w*|cuv[ée]e?s?|bi[eè]res?|cocktails?|ap[ée]ro\w*|spritz\w*|champagnes?|ros[ée]s?|rhums?|whiske?y|gin|vodka|pastis|ti'?punch|mojitos?|pintes?|shots?|cidres?|liqueurs?|digestifs?|beaujolais|d[ée]gustations?)\b/i;
 
-let moi = null, R = {}, pubs = [], avis = [], vue = 'accueil', filtrePlanning = 'avenir', filtreAvis = 'a_repondre';
+let moi = null, R = {}, pubs = [], avis = [], medias = [], vue = 'accueil', filtrePlanning = 'avenir', filtreAvis = 'a_repondre', filtrePhotos = 'toutes';
+const nouvellesVues = new Set();   // photos « nouvelles » à l'ouverture de la photothèque (gardées pendant la visite)
+const estPhototheque = chemin => /\/(phototheque|depots)\//.test(chemin || '');   // ces fichiers ne sont jamais supprimés avec une publication
 const urls = new Map();   // chemin du fichier → adresse temporaire signée
 
 // ====================================================================== Petits outils
@@ -89,6 +91,7 @@ $('#form-login').addEventListener('submit', async e => {
 });
 $('#btn-sortir').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
 $('#btn-deconnexion').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
+$('#btn-deconnexion-depot').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
 
 function ecran(id) { ['#ecran-login', '#ecran-chargement', '#ecran-app'].forEach(s => $(s).hidden = s !== id); }
 
@@ -100,17 +103,24 @@ async function demarrer() {
     ecran('#ecran-login');
     $('#login-erreur').textContent = /macom_moi/.test(e.message)
       ? 'Ma Com\' n\'est pas encore installée dans la base : exécuter supabase/macom_v1.sql dans Supabase.'
-      : e.message || 'Ma Com\' est réservée au gérant et aux responsables.';
+      : e.message || 'Ma Com\' est réservée à l\'équipe du Bistrot.';
     $('#btn-sortir').hidden = false;
     return;
   }
   ecran('#ecran-app');
-  brancherMenuApplis('#logo-applis', 'macom');
+  document.body.classList.toggle('depot-seul', moi.role === 'deposant');
+  if (moi.role !== 'deposant') brancherMenuApplis('#logo-applis', 'macom');
   await toutCharger();
-  allerA(location.hash.slice(1) || 'accueil');
+  allerA(moi.role === 'deposant' ? 'depot' : (location.hash.slice(1) || 'accueil'));
 }
 
 async function toutCharger() {
+  if (moi.role === 'deposant') {   // un salarié autorisé ne charge que ses propres dépôts (la base ne lui montre rien d'autre)
+    const r = await sb.from('macom_medias').select('*').order('cree_le', { ascending: false }).limit(300);
+    medias = r.data || [];
+    return;
+  }
+  const r4 = sb.from('macom_medias').select('*').order('cree_le', { ascending: false }).limit(2000);
   const [r1, r2, r3] = await Promise.all([
     sb.from('macom_reglages').select('*').maybeSingle(),
     sb.from('macom_publications').select('*').order('prevue_le', { ascending: true, nullsFirst: false }).limit(500),
@@ -118,6 +128,10 @@ async function toutCharger() {
   ]);
   if (r1.error || r2.error || r3.error) toast('Chargement incomplet : ' + traduire((r1.error || r2.error || r3.error).message), true);
   R = r1.data || {}; pubs = r2.data || []; avis = r3.data || [];
+  medias = (await r4).data || [];
+  const nv = medias.filter(m => !m.vu).length;
+  ['#pastille-photos', '#pastille-photos-bas'].forEach(s => { $(s).hidden = !nv; $(s).textContent = nv; });
+  $('#tuile-photos').textContent = nv ? `${nv} nouvelle${nv > 1 ? 's' : ''} photo${nv > 1 ? 's' : ''} de l'équipe` : `${medias.length} photo${medias.length > 1 ? 's' : ''} et vidéo${medias.length > 1 ? 's' : ''}`;
   $('#etab').textContent = R.nom_commerce || 'Le Bistrot';
   const n = avis.filter(a => a.statut === 'a_repondre').length;
   ['#pastille-avis', '#pastille-avis-bas'].forEach(s => { $(s).hidden = !n; $(s).textContent = n; });
@@ -126,12 +140,13 @@ async function toutCharger() {
 
 // ====================================================================== Navigation
 function allerA(v) {
-  if (!['accueil', 'planning', 'avis', 'idees', 'reglages'].includes(v)) v = 'accueil';
+  if (moi.role === 'deposant') v = 'depot';
+  else if (!['accueil', 'planning', 'photos', 'avis', 'idees', 'reglages'].includes(v)) v = 'accueil';
   vue = v;
   $$('.vue').forEach(el => el.hidden = el.id !== 'vue-' + v);
   $$('[data-vue]').forEach(b => b.classList.toggle('actif', b.dataset.vue === v));
   history.replaceState(null, '', '#' + v);
-  ({ accueil: rendreAccueil, planning: rendrePlanning, avis: rendreAvis, idees: rendreIdees, reglages: rendreReglages })[v]();
+  ({ accueil: rendreAccueil, planning: rendrePlanning, photos: rendrePhotos, depot: rendreDepot, avis: rendreAvis, idees: rendreIdees, reglages: rendreReglages })[v]();
   window.scrollTo(0, 0);
 }
 document.addEventListener('click', e => {
@@ -170,6 +185,9 @@ function rendreAccueil() {
   $('#rythme').innerHTML = `<div class="small muted">Cette semaine</div>
     <b>${semaine.length}</b> publication${semaine.length > 1 ? 's' : ''} prévue${semaine.length > 1 ? 's' : ''} sur ${vise} visée${vise > 1 ? 's' : ''}
     <div class="jauge"><div style="width:${vise ? Math.min(100, Math.round(semaine.length / vise * 100)) : 100}%"></div></div>${conseil}`;
+  const nouvelles = medias.filter(m => !m.vu);
+  $('#bloc-nouvelles').hidden = !nouvelles.length;
+  $('#bande-nouvelles').innerHTML = nouvelles.slice(0, 12).map(m => vignette(m)).join('');
   const aValider = pubs.filter(p => p.statut === 'a_valider');
   $('#bloc-a-valider').hidden = !aValider.length;
   $('#liste-a-valider').innerHTML = aValider.map(lignePub).join('');
@@ -208,7 +226,7 @@ function rendrePlanning() {
 
 // ====================================================================== Photo : recadrage et retouche automatique (dans le téléphone, rien n'est envoyé)
 const CADRES = { original: null, carre: 1, portrait: 4 / 5, story: 9 / 16 };
-async function preparerPhoto(fichier, cadre = 'portrait', retouche = true) {
+async function preparerPhoto(fichier, cadre = 'portrait', retouche = true, maxi = 1440) {
   const img = await createImageBitmap(fichier);
   let sx = 0, sy = 0, sw = img.width, sh = img.height;
   const ratio = CADRES[cadre];
@@ -216,7 +234,7 @@ async function preparerPhoto(fichier, cadre = 'portrait', retouche = true) {
     if (sw / sh > ratio) { const n = Math.round(sh * ratio); sx = Math.round((sw - n) / 2); sw = n; }
     else { const n = Math.round(sw / ratio); sy = Math.round((sh - n) / 2); sh = n; }
   }
-  const k = Math.min(1, 1440 / Math.max(sw, sh));   // 1 440 px : la taille utilisée par Instagram
+  const k = Math.min(1, maxi / Math.max(sw, sh));   // 1 440 px : la taille utilisée par Instagram
   const c = document.createElement('canvas');
   c.width = Math.round(sw * k); c.height = Math.round(sh * k);
   const ctx = c.getContext('2d');
@@ -277,7 +295,7 @@ const REGLES = `Règles obligatoires (droit français) :
 - Pas de faux avis, pas de superlatifs trompeurs (« le meilleur de Lyon »).`;
 
 // ====================================================================== Éditeur de publication
-function editeur(p = null) {
+function editeur(p = null, depuis = null) {
   const nouveau = !p;
   p = p ? { ...p } : { titre: '', texte: '', reseaux: ['instagram'], format: 'post', statut: 'idee', prevue_le: prochainCreneau(), personnes_accord: false };
   let media = null;            // nouveau fichier choisi : { fichier, type, blob, url }
@@ -325,18 +343,20 @@ function editeur(p = null) {
            <div class="reglages-photo">${Object.entries({ portrait: 'Portrait 4:5', carre: 'Carré', story: 'Story 9:16', original: 'Original' })
              .map(([k, v]) => `<button type="button" class="puce ${cadre === k ? 'actif' : ''}" data-cadre="${k}">${v}</button>`).join('')}
              <button type="button" class="puce ${retouche ? 'actif' : ''}" data-retouche>✦ Retouche auto</button></div>`;
-      zm.insertAdjacentHTML('beforeend', `<button type="button" class="lien" data-changer>Changer de photo ou de vidéo</button>`);
+      zm.insertAdjacentHTML('beforeend', `<button type="button" class="lien" data-changer>Changer de photo ou de vidéo</button>${medias.length ? ' · <button type="button" class="lien" data-phototheque>Photothèque</button>' : ''}`);
     } else if (p.media_chemin) {
       const u = await urlMedia(p.media_chemin);
       zm.innerHTML = (p.media_type === 'video' ? `<video class="apercu-media" src="${u}" controls playsinline></video>` : `<img class="apercu-media" src="${u}" alt="Aperçu">`)
-        + `<button type="button" class="lien" data-changer>Changer de photo ou de vidéo</button>`;
+        + `<button type="button" class="lien" data-changer>Changer de photo ou de vidéo</button>${medias.length ? ' · <button type="button" class="lien" data-phototheque>Photothèque</button>' : ''}`;
     } else {
       zm.innerHTML = `<label class="choisir" style="cursor:pointer"><span style="font-size:2rem">📷</span><b>Ajouter une photo ou une vidéo</b>
         <span class="small">Prends-la maintenant ou choisis-la dans ta galerie</span>
-        <input type="file" accept="image/*,video/*" hidden data-fichier></label>`;
+        <input type="file" accept="image/*,video/*" hidden data-fichier></label>
+        ${medias.length ? '<button type="button" class="btn" data-phototheque>▣ Choisir dans la photothèque</button>' : ''}`;
     }
   }
   zm.addEventListener('click', async e => {
+    if (e.target.closest('[data-phototheque]')) { const x = await choisirDansPhototheque(); if (x) prendreDeLaPhototheque(x); return; }
     if (e.target.closest('[data-changer]')) {
       const i = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*,video/*' });
       i.addEventListener('change', () => choisir(i.files[0])); i.click(); return;
@@ -359,12 +379,28 @@ function editeur(p = null) {
     } else { err.textContent = 'Ce fichier n\'est ni une photo ni une vidéo.'; return; }
     afficherMedia();
   }
+  // Une photo ou une vidéo de la photothèque : la photo est recadrée/retouchée (nouvelle copie), la vidéo est reprise telle quelle
+  async function prendreDeLaPhototheque(x) {
+    const err = m.el.querySelector('#err-editeur'); err.textContent = '';
+    const u = await urlMedia(x.chemin);
+    if (!u) { err.textContent = 'Fichier introuvable dans la photothèque.'; return; }
+    if (x.type === 'video') {
+      media = { type: 'video', lib: x, url: u };
+      if (p.format === 'post') choisirFormat('reel');
+      return afficherMedia();
+    }
+    const b = await fetch(u).then(r => r.blob()).catch(() => null);
+    if (!b) { err.textContent = 'Photo illisible, réessaie.'; return; }
+    media = { fichier: new File([b], 'photo.jpg', { type: b.type || 'image/jpeg' }), type: 'image', lib: x };
+    if (x.personnes) { f.personnes.checked = true; m.el.querySelector('#case-accord').hidden = false; f.personnes_accord.checked = !!x.personnes_accord; }
+    await refaire();
+  }
   async function refaire() {
     try { Object.assign(media, await preparerPhoto(media.fichier, cadre, retouche)); }
     catch { m.el.querySelector('#err-editeur').textContent = 'Photo illisible : essaie en JPEG (sur iPhone : Réglages › Appareil photo › Formats › « Le plus compatible »).'; media = null; }
     afficherMedia();
   }
-  afficherMedia();
+  if (depuis) prendreDeLaPhototheque(depuis); else afficherMedia();
 
   // --- Réseaux et format
   m.el.querySelector('#choix-reseaux').addEventListener('click', e => {
@@ -426,19 +462,21 @@ Réponds uniquement avec le texte de la légende, sans guillemets ni explication
     m.el.classList.add('occupe');
     try {
       let ancien = null;
-      if (media) {
+      if (media && media.lib && media.type === 'video') {   // vidéo de la photothèque : pas de copie
+        ancien = p.media_chemin; ligne.media_chemin = media.lib.chemin; ligne.media_type = 'video'; ligne.media_id = media.lib.id;
+      } else if (media) {
         const ext = media.type === 'video' ? (media.fichier.name.split('.').pop() || 'mp4').toLowerCase().replace(/[^a-z0-9]/g, '') : 'jpg';
         const chemin = `${moi.etablissement}/${crypto.randomUUID()}.${ext}`;
         const type = media.type === 'video' ? (media.fichier.type || 'video/mp4') : 'image/jpeg';
         const { error } = await sb.storage.from(BUCKET).upload(chemin, media.blob, { contentType: type, upsert: false });
         if (error) throw new Error('Envoi du fichier impossible : ' + traduire(error.message));
-        ancien = p.media_chemin; ligne.media_chemin = chemin; ligne.media_type = media.type;
+        ancien = p.media_chemin; ligne.media_chemin = chemin; ligne.media_type = media.type; ligne.media_id = media.lib ? media.lib.id : null;
       }
       const r = nouveau
         ? await sb.from('macom_publications').insert(ligne).select().single()
         : await sb.from('macom_publications').update(ligne).eq('id', p.id).select().single();
       if (r.error) throw new Error(traduire(r.error.message));
-      if (ancien) await sb.storage.from(BUCKET).remove([ancien]);
+      if (ancien && !estPhototheque(ancien)) await sb.storage.from(BUCKET).remove([ancien]);
       await toutCharger();
       return r.data;
     } catch (e) { err.textContent = e.message; return null; }
@@ -463,7 +501,7 @@ Réponds uniquement avec le texte de la légende, sans guillemets ni explication
     if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = 'Confirmer la suppression'; return; }
     const { error } = await sb.from('macom_publications').delete().eq('id', p.id);
     if (error) return m.el.querySelector('#err-editeur').textContent = traduire(error.message);
-    if (p.media_chemin) await sb.storage.from(BUCKET).remove([p.media_chemin]);
+    if (p.media_chemin && !estPhototheque(p.media_chemin)) await sb.storage.from(BUCKET).remove([p.media_chemin]);
     await toutCharger(); m.fermer(); allerA(vue); toast('Publication supprimée');
   });
 }
@@ -719,6 +757,23 @@ function rendreReglages() {
   const admin = peutValider();
   f.querySelectorAll('input, textarea, button').forEach(el => el.disabled = !admin);
   if (!admin && !f.querySelector('.note-droits')) f.insertAdjacentHTML('afterbegin', '<p class="small muted note-droits">Seul le gérant peut modifier les réglages.</p>');
+  $('#bloc-deposants').hidden = !admin;
+  if (admin) rendreDeposants();
+}
+async function rendreDeposants() {
+  $('#adresse-depot').textContent = location.origin + location.pathname;
+  let equipe;
+  try { equipe = await rpc('macom_equipe'); } catch (e) { $('#liste-deposants').innerHTML = `<p class="erreur">${echap(e.message)}</p>`; return; }
+  $('#liste-deposants').innerHTML = equipe.length ? equipe.map(x => {
+    const resp = x.niveau === 'manager' || x.niveau === 'admin';
+    return `<label class="deposant"><span><b>${echap(x.nom)}</b><small>${resp ? 'Responsable : accès complet à Ma Com\'' : !x.compte ? 'Pas encore de compte Schedule : crée-lui un identifiant dans Schedule' : x.deposant ? 'Peut déposer' : 'Ne peut pas déposer'}</small></span>
+      <input type="checkbox" data-deposant="${x.id}" ${x.deposant ? 'checked' : ''} ${resp || !x.compte ? 'disabled' : ''}></label>`;
+  }).join('') : '<p class="vide">Aucun salarié dans Schedule pour l\'instant.</p>';
+  $$('[data-deposant]').forEach(c => c.addEventListener('change', async () => {
+    try { await rpc('macom_autoriser_depot', { p_employe: c.dataset.deposant, p_oui: c.checked }); toast(c.checked ? 'Autorisé à déposer ✓' : 'Autorisation retirée'); }
+    catch (e) { c.checked = !c.checked; toast(e.message, true); }
+    rendreDeposants();
+  }));
 }
 $('#form-reglages').addEventListener('submit', async e => {
   e.preventDefault();
@@ -728,6 +783,155 @@ $('#form-reglages').addEventListener('submit', async e => {
   if (error) return toast(traduire(error.message), true);
   await toutCharger(); toast('Réglages enregistrés ✓');
 });
+
+// ====================================================================== Photothèque
+function vignette(x, classe = '') {
+  return `<span class="vignette ${classe}" data-chemin="${echap(x.chemin)}" data-type="${x.type}">${x.type === 'video' ? '▶' : ''}</span>`;
+}
+const utilisations = x => pubs.filter(p => p.media_id === x.id).length;
+function tuileMedia(x, choix = false) {
+  const n = moi.role === 'deposant' ? 0 : utilisations(x), nouv = !x.vu || nouvellesVues.has(x.id);
+  return `<button class="media" data-media="${x.id}" title="${echap(x.note || '')}">${vignette(x)}
+    <span class="marques">${nouv && moi.role !== 'deposant' ? '<span class="nouv">Nouvelle</span>' : ''}${x.favori ? '<span>★</span>' : ''}${n ? `<span>Publiée${n > 1 ? ' ×' + n : ''}</span>` : ''}</span>
+    ${x.type === 'video' ? '<span class="lecture">▶</span>' : ''}</button>`;
+}
+$('#filtres-photos').addEventListener('click', e => {
+  const b = e.target.closest('[data-filtre]'); if (!b) return;
+  filtrePhotos = b.dataset.filtre;
+  $$('#filtres-photos .puce').forEach(x => x.classList.toggle('actif', x === b));
+  rendrePhotos();
+});
+function rendrePhotos() {
+  // Les photos encore « nouvelles » le restent pendant cette visite, puis sont marquées comme vues
+  const pasVues = medias.filter(x => !x.vu);
+  pasVues.forEach(x => { nouvellesVues.add(x.id); x.vu = true; });
+  if (pasVues.length) sb.from('macom_medias').update({ vu: true }).in('id', pasVues.map(x => x.id)).then(() => {
+    ['#pastille-photos', '#pastille-photos-bas'].forEach(s => $(s).hidden = true);
+  });
+  const liste = medias.filter(x => filtrePhotos === 'nouvelles' ? nouvellesVues.has(x.id) : filtrePhotos === 'favoris' ? x.favori
+    : filtrePhotos === 'libres' ? !utilisations(x) : filtrePhotos === 'videos' ? x.type === 'video' : true);
+  $('#grille-medias').innerHTML = liste.length ? liste.map(x => tuileMedia(x)).join('')
+    : `<p class="vide">${medias.length ? 'Rien dans ce filtre.' : 'La photothèque est vide : touche « ＋ Déposer » pour ajouter un shooting.'}</p>`;
+  $$('#grille-medias [data-media]').forEach(b => b.addEventListener('click', () => ficheMedia(medias.find(x => x.id === b.dataset.media))));
+  remplirVignettes($('#grille-medias'));
+}
+function rendreDepot() {
+  $('#bonjour-depot').textContent = `Bonjour ${String(moi.nom).split(' ')[0]}`;
+  $('#grille-mes-depots').innerHTML = medias.length ? medias.map(x => tuileMedia(x)).join('') : '<p class="vide">Tu n\'as encore rien déposé.</p>';
+  $$('#grille-mes-depots [data-media]').forEach(b => b.addEventListener('click', () => ficheMedia(medias.find(x => x.id === b.dataset.media))));
+  remplirVignettes($('#grille-mes-depots'));
+}
+document.addEventListener('change', e => { if (e.target.matches('[data-depot]')) { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) deposer(fs); } });
+
+// Dépôt de plusieurs photos ou vidéos d'un coup (un shooting entier)
+function deposer(fichiers) {
+  const ok = fichiers.filter(f => f.type.startsWith('image/') || f.type.startsWith('video/') || /\.(heic|jpe?g|png|webp|mp4|mov)$/i.test(f.name));
+  const lourdes = ok.filter(f => f.type.startsWith('video/') && f.size > 50 * 1024 * 1024);
+  const aEnvoyer = ok.filter(f => !lourdes.includes(f)).slice(0, 60);
+  const apercus = aEnvoyer.slice(0, 20).map(f => f.type.startsWith('video/') ? '<video muted playsinline></video>' : '<img alt="">').join('');
+  const gerant = moi.role !== 'deposant';
+  const m = modale(`<form>
+    <div class="titre-ligne"><h2>Déposer ${aEnvoyer.length} fichier${aEnvoyer.length > 1 ? 's' : ''}</h2><button type="button" class="btn ghost" data-fermer>Annuler</button></div>
+    <div class="apercus-depot">${apercus}</div>
+    ${lourdes.length ? `<p class="erreur">${lourdes.length} vidéo${lourdes.length > 1 ? 's' : ''} de plus de 50 Mo mise${lourdes.length > 1 ? 's' : ''} de côté : raccourcis-la ou envoie-la en « HD » plutôt qu'en « 4K ».</p>` : ''}
+    ${ok.length > 60 ? '<p class="erreur">60 fichiers au plus par dépôt : dépose le reste ensuite.</p>' : ''}
+    <label>Une note pour les retrouver <small>(facultatif)</small><input name="note" maxlength="300" placeholder="Ex. : shooting de décembre, croque truffe, terrasse…"></label>
+    <label class="case"><input type="checkbox" name="personnes"> On reconnaît des personnes sur certaines photos ou vidéos</label>
+    <label class="case" id="dp-accord" hidden><input type="checkbox" name="personnes_accord"> Chaque personne reconnaissable est d'accord pour apparaître sur les réseaux du Bistrot (droit à l'image)</label>
+    <label class="case"><input type="checkbox" name="cession"> ${gerant
+      ? 'Le Bistrot a le droit d\'utiliser ces photos et vidéos sur ses réseaux (je les ai prises, ou le photographe nous a cédé ses droits).'
+      : `J'ai pris ces photos et vidéos moi-même et j'autorise ${echap(R.nom_commerce || 'Le Bistrot')} à les utiliser gratuitement sur ses réseaux et son site, pour sa communication. Je peux demander leur retrait à tout moment.`}</label>
+    <div class="progression" hidden><div></div></div>
+    <p class="small muted" id="dp-etat"></p>
+    <p class="erreur" id="dp-err"></p>
+    <div class="actions"><button class="btn primary grand" id="dp-ok" ${aEnvoyer.length ? '' : 'disabled'}>Déposer</button></div></form>`);
+  const f = m.el.querySelector('form');
+  m.el.querySelectorAll('.apercus-depot > *').forEach((el, i) => { el.src = URL.createObjectURL(aEnvoyer[i]); });
+  f.personnes.addEventListener('change', () => { m.el.querySelector('#dp-accord').hidden = !f.personnes.checked; });
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const err = m.el.querySelector('#dp-err'); err.textContent = '';
+    if (f.personnes.checked && !f.personnes_accord.checked) return err.textContent = 'Sans l\'accord des personnes reconnaissables, on ne dépose pas (droit à l\'image).';
+    if (!f.cession.checked) return err.textContent = 'Coche l\'autorisation d\'utiliser les photos pour pouvoir les déposer.';
+    m.el.querySelector('#dp-ok').disabled = true;
+    const barre = m.el.querySelector('.progression'); barre.hidden = false;
+    const dossier = gerant ? `${moi.etablissement}/phototheque` : `${moi.etablissement}/depots/${moi.uid}`;
+    let faits = 0, rates = 0;
+    for (const fi of aEnvoyer) {
+      m.el.querySelector('#dp-etat').textContent = `Envoi ${faits + rates + 1} sur ${aEnvoyer.length}…`;
+      try {
+        const video = fi.type.startsWith('video/') || /\.(mp4|mov)$/i.test(fi.name);
+        let blob = fi, type = fi.type || 'video/mp4', ext = (fi.name.split('.').pop() || 'mp4').toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (!video) { blob = (await preparerPhoto(fi, 'original', false, 2048)).blob; type = 'image/jpeg'; ext = 'jpg'; }
+        if (video && ext === 'mov') type = 'video/quicktime';
+        const chemin = `${dossier}/${crypto.randomUUID()}.${ext}`;
+        const up = await sb.storage.from(BUCKET).upload(chemin, blob, { contentType: type, upsert: false });
+        if (up.error) throw up.error;
+        const ins = await sb.from('macom_medias').insert({ chemin, type: video ? 'video' : 'image', note: f.note.value.trim(),
+          personnes: f.personnes.checked, personnes_accord: f.personnes.checked && f.personnes_accord.checked, cession_droits: true,
+          owner_id: moi.etablissement, depose_par: moi.uid });
+        if (ins.error) { await sb.storage.from(BUCKET).remove([chemin]); throw ins.error; }
+        faits++;
+      } catch { rates++; }
+      barre.firstElementChild.style.width = Math.round((faits + rates) / aEnvoyer.length * 100) + '%';
+    }
+    await toutCharger();
+    m.fermer(); allerA(gerant ? 'photos' : 'depot');
+    toast(rates ? `${faits} déposé${faits > 1 ? 's' : ''}, ${rates} en échec (réessaie)` : `${faits} fichier${faits > 1 ? 's' : ''} déposé${faits > 1 ? 's' : ''} ✓${gerant ? '' : ' Merci !'}`, !!rates);
+  });
+}
+
+// Fiche d'une photo ou d'une vidéo
+async function ficheMedia(x) {
+  if (!x) return;
+  const u = await urlMedia(x.chemin);
+  const gerant = moi.role !== 'deposant', n = gerant ? utilisations(x) : 0;
+  const m = modale(`<div class="titre-ligne"><h2>${x.type === 'video' ? 'Vidéo' : 'Photo'}</h2><button type="button" class="btn ghost" data-fermer>Fermer</button></div>
+    ${x.type === 'video' ? `<video class="grand-media" src="${u}" controls playsinline></video>` : `<img class="grand-media" src="${u}" alt="">`}
+    <p class="small muted" style="margin-top:.6rem">Déposée par <b>${echap(x.depose_par_nom || '—')}</b> le ${new Date(x.cree_le).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
+      ${x.note ? `<br>« ${echap(x.note)} »` : ''}${x.personnes ? '<br>Personnes reconnaissables : accord confirmé au dépôt.' : ''}${n ? `<br>Utilisée dans ${n} publication${n > 1 ? 's' : ''}.` : ''}</p>
+    <p class="erreur" id="fm-err"></p>
+    <div class="actions">
+      <button class="btn danger" id="fm-suppr">Supprimer</button>
+      ${gerant ? `<button class="btn" id="fm-favori">${x.favori ? '★ Retirer des favoris' : '☆ Favori'}</button>
+      <a class="btn" href="${u}" download>Télécharger</a>
+      <button class="btn primary" id="fm-publier">Publier avec ${x.type === 'video' ? 'cette vidéo' : 'cette photo'}</button>` : ''}
+    </div>`);
+  m.el.querySelector('#fm-publier')?.addEventListener('click', () => { m.fermer(); editeur(null, x); });
+  m.el.querySelector('#fm-favori')?.addEventListener('click', async () => {
+    const { error } = await sb.from('macom_medias').update({ favori: !x.favori }).eq('id', x.id);
+    if (error) return m.el.querySelector('#fm-err').textContent = traduire(error.message);
+    x.favori = !x.favori; m.fermer(); rendrePhotos();
+  });
+  m.el.querySelector('#fm-suppr').addEventListener('click', async e => {
+    const b = e.target, err = m.el.querySelector('#fm-err');
+    if (pubs.some(p => p.media_chemin === x.chemin && p.statut !== 'publiee')) return err.textContent = 'Cette vidéo est prévue dans une publication : change d\'abord la vidéo de la publication.';
+    if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = 'Confirmer la suppression'; return; }
+    const { error } = await sb.from('macom_medias').delete().eq('id', x.id);
+    if (error) return err.textContent = traduire(error.message);
+    if (!pubs.some(p => p.media_chemin === x.chemin)) await sb.storage.from(BUCKET).remove([x.chemin]);
+    await toutCharger(); m.fermer(); allerA(vue); toast('Supprimée');
+  });
+}
+
+// Choisir une photo ou une vidéo de la photothèque (depuis l'éditeur)
+function choisirDansPhototheque() {
+  return new Promise(ok => {
+    const m = modale(`<div class="titre-ligne"><h2>Photothèque</h2><button type="button" class="btn ghost" data-fermer>Fermer</button></div>
+      <div class="puces"><button class="puce actif" data-f="toutes">Toutes</button><button class="puce" data-f="favoris">★ Favoris</button><button class="puce" data-f="libres">Pas encore publiées</button></div>
+      <div class="grille-medias" id="pick"></div>`, 'large');
+    let filtre = 'toutes';
+    const rendre = () => {
+      const l = medias.filter(x => filtre === 'favoris' ? x.favori : filtre === 'libres' ? !utilisations(x) : true);
+      m.el.querySelector('#pick').innerHTML = l.length ? l.map(x => tuileMedia(x)).join('') : '<p class="vide">Rien ici.</p>';
+      m.el.querySelectorAll('#pick [data-media]').forEach(b => b.addEventListener('click', () => { m.fermer(); ok(medias.find(x => x.id === b.dataset.media)); }));
+      remplirVignettes(m.el);
+    };
+    m.el.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { filtre = b.dataset.f; m.el.querySelectorAll('[data-f]').forEach(c => c.classList.toggle('actif', c === b)); rendre(); }));
+    m.el.parentElement.addEventListener('click', e => { if (e.target === m.el.parentElement || e.target.closest('[data-fermer]')) ok(null); });
+    rendre();
+  });
+}
 
 // ====================================================================== Démarrage
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').catch(() => {});

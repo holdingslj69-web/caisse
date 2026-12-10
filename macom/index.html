@@ -39,6 +39,7 @@
       <nav class="onglets" aria-label="Rubriques">
         <button data-vue="accueil" class="actif">Accueil</button>
         <button data-vue="planning">Planning</button>
+        <button data-vue="photos">Photos <span class="pastille" id="pastille-photos" hidden></span></button>
         <button data-vue="avis">Avis <span class="pastille" id="pastille-avis" hidden></span></button>
         <button data-vue="idees">Idées</button>
         <button data-vue="reglages" aria-label="Réglages">⚙︎</button>
@@ -51,11 +52,16 @@
         <h2 id="bonjour">Bonjour</h2>
         <div class="rythme carte" id="rythme"></div>
         <div class="tuiles">
-          <button class="tuile" data-action="publier"><i>＋</i><b>Publier une photo ou une vidéo</b><span>Retouche, légende, réseaux</span></button>
+          <button class="tuile principale" data-action="publier"><i>＋</i><b>Publier une photo ou une vidéo</b><span>Retouche, légende, réseaux</span></button>
+          <button class="tuile" data-vue-lien="photos"><i>▣</i><b>Photothèque</b><span id="tuile-photos">Shootings et photos de l'équipe</span></button>
           <button class="tuile" data-vue-lien="planning"><i>▦</i><b>Planning com</b><span>Ce qui part cette semaine</span></button>
           <button class="tuile" data-vue-lien="avis"><i>★</i><b>Avis clients</b><span id="tuile-avis">Répondre aux avis</span></button>
           <button class="tuile" data-vue-lien="idees"><i>✦</i><b>Idées de l'agent</b><span>Quoi publier, et quand</span></button>
         </div>
+        <section id="bloc-nouvelles" hidden>
+          <h3>Nouvelles photos de l'équipe</h3>
+          <button class="bande-photos" data-vue-lien="photos" id="bande-nouvelles"></button>
+        </section>
         <section id="bloc-a-valider" hidden>
           <h3>À valider</h3>
           <div class="liste" id="liste-a-valider"></div>
@@ -77,6 +83,36 @@
           <button class="puce" data-filtre="publiee">Publiées</button>
         </div>
         <div id="planning"></div>
+      </div>
+
+      <!-- ---------- Photothèque (gestion) ---------- -->
+      <div class="vue" id="vue-photos" hidden>
+        <div class="titre-ligne"><h2>Photothèque</h2>
+          <label class="btn primary" style="cursor:pointer">＋ Déposer<input type="file" accept="image/*,video/*" multiple hidden data-depot></label></div>
+        <p class="muted small">Dépose ici un shooting complet ou les photos de l'équipe, puis pioche dedans au moment de publier.</p>
+        <div class="puces" id="filtres-photos">
+          <button class="puce actif" data-filtre="toutes">Toutes</button>
+          <button class="puce" data-filtre="nouvelles">Nouvelles</button>
+          <button class="puce" data-filtre="favoris">★ Favoris</button>
+          <button class="puce" data-filtre="libres">Pas encore publiées</button>
+          <button class="puce" data-filtre="videos">Vidéos</button>
+        </div>
+        <div class="grille-medias" id="grille-medias"></div>
+      </div>
+
+      <!-- ---------- Dépôt seul (salarié autorisé) ---------- -->
+      <div class="vue" id="vue-depot" hidden>
+        <h2 id="bonjour-depot">Bonjour</h2>
+        <p class="aide-depot">Tu as pris une jolie photo ou une vidéo au Bistrot ? Dépose-la ici : le gérant pourra la publier sur nos réseaux.</p>
+        <label class="btn primary grand bouton-depot" style="cursor:pointer">📷 Déposer des photos ou des vidéos<input type="file" accept="image/*,video/*" multiple hidden data-depot></label>
+        <ul class="petits-conseils">
+          <li>Lumière du jour, près d'une fenêtre, sans flash.</li>
+          <li>L'assiette en gros plan, propre, juste avant l'envoi.</li>
+          <li>Si on reconnaît quelqu'un, demande-lui d'abord son accord.</li>
+        </ul>
+        <h3>Mes dépôts</h3>
+        <div class="grille-medias" id="grille-mes-depots"></div>
+        <button class="btn ghost" id="btn-deconnexion-depot">Me déconnecter</button>
       </div>
 
       <!-- ---------- Avis ---------- -->
@@ -141,6 +177,13 @@
           <p class="small muted">Ce lien se trouve dans ta fiche Google (Google Business Profile › « Demander des avis »).</p>
           <div class="actions"><button class="btn primary">Enregistrer</button></div>
         </form>
+        <div class="carte" id="bloc-deposants" hidden>
+          <h3>Qui peut déposer des photos</h3>
+          <p class="small muted">Les personnes cochées peuvent déposer leurs photos et vidéos dans la photothèque, depuis leur téléphone,
+            avec leur compte Schedule. Elles ne voient que leurs propres dépôts, rien d'autre de Ma Com'.</p>
+          <div id="liste-deposants"></div>
+          <p class="small muted">Adresse à leur donner : <b id="adresse-depot"></b></p>
+        </div>
         <div class="carte">
           <h3>Publication automatique</h3>
           <p class="small muted">Pour l'instant, Ma Com' prépare tout (photo, texte, date) et tu publies en un geste depuis ton téléphone.
@@ -154,8 +197,8 @@
       <button data-vue="accueil" class="actif"><i>⌂</i>Accueil</button>
       <button data-vue="planning"><i>▦</i>Planning</button>
       <button data-action="publier" class="central"><i>＋</i>Publier</button>
+      <button data-vue="photos"><i>▣</i>Photos<span class="pastille" id="pastille-photos-bas" hidden></span></button>
       <button data-vue="avis"><i>★</i>Avis<span class="pastille" id="pastille-avis-bas" hidden></span></button>
-      <button data-vue="idees"><i>✦</i>Idées</button>
     </nav>
   </section>
 

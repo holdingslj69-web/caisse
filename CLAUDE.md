@@ -19,7 +19,7 @@ Toujours **répondre en français**, simplement (« un enfant doit pouvoir l'uti
 - **Base** : Supabase projet `schedule` (hgxpvmviywaudtrhosdl) pour caisse + Brigade + Schedule ; Supabase projet `fideles-du-seze` (aypsqrhjmobxduqogqvh) pour Les Fidèles.
   Scripts SQL dans `supabase/` (caisse_v1 … v21, brigade_v1/v2), à exécuter dans l'ordre dans le SQL Editor (ré-exécutables).
 - **Lecture des photos de Brigade** : Worker Cloudflare `brigade-ia` (`worker/brigade-ia.js`, Workers AI gratuit, liaison `AI`).
-- **Ma Com'** : `macom/` (adresse de la caisse suivie de `/macom/`), base `supabase/macom_v1.sql` (tables `macom_*`, stockage privé `macom`), IA par le Worker `brigade-ia`. Publication sur les réseaux : préparée dans l'appli, faite par Yannis en un geste (partage du téléphone) ; publication automatique (API Meta / Google) pas encore branchée.
+- **Ma Com'** : `macom/` (adresse de la caisse suivie de `/macom/`), base `supabase/macom_v1.sql` puis `macom_v2.sql` (photothèque, salariés autorisés à déposer) (tables `macom_*`, stockage privé `macom`), IA par le Worker `brigade-ia`. Publication sur les réseaux : préparée dans l'appli, faite par Yannis en un geste (partage du téléphone) ; publication automatique (API Meta / Google) pas encore branchée.
 - **Les Fidèles du Bistrot** : https://fideles-du-seze.pages.dev (Cloudflare Pages, déposé à la main ; son code n'est pas encore dans un dépôt).
   Lien caisse ↔ Fidèles : `supabase/fidelite_pont_caisse.sql`, fonction serveur `supabase/fideles/creer-fidele`.
 
