@@ -370,3 +370,4 @@
 .nf-accords .case input { width: 24px; height: 24px; flex: none; }
 .nf-err { color: var(--err); font-weight: 600; min-height: 1.2em; margin: 0; }
 @media (max-width: 600px) { .nf-champs { grid-template-columns: 1fr; } }
+.nf-form a { color: var(--vert); font-weight: 600; }

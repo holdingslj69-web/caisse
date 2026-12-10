@@ -102,6 +102,10 @@ Une seule identité graphique (vert forêt, sauge, ivoire ; orange pour ce qui a
 - **Terminal de paiement** : aucun paiement bancaire n'est simulé. `js/paiement.js` prévoit le branchement d'un TPE connecté plus tard (`brancherTerminal`) ; aujourd'hui le montant se tape sur le TPE indépendant.
 - Fichiers : `css/marge.css` (design system), `js/icones.js` (icônes), `js/paiement.js` ; écrans dans `js/caisse.js` (`vueService` pour la tablette, `vueMobile` et `vueCommandeTel` pour le téléphone).
 
+## Nouveautés v21 : nouveau fidèle en 20 secondes
+- Sur une note : 👤 Client › « Nouveau fidèle ». Le serveur tape le prénom et l'e-mail (téléphone et anniversaire facultatifs), le client coche lui-même « 18 ans ou plus » et « règlement » (SMS promo : case séparée, facultative). La carte est créée tout de suite dans Les Fidèles et ajoutée à la note ; le client reçoit un e-mail pour la retrouver sur son téléphone. Si l'e-mail a déjà une carte, elle est simplement ajoutée.
+- Côté Fidèles : fonction serveur `creer-fidele` (`supabase/fideles/creer-fidele/index.ts`) et fonctions réservées au serveur à la fin de `supabase/fidelite_pont_caisse.sql`. Côté caisse : `supabase/caisse_v21.sql`.
+
 ## Nouveautés v20 : ouvrir la journée avant de servir
 - Tant que la journée (ou le service du soir après une fin de service) n'est pas ouverte, le plan est grisé avec un gros bouton **☀️ Ouvrir la journée**. Seuls les profils avec le droit « Fermeture » peuvent l'ouvrir ; un serveur voit « Attends qu'un responsable ouvre la journée ».
 - Le blocage est aussi dans la base : aucune table, aucun article, depuis aucun appareil, tant que ce n'est pas ouvert. Les tables restées ouvertes peuvent toujours être encaissées.
