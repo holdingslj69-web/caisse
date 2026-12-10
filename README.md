@@ -2,6 +2,13 @@
 
 Logiciel de caisse maison du Bistrot, sur le modèle de L'Addition : appli web installable (PWA), 100 % gratuite, reliée à Schedule (même équipe, mêmes codes).
 
+## Adresses
+Toutes les applis sont sur **un seul site** : https://le-bistrot.pages.dev (page d'accueil avec toutes les applis).
+- Caisse : https://le-bistrot.pages.dev/caisse/ · Espace gérant : `/caisse/gestion.html` · Écran cuisine : `/caisse/cuisine.html` · Brigade : `/caisse/brigade/`
+- Schedule : https://le-bistrot.pages.dev/schedule/ · Pointeuse : `/schedule/pointeuse.html`
+- Les Fidèles du Bistrot : https://fideles-du-seze.pages.dev (adresse inchangée, pour les QR et cartes Wallet des clients)
+- Secours : https://holdingslj69-web.github.io/caisse/ et https://holdingslj69-web.github.io/schedule/
+
 ## Nouveautés v2 (façon L'Addition)
 - **Plan de salle** : salles multiples (Salle, Terrasse, Mezzanine…), tables rondes, carrées ou rectangulaires placées à la souris, comptoir, murs, zones, plantes, portes. Sur la caisse : couleur selon l'état (libre, occupée, addition imprimée), montant, temps écoulé, serveur, suite en attente.
 - **Suites** (Direct, Suite 1, 2, 3…) avec suite par défaut par catégorie, bons de cuisine regroupés par suite et bouton **Réclamer**.
