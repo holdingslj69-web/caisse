@@ -157,3 +157,24 @@ main.salle { flex: 1; min-height: 0; display: grid !important; grid-template-col
 .barriere-carte h2 { margin: 0; font-size: 1.35rem; }
 .barriere-carte p { margin: 0; color: var(--gris); }
 .barriere-carte .btn.grand { font-size: 1.15rem; padding: .9rem 1.6rem; }
+
+/* ---------------------------------------------------------------- Une salle à la fois : en-tête (nom, points, voisines) et glissement */
+.entete-salle { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px; padding: 2px 2px 0; flex-shrink: 0; }
+.entete-salle .salle-titre { display: grid; justify-items: center; gap: 4px; min-width: 0; }
+.entete-salle h2 { margin: 0; font-family: Georgia, serif; font-size: 1.2rem; line-height: 1.15; color: var(--encre); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46vw; }
+.entete-salle .points { display: flex; gap: 6px; }
+.entete-salle .points i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--gris); box-sizing: border-box; }
+.entete-salle .points i.actif { background: var(--encre); border-color: var(--encre); }
+.entete-salle .voisine { border: 0; background: none; font: inherit; color: var(--gris); font-size: .85rem; font-weight: 600; display: flex; align-items: center; gap: 4px; padding: .45rem .3rem; min-height: 40px; min-width: 0; cursor: pointer; border-radius: 10px; }
+.entete-salle .voisine span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.entete-salle .voisine i { font-style: normal; font-size: 1.5rem; line-height: 1; }
+.entete-salle .voisine.prec { justify-self: start; }
+.entete-salle .voisine.suiv { justify-self: end; }
+.entete-salle .voisine:active { background: rgba(0,0,0,.05); }
+.panneau-salle { flex: 1; min-height: 0; display: flex; flex-direction: column; touch-action: pan-y; will-change: transform; }
+.panneau-salle .zone-plan { touch-action: pan-y; }
+.salle-zone { overflow: hidden; }
+@media (max-width: 760px) {
+  .entete-salle h2 { font-size: 1.05rem; }
+  .entete-salle .voisine { font-size: .78rem; }
+}

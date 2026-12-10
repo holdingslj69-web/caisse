@@ -131,6 +131,7 @@ async function rafraichir() {
 }
 
 // ------------------------------------------------------------------ Rendu
+let defile = null;   // glissement de salle en cours (doigt posé)
 // Salle : on garde les zones qui défilent (liste des tables, colonne de gauche) et on ne change que leur contenu,
 // pour que la liste ne remonte jamais pendant qu'on la fait défiler, même quand elle se met à jour toute seule.
 function majSalle(tpl) {
@@ -158,6 +159,7 @@ function majSalle(tpl) {
 }
 
 function rendre() {
+  if (defile && S.vue === 'salle') { defile.aRendre = true; return; }   // pas de mise à jour pendant qu'on fait glisser la salle
   const tel = estTel();
   const vues = { chargement: vueChargement, appairage: vueAppairage, erreur: vueErreur, equipe: vueEquipe,
     salle: vueSalle, commande: vueCommande };
@@ -362,9 +364,7 @@ function salleCourante(onglets, avecToutes) {
 function vueSalle() {
   const onglets = ongletsSalles();
   const liste = S.modeSalle === 'liste';
-  let salleId = S.salle;
-  if (!(liste && salleId === 'toutes') && !onglets.some(o => o.id === salleId)) salleId = onglets[0]?.id;
-  if (!liste && salleId === 'toutes') salleId = onglets[0]?.id;
+  const salleId = salleCourante(onglets, false);   // une seule salle à la fois, en plan comme en liste
   const parTable = Object.fromEntries(S.commandes.filter(c => c.table_id).map(c => [c.table_id, c]));
   const sansTable = S.commandes.filter(c => !c.table_id);
   return topbar() + html`<main class="salle ${liste ? 'mode-liste' : 'mode-plan'}">
@@ -375,7 +375,8 @@ function vueSalle() {
     <div class="salle-zone ${serviceFerme() && !S.voirTablesFerme ? 'barree' : ''}">
       ${serviceFerme() && !S.voirTablesFerme ? brut(barriereService()) : ''}
       ${S.horsLigne ? html`<div class="bandeau-reseau">📡 <span>Pas de connexion : les articles tapés partiront au retour du réseau.</span></div>` : ''}
-      ${brut(liste ? listeTables(onglets, salleId, parTable) : planSalle(onglets.find(o => o.id === salleId), parTable))}
+      ${brut(enteteSalle(onglets, salleId))}
+      <div class="panneau-salle">${brut(liste ? listeTables(onglets, salleId, parTable) : planSalle(onglets.find(o => o.id === salleId), parTable))}</div>
     </div>
   </main>`;
 }
@@ -401,7 +402,7 @@ function barreSalle(onglets, salleId, parTable) {
     <button class="sc-btn principal" data-a="comptoir"><i>＋</i><span>Sans table</span></button>
     <div class="bascule-mode"><button class="${liste ? '' : 'actif'}" data-a="mode-salle" data-m="plan" title="Plan">▦<span>Plan</span></button><button class="${liste ? 'actif' : ''}" data-a="mode-salle" data-m="liste" title="Liste">☰<span>Liste</span></button></div>
     <label class="recherche"><span>🔍</span><input id="recherche-table" inputmode="numeric" autocomplete="off" placeholder="N°" value="${S.recherche}"></label>
-    <div class="onglets-salles">${liste ? html`<button class="onglet ${salleId === 'toutes' ? 'actif' : ''}" data-a="salle" data-s="toutes">Toutes</button>` : ''}
+    <div class="onglets-salles">
       ${onglets.map(s => {
         const n = S.init.tables.filter(t => tableDansSalle(t, s.id) && parTable[t.id]).length;
         return html`<button class="onglet ${s.id === salleId ? 'actif' : ''}" data-a="salle" data-s="${s.id}">${s.nom}${brut(n ? `<b class="compteur">${n}</b>` : '')}</button>`;
@@ -409,8 +410,21 @@ function barreSalle(onglets, salleId, parTable) {
   </div>`;
 }
 
+// En-tête de la salle affichée : son nom, des points pour sa position (● ○ ○), et les salles voisines sur les bords
+function enteteSalle(onglets, salleId) {
+  const i = onglets.findIndex(o => o.id === salleId);
+  if (i < 0) return '';
+  const prec = onglets[i - 1], suiv = onglets[i + 1];
+  return html`<div class="entete-salle">
+    ${prec ? html`<button class="voisine prec" data-a="salle-voisine" data-d="-1" aria-label="Salle précédente : ${prec.nom}"><i>‹</i><span>${prec.nom}</span></button>` : brut('<span class="voisine vide"></span>')}
+    <div class="salle-titre"><h2>${onglets[i].nom}</h2>
+      ${onglets.length > 1 ? html`<div class="points" aria-label="Salle ${i + 1} sur ${onglets.length}">${onglets.map((o, k) => html`<i class="${k === i ? 'actif' : ''}"></i>`)}</div>` : ''}</div>
+    ${suiv ? html`<button class="voisine suiv" data-a="salle-voisine" data-d="1" aria-label="Salle suivante : ${suiv.nom}"><span>${suiv.nom}</span><i>›</i></button>` : brut('<span class="voisine vide"></span>')}
+  </div>`;
+}
+
 function listeTables(onglets, salleId, parTable) {
-  const salles = salleId === 'toutes' ? onglets : onglets.filter(o => o.id === salleId);
+  const salles = onglets.filter(o => o.id === salleId);
   return html`<div class="liste-tables" id="liste-tables">${salles.map(s => {
     const tables = S.init.tables.filter(t => tableDansSalle(t, s.id)).sort(triNum);
     const libres = tables.filter(t => !parTable[t.id]).length;
@@ -2821,10 +2835,94 @@ async function deplacerTable(c, dest) {
   catch (e) { toast(e.message, 'err'); }
 }
 
+// ------------------------------------------------------------------ Glisser le doigt à gauche / à droite : salle suivante / précédente
+// Ne part que pour un geste nettement horizontal ; jamais pendant qu'on déplace une table (appui long) ni sur la caisse fermée.
+let ignorerClicSalle = false;   // (defile est déclaré en haut du fichier : rendre() s'en sert)
+const panneauSalle = () => app.querySelector('main.salle .panneau-salle');
+const DUREE_DEFIL = 220;
+
+// Change de salle avec une animation : l'ancienne sort d'un côté, la nouvelle entre de l'autre
+function changerSalle(id, dejaSortie) {
+  const onglets = ongletsSalles();
+  const avant = onglets.findIndex(o => o.id === salleCourante(onglets, false)), apres = onglets.findIndex(o => o.id === id);
+  if (apres < 0) return;
+  S.salle = id; localStorage.setItem('caisse-salle', id);   // dernière salle consultée, gardée sur cet appareil
+  const sens = Math.sign(apres - avant);
+  const p = panneauSalle();
+  const animer = p && sens && S.vue === 'salle' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!animer) return rendre();
+  const L = p.offsetWidth;
+  const entrer = () => {
+    rendre();
+    const n = panneauSalle(); if (!n) return;
+    n.style.transition = 'none'; n.style.transform = `translateX(${sens * L * .35}px)`; n.style.opacity = '0';
+    n.offsetWidth;   // force le navigateur à partir de cette position
+    n.style.transition = `transform ${DUREE_DEFIL}ms ease-out, opacity ${DUREE_DEFIL}ms ease-out`; n.style.transform = ''; n.style.opacity = '';
+    setTimeout(() => { n.style.transition = ''; }, DUREE_DEFIL + 30);
+  };
+  if (dejaSortie) return entrer();
+  p.style.transition = `transform ${DUREE_DEFIL * .8}ms ease-in, opacity ${DUREE_DEFIL * .8}ms ease-in`;
+  p.style.transform = `translateX(${-sens * L * .35}px)`; p.style.opacity = '0';
+  setTimeout(entrer, DUREE_DEFIL * .8);
+}
+
+app.addEventListener('pointerdown', e => {
+  if (S.vue !== 'salle' || e.button > 0 || !e.isPrimary || glisse?.actif) return;
+  const zone = e.target.closest('main.salle .salle-zone'); if (!zone || zone.classList.contains('barree')) return;
+  if (e.target.closest('input, .entete-salle')) return;
+  const p = panneauSalle(); if (!p) return;
+  const onglets = ongletsSalles(); if (onglets.length < 2) return;
+  const i = onglets.findIndex(o => o.id === salleCourante(onglets, false));
+  defile = null;
+  defile = { p, x0: e.clientX, y0: e.clientY, dx: 0, actif: false, t0: Date.now(), prec: onglets[i - 1], suiv: onglets[i + 1], id: e.pointerId };
+});
+app.addEventListener('pointermove', e => {
+  const d = defile; if (!d || e.pointerId !== d.id) return;
+  if (glisse?.actif) return annulerDefile();   // une table est en train d'être déplacée : pas de changement de salle
+  const dx = e.clientX - d.x0, dy = e.clientY - d.y0;
+  if (!d.actif) {
+    if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) return annulerDefile();   // geste vertical : on laisse défiler la liste
+    if (Math.abs(dx) < 14 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+    d.actif = true; d.x0 = e.clientX;   // départ sans saut
+    finGlisse();   // un appui long en attente sur une table n'a plus lieu d'être
+    d.p.style.transition = 'none';
+    return;
+  }
+  d.dx = e.clientX - d.x0;
+  const auBord = (d.dx > 0 && !d.prec) || (d.dx < 0 && !d.suiv);
+  const x = auBord ? d.dx * .25 : d.dx;   // résistance quand il n'y a plus de salle de ce côté
+  d.p.style.transform = `translateX(${x}px)`;
+  d.p.style.opacity = auBord ? '' : String(Math.max(.35, 1 - Math.abs(x) / (d.p.offsetWidth * 1.4)));
+});
+document.addEventListener('touchmove', e => { if (defile?.actif && e.cancelable) e.preventDefault(); }, { passive: false });
+function annulerDefile() {
+  const d = defile; defile = null; if (!d) return;
+  if (d.actif) {
+    d.p.style.transition = `transform ${DUREE_DEFIL}ms ease-out, opacity ${DUREE_DEFIL}ms ease-out`; d.p.style.transform = ''; d.p.style.opacity = '';
+    setTimeout(() => { d.p.style.transition = ''; }, DUREE_DEFIL + 30);
+  }
+  if (d.aRendre) rendre();
+}
+function finDefile(e) {
+  const d = defile; if (!d || e.pointerId !== d.id) return;
+  if (!d.actif) { defile = null; if (d.aRendre) rendre(); return; }
+  ignorerClicSalle = true; setTimeout(() => { ignorerClicSalle = false; }, 350);
+  const L = d.p.offsetWidth, vitesse = Math.abs(d.dx) / Math.max(1, Date.now() - d.t0);
+  const cible = d.dx < 0 ? d.suiv : d.prec;
+  if (!cible || (Math.abs(d.dx) < L * .22 && vitesse < .45)) return annulerDefile();
+  defile = null;
+  const sens = d.dx < 0 ? 1 : -1;
+  d.p.style.transition = `transform ${DUREE_DEFIL * .7}ms ease-in, opacity ${DUREE_DEFIL * .7}ms ease-in`;
+  d.p.style.transform = `translateX(${-sens * L}px)`; d.p.style.opacity = '0';
+  setTimeout(() => changerSalle(cible.id, true), DUREE_DEFIL * .7);
+}
+app.addEventListener('pointerup', finDefile);
+app.addEventListener('pointercancel', e => { if (defile && e.pointerId === defile.id) { if (defile.actif) annulerDefile(); else { const r = defile.aRendre; defile = null; if (r) rendre(); } } });
+
 // ------------------------------------------------------------------ Événements
 app.addEventListener('click', async e => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
-  if (ignorerClic && b.dataset.a === 'table') return;
+  if ((ignorerClic || ignorerClicSalle) && ['table', 'ouvrir-cmd'].includes(b.dataset.a)) return;
   if (ignorerClicLigne && ['ligne', 'attente', 'qte-moins', 'qte-plus'].includes(b.dataset.a)) return;
   agir(b.dataset.a, b);
 });
@@ -2845,7 +2943,8 @@ async function agir(a, b) {
   if (a === 'ajouter-article') { if (estTel()) { S.ongletTel = 'carte'; rendre(); } else { S.rechercheOuverte = true; rendre(); setTimeout(() => document.getElementById('recherche-article')?.focus(), 30); } }
   if (a === 'perso') { const emp = S.init.equipe.find(x => x.id === id); if (emp.code_defini) pavePin(emp); else toast(`${emp.prenom} doit d'abord créer son code dans Schedule (onglet Compte).`, 'err'); }
   if (a === 'verrouiller') { try { await vider(); } catch {} verrouiller(); }
-  if (a === 'salle') { S.salle = b.dataset.s; localStorage.setItem('caisse-salle', S.salle); rendre(); }
+  if (a === 'salle') changerSalle(b.dataset.s);
+  if (a === 'salle-voisine') { const o = ongletsSalles(), i = o.findIndex(x => x.id === salleCourante(o, false)); if (o[i + Number(b.dataset.d)]) changerSalle(o[i + Number(b.dataset.d)].id); }
   if (a === 'table') {
     if (S.cmd && S.vue === 'commande') { if (S.cmd.table_id === id) return; try { await vider(); } catch { return; } }
     ouvrirTable(S.init.tables.find(t => t.id === id));
