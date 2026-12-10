@@ -417,8 +417,10 @@ function enteteSalle(onglets, salleId) {
   const prec = onglets[i - 1], suiv = onglets[i + 1];
   return html`<div class="entete-salle">
     ${prec ? html`<button class="voisine prec" data-a="salle-voisine" data-d="-1" aria-label="Salle précédente : ${prec.nom}"><i>‹</i><span>${prec.nom}</span></button>` : brut('<span class="voisine vide"></span>')}
-    <div class="salle-titre"><h2>${onglets[i].nom}</h2>
-      ${onglets.length > 1 ? html`<div class="points" aria-label="Salle ${i + 1} sur ${onglets.length}">${onglets.map((o, k) => html`<i class="${k === i ? 'actif' : ''}"></i>`)}</div>` : ''}</div>
+    <div class="salle-titre">${onglets.length > 1
+      ? html`<button class="nom-salle" data-a="choisir-salle" aria-label="Choisir la salle">${onglets[i].nom}<i>▾</i></button>
+        <div class="points" aria-label="Salle ${i + 1} sur ${onglets.length}">${onglets.map((o, k) => html`<button class="${k === i ? 'actif' : ''}" data-a="salle" data-s="${o.id}" aria-label="${o.nom}"><i></i></button>`)}</div>`
+      : html`<span class="nom-salle">${onglets[i].nom}</span>`}</div>
     ${suiv ? html`<button class="voisine suiv" data-a="salle-voisine" data-d="1" aria-label="Salle suivante : ${suiv.nom}"><span>${suiv.nom}</span><i>›</i></button>` : brut('<span class="voisine vide"></span>')}
   </div>`;
 }
@@ -608,14 +610,32 @@ function filtrerTables() {
 }
 
 // Le plan est dessiné à sa taille réelle puis mis à l'échelle de l'écran
+// Pour gagner de la place : on ne garde que la partie de la salle où il y a des tables (et le décor autour),
+// et sur un écran en hauteur (téléphone) on tourne le plan d'un quart de tour s'il devient nettement plus grand.
+// Les numéros des tables restent toujours à l'endroit.
+const MARGE_PLAN = 36;   // chaises et ombres autour des tables
 function ajusterPlan() {
   const zone = document.getElementById('zone-plan'); const cadre = zone?.querySelector('.plan-cadre'); const plan = zone?.querySelector('.plan');
   if (!plan) return;
-  const W = plan.offsetWidth, H = plan.offsetHeight;
+  const W = plan.offsetWidth, H = plan.offsetHeight, bx0 = plan.clientLeft, by0 = plan.clientTop;
+  const els = [...plan.querySelectorAll('.t, .decor')];
+  let x1 = 0, y1 = 0, x2 = W, y2 = H;
+  if (els.length) {
+    x1 = Math.min(...els.map(e => e.offsetLeft)) + bx0 - MARGE_PLAN; y1 = Math.min(...els.map(e => e.offsetTop)) + by0 - MARGE_PLAN;
+    x2 = Math.max(...els.map(e => e.offsetLeft + e.offsetWidth)) + bx0 + MARGE_PLAN; y2 = Math.max(...els.map(e => e.offsetTop + e.offsetHeight)) + by0 + MARGE_PLAN;
+    if (x1 < bx0 + MARGE_PLAN) x1 = 0; if (y1 < by0 + MARGE_PLAN) y1 = 0;   // près du mur : on garde le mur
+    if (x2 > W - bx0 - MARGE_PLAN) x2 = W; if (y2 > H - by0 - MARGE_PLAN) y2 = H;
+  }
+  const w = x2 - x1, h = y2 - y1;
   const dispoL = zone.clientWidth - 8, dispoH = zone.clientHeight - 8;
-  const s = Math.max(0.2, Math.min(dispoL / W, dispoH / H, 2.5));
-  plan.style.transform = `scale(${s})`;
-  cadre.style.width = `${W * s}px`; cadre.style.height = `${H * s}px`;
+  const droit = Math.min(dispoL / w, dispoH / h), tourne = Math.min(dispoL / h, dispoH / w);
+  const pivote = tourne > droit * 1.2;
+  const s = Math.max(0.2, Math.min(pivote ? tourne : droit, 2.5));
+  plan.classList.toggle('pivote', pivote);
+  plan.style.transform = pivote
+    ? `translate(0px, ${w * s}px) rotate(-90deg) scale(${s}) translate(${-x1}px, ${-y1}px)`
+    : `scale(${s}) translate(${-x1}px, ${-y1}px)`;
+  cadre.style.width = `${(pivote ? h : w) * s}px`; cadre.style.height = `${(pivote ? w : h) * s}px`;
 }
 
 // ------------------------------------------------------------------ Produits (tablette et téléphone)
@@ -2866,6 +2886,16 @@ function changerSalle(id, dejaSortie) {
   setTimeout(entrer, DUREE_DEFIL * .8);
 }
 
+// Toucher le nom de la salle : liste de toutes les salles, pour y aller directement
+function choisirSalle() {
+  const onglets = ongletsSalles(), actuelle = salleCourante(onglets, false), parTable = parTableActuel();
+  const m = modale(html`<h2>Salles</h2><div class="choix-salles">${onglets.map(o => {
+    const n = S.init.tables.filter(t => tableDansSalle(t, o.id) && parTable[t.id]).length;
+    return html`<button class="choix-salle ${o.id === actuelle ? 'actif' : ''}" data-s="${o.id}"><span>${o.nom}</span>${n ? html`<b class="compteur">${n}</b>` : ''}</button>`;
+  })}</div><div class="actions"><button class="btn" data-fermer>Fermer</button></div>`);
+  m.addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; m.fermer(); changerSalle(b.dataset.s); });
+}
+
 app.addEventListener('pointerdown', e => {
   if (S.vue !== 'salle' || e.button > 0 || !e.isPrimary || glisse?.actif) return;
   const zone = e.target.closest('main.salle .salle-zone'); if (!zone || zone.classList.contains('barree')) return;
@@ -2944,6 +2974,7 @@ async function agir(a, b) {
   if (a === 'perso') { const emp = S.init.equipe.find(x => x.id === id); if (emp.code_defini) pavePin(emp); else toast(`${emp.prenom} doit d'abord créer son code dans Schedule (onglet Compte).`, 'err'); }
   if (a === 'verrouiller') { try { await vider(); } catch {} verrouiller(); }
   if (a === 'salle') changerSalle(b.dataset.s);
+  if (a === 'choisir-salle') choisirSalle();
   if (a === 'salle-voisine') { const o = ongletsSalles(), i = o.findIndex(x => x.id === salleCourante(o, false)); if (o[i + Number(b.dataset.d)]) changerSalle(o[i + Number(b.dataset.d)].id); }
   if (a === 'table') {
     if (S.cmd && S.vue === 'commande') { if (S.cmd.table_id === id) return; try { await vider(); } catch { return; } }
