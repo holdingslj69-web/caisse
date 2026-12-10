@@ -7,7 +7,7 @@ Toujours **répondre en français**, simplement (« un enfant doit pouvoir l'uti
 - **Conformité légale toujours** : RGPD (minimisation, consentements séparés, droit d'accès/suppression), loi Évin, droit de la consommation.
 - **Fiscalité de caisse** (art. 286-I-3° bis CGI, BOI-TVA-DECLA-30-10-30) : inaltérabilité, sécurisation, conservation, archivage. Ne **jamais** déclarer la caisse « conforme » ni « certifiée » : voir `docs/CONFORMITE-FISCALE.md`.
 - **Toujours des outils gratuits** (hébergement, IA, comptes).
-- **Jamais de test sur la base de production** : tests sur Postgres local (`tests/fiscal/lancer.sh`, 62 contrôles), relancés par GitHub Actions.
+- **Jamais de test sur la base de production** : tests sur Postgres local (`tests/fiscal/lancer.sh`, 72 contrôles), relancés par GitHub Actions.
 - Ne jamais saisir de mot de passe, clé ou code à la place de Yannis.
 - **Toutes les applis doivent marcher sans la caisse maison** (Yannis pourra choisir une caisse du marché certifiée) : chaque lien avec la caisse reste facultatif (essai/échec silencieux, jamais bloquant), et chaque donnée venant de la caisse doit aussi pouvoir arriver autrement (photo ou fichier d'un ticket Z / rapport de ventes, ou API d'une autre caisse).
 
@@ -17,7 +17,7 @@ Toujours **répondre en français**, simplement (« un enfant doit pouvoir l'uti
   Schedule est récupéré à la construction ; `.github/workflows/synchro-schedule.yml` relance la construction quand Schedule change.
 - **GitHub Pages** reste en secours : https://holdingslj69-web.github.io/caisse/
 - **Base** : Supabase projet `schedule` (hgxpvmviywaudtrhosdl) pour caisse + Brigade + Schedule ; Supabase projet `fideles-du-seze` (aypsqrhjmobxduqogqvh) pour Les Fidèles.
-  Scripts SQL dans `supabase/` (caisse_v1 … v21, brigade_v1/v2), à exécuter dans l'ordre dans le SQL Editor (ré-exécutables).
+  Scripts SQL dans `supabase/` (caisse_v1 … v22, brigade_v1/v2), à exécuter dans l'ordre dans le SQL Editor (ré-exécutables).
 - **Lecture des photos de Brigade** : Worker Cloudflare `brigade-ia` (`worker/brigade-ia.js`, Workers AI gratuit, liaison `AI`).
 - **Ma Com'** : `macom/` (adresse de la caisse suivie de `/macom/`), base `supabase/macom_v1.sql` puis `macom_v2.sql` (photothèque, salariés autorisés à déposer) (tables `macom_*`, stockage privé `macom`), IA par le Worker `brigade-ia`. Publication sur les réseaux : préparée dans l'appli, faite par Yannis en un geste (partage du téléphone) ; publication automatique (API Meta / Google) pas encore branchée.
 - **Les Fidèles du Bistrot** : https://fideles-du-seze.pages.dev (Cloudflare Pages, déposé à la main ; son code n'est pas encore dans un dépôt).

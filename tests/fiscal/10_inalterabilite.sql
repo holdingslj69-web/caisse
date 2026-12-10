@@ -173,5 +173,36 @@ select pg_temp.verifier(exists (select 1 from caisse_journal where code = 'table
 select pg_temp.verifier((select (e::jsonb ?& array['tickets', 'journal', 'clotures', 'archives', 'fermetures', 'ouvertures', 'etablissement', 'verification', 'empreinte_export_sha256'])
   from caisse_export_fiscal('2000-01-01', '2100-01-01') e), 'export fiscal complet (tickets, journal, clôtures, archives, fermetures, ouvertures, vérification)');
 
+-- ------------------------------------------------------------------ 9. Dossier pour un contrôle fiscal (caisse_v22.sql)
+select pg_temp.verifier((select (d::jsonb ?& array['export', 'archives', 'verification', 'periode'])
+    and jsonb_array_length(d::jsonb->'archives') = (select count(*) from caisse_archives)
+    and (d::jsonb->'export') ?& array['tickets', 'journal', 'clotures', 'empreinte_export_sha256']
+    and (d::jsonb->'archives'->0) ? 'contenu'
+  from caisse_dossier_controle() d), 'dossier de contrôle : export complet, toutes les archives (contenu), vérification');
+select pg_temp.verifier(exists (select 1 from caisse_journal where code = 'dossier_controle'), 'dossier de contrôle inscrit au journal');
+-- Un manager de l'espace gérant sans le droit : refusé ; avec le droit coché : accepté
+insert into employees (id, owner_id, user_id, first_name, last_name, access_level) values
+  ('33333333-3333-3333-3333-333333333333', '11111111-1111-1111-1111-111111111111', '44444444-4444-4444-4444-444444444444', 'Max', 'Durand', 'manager') on conflict do nothing;
+select set_config('test.admin', 'non', false); select set_config('test.uid', '44444444-4444-4444-4444-444444444444', false);
+select pg_temp.doit_echouer($$select caisse_dossier_controle()$$, 'dossier de contrôle par un manager sans le droit « Contrôle fiscal »');
+select pg_temp.verifier(not (caisse_dossier_infos()::jsonb->>'acces')::boolean, 'onglet Contrôle fiscal caché pour un manager sans le droit');
+insert into caisse_profils_droits (owner_id, profil, droits) values ('11111111-1111-1111-1111-111111111111', 'manager', array['encaisser', 'controle_fiscal'])
+  on conflict (owner_id, profil) do update set droits = excluded.droits;
+select pg_temp.verifier(caisse_dossier_controle()::jsonb ? 'export', 'dossier de contrôle par un manager avec le droit « Contrôle fiscal »');
+select pg_temp.verifier(exists (select 1 from caisse_journal where code = 'dossier_controle' and employe_nom = 'Max D'), 'dossier de contrôle : nom du manager inscrit au journal');
+delete from caisse_profils_droits where profil = 'manager';
+select set_config('test.admin', '', false); select set_config('test.uid', '', false);
+-- Depuis la caisse (iPad) : avec le code personnel et le droit
+insert into caisse_appareils (id, owner_id, nom, token_hash) values ('55555555-5555-5555-5555-555555555555', '11111111-1111-1111-1111-111111111111', 'iPad test', caisse_sha('jeton-test')) on conflict do nothing;
+insert into caisse_sessions (appareil_id, employee_id, token_hash, expire_le) values ('55555555-5555-5555-5555-555555555555', '33333333-3333-3333-3333-333333333333', caisse_sha('op-test'), now() + interval '1 hour');
+select pg_temp.doit_echouer($$select caisse_dossier_controle_caisse('jeton-test', 'op-test')$$, 'dossier depuis la caisse par un profil sans le droit');
+insert into caisse_employe_profil (employee_id, owner_id, profil) values ('33333333-3333-3333-3333-333333333333', '11111111-1111-1111-1111-111111111111', 'administrateur')
+  on conflict (employee_id) do update set profil = excluded.profil;
+select pg_temp.verifier(caisse_dossier_controle_caisse('jeton-test', 'op-test')::jsonb ? 'export', 'dossier depuis la caisse par un administrateur (droit par défaut)');
+set role anon;
+select pg_temp.doit_echouer($$select caisse_dossier_controle()$$, 'dossier de contrôle sans être connecté (rôle anon)');
+select pg_temp.doit_echouer($$select caisse_dossier_interne('11111111-1111-1111-1111-111111111111', null, null, '', '')$$, 'appeler directement la fonction interne du dossier (rôle anon)');
+reset role;
+
 \echo
 \echo '=== TOUS LES TESTS FISCAUX SONT PASSÉS ==='

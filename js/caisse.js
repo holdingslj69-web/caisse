@@ -6,6 +6,7 @@ import { rpc, eur, nb2, arrondi, heure, esc, html, brut, toast, modale, demander
 import { ic } from './icones.js';
 import { payerAuTerminal } from './paiement.js';
 import { menuParLogo } from './applis.js';
+import { telechargerDossierControle } from './dossier-controle.js';
 import { imprimer, ouvrirTiroir, docTicket, docBon, docAnnulation, docAnnulationSignee, docFermeture, docOuverture, VALEURS_ESPECES, docRapport, docAddition, nomSuite, versHtml } from './impression.js';
 
 const app = document.getElementById('app');
@@ -290,6 +291,7 @@ function outils() {
     (peut('carte') || peut('fermeture')) && { a: 'stock', i: 'stock', nom: 'Stock', sous: 'Entrées, pertes, inventaires' },
     peut('fermeture') && { a: 'fermeture', i: 'lune', nom: 'Fermeture de caisse', sous: 'Comptage, écarts, remise en banque' },
     peut('profils') && { a: 'profils', i: 'equipe', nom: 'Profils et droits', sous: 'Administrateur, manager, serveur' },
+    peut('controle_fiscal') && { a: 'controle-fiscal', i: 'cadenas', nom: 'Contrôle fiscal', sous: 'Tout télécharger pour le contrôleur' },
     { a: 'lien', href: 'cuisine.html', i: 'toque', nom: 'Écran cuisine', sous: 'Bons à préparer en cuisine et au bar' },
     { a: 'lien', href: './', i: 'ecran', nom: 'Espace gérant', sous: 'Administration sur ordinateur' },
     { a: 'verrouiller', i: 'cadenas', nom: 'Changer de serveur', sous: S.moi?.prenom ? `Connecté : ${S.moi.prenom}` : '' },
@@ -2739,6 +2741,28 @@ function choisirMode(defaut) {
   });
 }
 
+// Contrôle fiscal : un seul fichier .zip avec toutes les données de la caisse (droit « Contrôle fiscal »)
+function controleFiscal() {
+  const auj = new Date(); auj.setMinutes(auj.getMinutes() - auj.getTimezoneOffset()); const jour = auj.toISOString().slice(0, 10);
+  const m = modale(html`<h2>Contrôle fiscal</h2>
+    <p>Télécharge un fichier <b>.zip</b> avec toutes les données de la caisse : ventes ligne par ligne, tickets Z, journal, archives et vérification d'intégrité. Donne-le au contrôleur (clé USB ou e-mail).</p>
+    <p class="muted small">Laisse les dates vides pour tout prendre depuis la première vente.</p>
+    <div class="row"><label>Du<input type="date" data-dc="debut" max="${jour}"></label><label>Au<input type="date" data-dc="fin" value="${jour}" max="${jour}"></label></div>
+    <p class="muted small">Le téléchargement est noté dans le journal sécurisé, avec ton nom.</p>
+    <div class="actions"><button class="btn" data-fermer>Fermer</button><button class="btn primary" data-ok>⬇︎ Tout télécharger</button></div>`);
+  const ok = m.querySelector('[data-ok]');
+  ok.onclick = async () => {
+    const debut = m.querySelector('[data-dc="debut"]').value || null, fin = m.querySelector('[data-dc="fin"]').value || null;
+    if (debut && fin && fin < debut) return toast('La date de fin est avant la date de début.', 'err');
+    ok.disabled = true; ok.textContent = 'Préparation…';
+    try {
+      const r = await telechargerDossierControle((d, f) => appel('caisse_dossier_controle_caisse', { p_debut: d, p_fin: f }), { debut, fin, enseigne: enseigne() });
+      toast(`Dossier téléchargé : ${r.nom}${r.ok ? '' : ' — attention : la vérification signale une anomalie'}`, r.ok ? '' : 'err');
+      m.fermer();
+    } catch (e) { toast(e.message, 'err'); ok.disabled = false; ok.textContent = '⬇︎ Tout télécharger'; }
+  };
+}
+
 async function tiroir() {
   const motif = await demander('Ouvrir le tiroir sans vente : motif ? (gardé dans le journal)', { placeholder: 'ex. monnaie, fond de caisse', ok: 'Ouvrir' });
   if (motif == null) return;
@@ -2962,6 +2986,7 @@ async function agir(a, b) {
   const id = b.dataset.id;
   if (a === 'recharger') location.reload();
   if (a === 'menu') menuOutils();
+  if (a === 'controle-fiscal') controleFiscal();
   if (a === 'nav') { S.mob = b.dataset.o; localStorage.setItem('caisse-mob', S.mob); if (S.vue === 'commande') { try { await vider(); } catch { return; } S.cmd = null; S.vue = 'salle'; } rendre(); app.querySelector('.mob')?.scrollTo(0, 0); }
   if (a === 'filtre-tel') { S.filtreTel = b.dataset.f; rendre(); }
   if (a === 'servi') { try { S.prets = await appel('caisse_bon_servi', { p_bon: id }); toast('Servi ✓'); rendre(); chargerPrets(); } catch (err) { toast(err.message, 'err'); } }
