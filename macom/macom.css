@@ -1,0 +1,107 @@
+/* Ma Com' — même thème que les Fidèles du Bistrot (variables de ../css/bistrot.css). Téléphone d'abord, puis iPad et ordinateur. */
+body.macom { font-size: 16px; }
+.macom main { max-width: 920px; margin: 0 auto; padding: 1rem 1rem calc(6rem + env(safe-area-inset-bottom)); }
+.macom h2 { margin: .4rem 0 .8rem; }
+.macom h3 { font-family: var(--b-titre); font-weight: 400; font-size: 1.2rem; margin: 1.4rem 0 .6rem; }
+.macom .carte { background: var(--f-carte); border: 1px solid var(--f-ligne); border-radius: 14px; padding: 1rem; margin: .8rem 0; }
+.macom .carte h3 { margin-top: 0; }
+.macom .deux { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.macom .titre-ligne { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.macom .puces { display: flex; gap: .4rem; flex-wrap: wrap; margin: .4rem 0 .8rem; }
+.macom .puce.actif { background: var(--f-vert); border-color: var(--f-vert); color: var(--f-creme); }
+.macom .pastille { display: inline-block; min-width: 1.2rem; padding: 0 .35rem; border-radius: 99px; background: var(--f-ko); color: #fff; font-size: .72rem; line-height: 1.2rem; text-align: center; margin-left: .2rem; font-weight: 700; }
+
+/* En-tête : onglets sur iPad et ordinateur, barre en bas sur téléphone */
+.macom .topbar .onglets { display: flex; gap: .25rem; }
+.macom .topbar .onglets button { background: transparent; border: 1px solid transparent; color: var(--f-creme); font: inherit; font-weight: 600; padding: .45rem .8rem; border-radius: 99px; cursor: pointer; }
+.macom .topbar .onglets button.actif { background: var(--f-or); color: var(--f-vert); }
+.macom .barre-bas { display: none; }
+@media (max-width: 700px) {
+  .macom .topbar .onglets button:not([data-vue="reglages"]) { display: none; }
+  .macom .barre-bas { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--f-carte);
+    border-top: 1px solid var(--f-ligne); padding: .3rem .3rem calc(.3rem + env(safe-area-inset-bottom)); }
+  .macom .barre-bas button { background: none; border: 0; font: inherit; font-size: .72rem; color: var(--f-gris); display: grid; justify-items: center; gap: .1rem; padding: .3rem 0; position: relative; cursor: pointer; }
+  .macom .barre-bas button i { font-style: normal; font-size: 1.3rem; line-height: 1.4rem; }
+  .macom .barre-bas button.actif { color: var(--f-vert); font-weight: 700; }
+  .macom .barre-bas button.central i { background: var(--f-vert); color: var(--f-creme); width: 2.6rem; height: 2.6rem; border-radius: 50%; display: grid; place-items: center; margin-top: -1.1rem; box-shadow: 0 0 0 3px var(--f-or); }
+  .macom .barre-bas .pastille { position: absolute; top: 0; right: 22%; }
+  .macom .deux { grid-template-columns: 1fr; gap: 0; }
+}
+
+/* Accueil */
+.macom .rythme b { font-family: var(--b-titre); font-weight: 400; font-size: 1.5rem; }
+.macom .jauge { height: 8px; background: var(--f-papier); border-radius: 4px; overflow: hidden; margin: .5rem 0; }
+.macom .jauge div { height: 100%; background: var(--f-or); }
+.macom .alerte-douce { background: var(--f-or-fond); border-radius: 10px; padding: .6rem .8rem; margin-top: .6rem; font-size: .92rem; }
+.macom .tuiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: .7rem; margin: 1rem 0; }
+@media (min-width: 900px) { .macom .tuiles { grid-template-columns: repeat(4, 1fr); } }
+.macom .tuile { text-align: left; background: var(--f-carte); border: 1.5px solid var(--f-ligne); border-radius: 16px; padding: 1rem; font: inherit; color: var(--f-vert); cursor: pointer;
+  display: grid; gap: .25rem; align-content: start; min-height: 8.5rem; }
+.macom .tuile:hover, .macom .tuile:focus-visible { border-color: var(--f-vert); }
+.macom .tuile i { font-style: normal; width: 2.6rem; height: 2.6rem; border-radius: 12px; background: var(--f-vert); color: var(--f-or); display: grid; place-items: center; font-size: 1.3rem; margin-bottom: .3rem; }
+.macom .tuile b { font-size: 1rem; line-height: 1.25; }
+.macom .tuile span { font-size: .82rem; color: var(--f-gris); }
+
+/* Listes de publications et d'avis */
+.macom .liste { display: grid; gap: .6rem; }
+.macom .vide { color: var(--f-gris); font-size: .92rem; padding: .6rem 0; }
+.macom .pub { display: grid; grid-template-columns: 64px 1fr; gap: .8rem; align-items: center; background: var(--f-carte); border: 1px solid var(--f-ligne); border-radius: 14px; padding: .6rem; cursor: pointer; text-align: left; font: inherit; color: inherit; width: 100%; }
+.macom .pub:hover { border-color: var(--f-vert); }
+.macom .vignette { width: 64px; height: 64px; border-radius: 10px; background: var(--f-papier); object-fit: cover; display: grid; place-items: center; color: var(--f-gris); font-size: 1.4rem; overflow: hidden; }
+.macom .vignette img, .macom .vignette video { width: 100%; height: 100%; object-fit: cover; }
+.macom .pub .t { font-weight: 700; }
+.macom .pub .s { font-size: .82rem; color: var(--f-gris); margin-top: .15rem; display: flex; gap: .3rem; flex-wrap: wrap; align-items: center; }
+.macom .statut { display: inline-block; font-size: .72rem; font-weight: 700; padding: .1rem .5rem; border-radius: 99px; background: var(--f-papier); color: var(--f-gris); }
+.macom .statut.a_valider { background: var(--f-or-fond); color: #8a6a22; }
+.macom .statut.validee { background: var(--f-ok-fond); color: var(--f-ok); }
+.macom .statut.publiee { background: var(--f-vert); color: var(--f-creme); }
+.macom .reseau { font-size: .72rem; border: 1px solid var(--f-ligne); border-radius: 99px; padding: .05rem .45rem; }
+.macom .jour { font-family: var(--b-titre); font-size: 1.05rem; margin: 1rem 0 .4rem; color: var(--f-vert); text-transform: capitalize; }
+.macom .jour.aujourdhui::after { content: " · aujourd'hui"; color: var(--f-or); font-family: var(--b-texte); font-size: .8rem; text-transform: none; }
+
+/* Avis */
+.macom .avis { background: var(--f-carte); border: 1px solid var(--f-ligne); border-radius: 14px; padding: .9rem; }
+.macom .avis .tete { display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; font-size: .9rem; }
+.macom .etoiles { color: var(--f-or); letter-spacing: .05em; }
+.macom .avis blockquote { margin: .5rem 0; white-space: pre-wrap; font-size: .95rem; }
+.macom .avis .reponse { background: var(--f-papier); border-radius: 10px; padding: .6rem .7rem; white-space: pre-wrap; font-size: .92rem; }
+.macom .demander-avis #qr-avis svg { width: 160px; height: 160px; display: block; margin: .4rem 0; background: #fff; padding: 6px; border-radius: 8px; }
+
+/* Idées */
+.macom #evenements { font-size: .92rem; }
+.macom #evenements b { color: var(--f-vert); }
+.macom .idee { background: var(--f-carte); border: 1px solid var(--f-ligne); border-left: 4px solid var(--f-or); border-radius: 12px; padding: .8rem .9rem; }
+.macom .idee .t { font-weight: 700; }
+.macom .idee p { margin: .3rem 0; font-size: .92rem; }
+.macom .idee .s { font-size: .8rem; color: var(--f-gris); }
+.macom .conseils ul { margin: 0; padding-left: 1.1rem; font-size: .92rem; display: grid; gap: .4rem; }
+
+/* Éditeur de publication (feuille plein écran sur téléphone) */
+.macom .modale.editeur { max-width: 680px; }
+@media (max-width: 700px) {
+  .macom .modale-fond { padding: 0; align-items: end; }
+  .macom .modale { border-radius: 18px 18px 0 0; max-height: 94vh; padding-bottom: calc(1.3rem + env(safe-area-inset-bottom)); }
+}
+.macom .zone-media { border: 2px dashed var(--f-ligne); border-radius: 14px; padding: .8rem; text-align: center; background: var(--f-creme); }
+.macom .zone-media .apercu-media { max-width: 100%; max-height: 52vh; border-radius: 10px; display: block; margin: 0 auto .6rem; }
+.macom .zone-media .choisir { display: grid; gap: .4rem; justify-items: center; padding: 1rem 0; color: var(--f-gris); }
+.macom .reglages-photo { display: flex; gap: .4rem; flex-wrap: wrap; justify-content: center; margin-top: .4rem; }
+.macom .compteur { text-align: right; font-size: .78rem; color: var(--f-gris); margin-top: -.3rem; }
+.macom .compteur.trop { color: var(--f-ko); font-weight: 700; }
+.macom .evin { background: var(--f-or-fond); border-radius: 10px; padding: .6rem .8rem; font-size: .86rem; margin: .5rem 0; color: #5c4615; }
+.macom .bloc-choix { display: flex; gap: .4rem; flex-wrap: wrap; margin: .3rem 0 .6rem; }
+.macom label.case { display: flex; gap: .5rem; align-items: flex-start; color: var(--f-vert); font-size: .92rem; }
+.macom label.case input { width: auto; margin-top: .2rem; }
+.macom .ia { background: var(--f-vert); color: var(--f-creme); border-color: var(--f-vert); }
+.macom .etapes-publier { display: grid; gap: .5rem; counter-reset: e; margin: .6rem 0; padding: 0; list-style: none; }
+.macom .etapes-publier li { counter-increment: e; display: grid; grid-template-columns: 1.8rem 1fr; gap: .5rem; align-items: start; font-size: .95rem; }
+.macom .etapes-publier li::before { content: counter(e); width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--f-or); color: var(--f-vert); display: grid; place-items: center; font-weight: 700; font-size: .85rem; }
+
+@media print {
+  body.macom > *:not(#impression) { display: none !important; }
+  #impression { display: block !important; text-align: center; font-family: Georgia, serif; padding-top: 2cm; }
+  #impression svg { width: 9cm; height: 9cm; }
+}
+#impression { display: none; }
+/* Les boutons des fenêtres peuvent passer à la ligne (textes longs sur téléphone) */
+.macom .modale .btn { white-space: normal; text-align: center; }

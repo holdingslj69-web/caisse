@@ -44,7 +44,7 @@ Toutes les applis sont sur **un seul site** : https://le-bistrot.pages.dev (page
 ## Limites de la v1 (prochaines étapes)
 - Pas de mode hors ligne : il faut internet pour encaisser.
 - Pas encore de partage de l'addition par article ni de règlement partiel en plusieurs fois.
-- Liens à venir : Les Fidèles du Bistrot (scan de la carte client, points), Ma Com'. Brigade : voir plus bas.
+- Liens à venir : Ma Com' (chiffres de ventes pour les idées de publication). Brigade : voir plus bas.
 
 ## Nouveautés v3 à v5
 
@@ -159,3 +159,14 @@ Même thème que Les Fidèles du Bistrot : bandeau vert bouteille, fond crème, 
 - **Stock théorique** (Inventaire › Stock) : dernier inventaire validé + livraisons − ventes de la caisse passées par les fiches techniques − pertes déclarées. Valeur au dernier prix d'achat, stock minimum par article (« à commander »), stocks négatifs, écart avec l'inventaire en cours (démarque), export CSV.
 - Script : `supabase/brigade_v3.sql` (ventes de la caisse depuis le dernier inventaire), à exécuter après `brigade_v2.sql`.
 
+
+## Ma Com' (réseaux sociaux, avis clients, idées)
+
+`macom/` : la communication du Bistrot, servie avec la caisse (adresse de la caisse suivie de `/macom/`). Même compte que la caisse, Brigade et Schedule (gérant, administrateurs, managers). **Ne dépend pas de la caisse.**
+- **Installation** : `supabase/macom_v1.sql` dans le SQL Editor (projet `schedule`), une fois. Tables `macom_reglages`, `macom_publications`, `macom_avis` ; stockage privé `macom` (un dossier par établissement, 50 Mo par fichier).
+- **Publier** : photo ou vidéo prise ou choisie sur le téléphone ; photo recadrée (portrait 4:5, carré, story 9:16) et retouchée automatiquement dans le téléphone ; légende écrite par l'assistant (il regarde la photo) ; réseaux, format, date. Circuit : idée → à valider (managers) → validée (gérant et administrateurs) → publiée.
+- **Publication** : « Partager » copie le texte et ouvre le menu de partage du téléphone (Instagram, Facebook, TikTok…), puis « C'est publié ». Sur ordinateur : télécharger la photo et copier le texte. La publication automatique (API Meta et Google) demande la validation des comptes par Meta et Google : à brancher plus tard.
+- **Avis clients** : l'avis est recopié dans l'appli, l'assistant prépare une réponse, on la copie sous l'avis. QR code « laisser un avis Google » à imprimer (demande à tous les clients, sans contrepartie).
+- **Idées de l'agent** : propositions pour 2 semaines selon la saison, les fêtes (dont la Fête des Lumières), le rythme visé et ce qui est déjà publié ; ajout au planning en un geste. Rappel sur l'accueil si rien n'est prévu dans les 3 jours.
+- **Règles** : loi Évin (texte qui parle d'alcool repéré, mention sanitaire ajoutée, consignes à l'assistant), droit à l'image (accord obligatoire si on reconnaît des personnes), pas de faux avis ni d'avis récompensés.
+- **IA** : Worker Cloudflare `brigade-ia` (gratuit), le même que Brigade.

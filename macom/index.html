@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Ma Com'</title>
+  <meta name="theme-color" content="#1f2a24">
+  <meta name="robots" content="noindex">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Ma Com'">
+  <link rel="stylesheet" href="../css/commun.css">
+  <link rel="stylesheet" href="../css/bistrot.css">
+  <link rel="stylesheet" href="macom.css">
+</head>
+<body class="macom">
+  <!-- ===================== Connexion (même compte que la caisse et Schedule) ===================== -->
+  <section id="ecran-login" class="centre" hidden>
+    <form class="carte-msg" id="form-login">
+      <div class="logo">M</div>
+      <h1>Ma Com'</h1>
+      <p class="muted">Même compte que la caisse et Schedule.</p>
+      <label>E-mail du gérant ou identifiant<input name="identifiant" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
+      <label>Mot de passe<input type="password" name="password" autocomplete="current-password" required></label>
+      <button class="btn primary grand">Se connecter</button>
+      <p class="erreur" id="login-erreur" role="alert"></p>
+      <button type="button" class="btn ghost" id="btn-sortir" hidden>Changer de compte</button>
+    </form>
+  </section>
+
+  <section id="ecran-chargement" class="centre"><div class="spinner" aria-label="Chargement"></div></section>
+
+  <!-- ===================== Appli ===================== -->
+  <section id="ecran-app" hidden>
+    <header class="topbar">
+      <div class="brand" id="logo-applis"><span class="logo sm">M</span><div><strong>Ma Com'</strong><small id="etab">Le Bistrot</small></div></div>
+      <nav class="onglets" aria-label="Rubriques">
+        <button data-vue="accueil" class="actif">Accueil</button>
+        <button data-vue="planning">Planning</button>
+        <button data-vue="avis">Avis <span class="pastille" id="pastille-avis" hidden></span></button>
+        <button data-vue="idees">Idées</button>
+        <button data-vue="reglages" aria-label="Réglages">⚙︎</button>
+      </nav>
+    </header>
+
+    <main>
+      <!-- ---------- Accueil ---------- -->
+      <div class="vue" id="vue-accueil">
+        <h2 id="bonjour">Bonjour</h2>
+        <div class="rythme carte" id="rythme"></div>
+        <div class="tuiles">
+          <button class="tuile" data-action="publier"><i>＋</i><b>Publier une photo ou une vidéo</b><span>Retouche, légende, réseaux</span></button>
+          <button class="tuile" data-vue-lien="planning"><i>▦</i><b>Planning com</b><span>Ce qui part cette semaine</span></button>
+          <button class="tuile" data-vue-lien="avis"><i>★</i><b>Avis clients</b><span id="tuile-avis">Répondre aux avis</span></button>
+          <button class="tuile" data-vue-lien="idees"><i>✦</i><b>Idées de l'agent</b><span>Quoi publier, et quand</span></button>
+        </div>
+        <section id="bloc-a-valider" hidden>
+          <h3>À valider</h3>
+          <div class="liste" id="liste-a-valider"></div>
+        </section>
+        <section>
+          <h3>Prochaines publications</h3>
+          <div class="liste" id="liste-prochaines"></div>
+        </section>
+      </div>
+
+      <!-- ---------- Planning ---------- -->
+      <div class="vue" id="vue-planning" hidden>
+        <div class="titre-ligne"><h2>Planning com</h2><button class="btn primary" data-action="publier">＋ Nouvelle</button></div>
+        <div class="puces" id="filtres-planning">
+          <button class="puce actif" data-filtre="avenir">À venir</button>
+          <button class="puce" data-filtre="idee">Idées</button>
+          <button class="puce" data-filtre="a_valider">À valider</button>
+          <button class="puce" data-filtre="validee">Validées</button>
+          <button class="puce" data-filtre="publiee">Publiées</button>
+        </div>
+        <div id="planning"></div>
+      </div>
+
+      <!-- ---------- Avis ---------- -->
+      <div class="vue" id="vue-avis" hidden>
+        <div class="titre-ligne"><h2>Avis clients</h2><button class="btn primary" id="btn-ajout-avis">＋ Ajouter un avis</button></div>
+        <p class="muted small">Recopie ici un avis reçu (Google, TripAdvisor, TheFork…) : Ma Com' prépare une réponse, tu la relis, tu la copies, et tu la publies.</p>
+        <div class="puces" id="filtres-avis">
+          <button class="puce actif" data-filtre="a_repondre">À répondre</button>
+          <button class="puce" data-filtre="repondu">Répondus</button>
+        </div>
+        <div class="liste" id="liste-avis"></div>
+        <div class="carte demander-avis" id="demander-avis">
+          <h3>Obtenir plus d'avis</h3>
+          <p class="small muted">Tu peux demander un avis à <b>tous</b> tes clients, sans rien offrir en échange : récompenser un avis,
+            ou ne le demander qu'aux clients contents, est interdit (pratique commerciale trompeuse, et sanctionné par Google).</p>
+          <div id="qr-avis"></div>
+          <div class="actions" style="justify-content:flex-start">
+            <button class="btn" id="btn-copier-lien-avis">Copier le lien</button>
+            <button class="btn" id="btn-imprimer-qr">Imprimer le QR code</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ---------- Idées de l'agent ---------- -->
+      <div class="vue" id="vue-idees" hidden>
+        <h2>Idées de l'agent</h2>
+        <p class="muted small">L'agent tient compte de la saison, des fêtes à venir, de ton rythme et de ce que tu as déjà publié.</p>
+        <div class="carte" id="evenements"></div>
+        <button class="btn primary grand" id="btn-idees">✦ Proposer des idées pour les 2 prochaines semaines</button>
+        <p class="erreur" id="idees-erreur"></p>
+        <div class="liste" id="liste-idees"></div>
+        <div class="carte conseils">
+          <h3>Les bons réflexes</h3>
+          <ul>
+            <li><b>Régularité</b> plutôt que quantité : mieux vaut 3 publications par semaine toutes les semaines que 10 une fois par mois.</li>
+            <li><b>Les plats en gros plan</b>, en lumière du jour, près d'une fenêtre : ce sont les photos qui marchent le mieux.</li>
+            <li><b>Les coulisses</b> (la cuisine, l'équipe, les produits qui arrivent) créent du lien. Pour montrer quelqu'un, demande-lui son accord.</li>
+            <li><b>Avant le service</b> : vers 11 h pour le midi, vers 17 h 30 pour le soir.</li>
+            <li><b>L'alcool</b> : loi Évin. Le vin peut être présenté (origine, cépage, vigneron, degré), jamais associé à la fête, à la réussite ou à la séduction, et toujours avec la mention sanitaire.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- ---------- Réglages ---------- -->
+      <div class="vue" id="vue-reglages" hidden>
+        <h2>Réglages</h2>
+        <form id="form-reglages" class="carte">
+          <label>Nom du commerce<input name="nom_commerce" maxlength="80" required></label>
+          <div class="deux">
+            <label>Type de commerce<input name="type_commerce" maxlength="80" placeholder="Bistrot, coffee shop, cave…"></label>
+            <label>Ville<input name="ville" maxlength="80"></label>
+          </div>
+          <label>Le ton de ta com'<textarea name="ton" rows="2" maxlength="300"></textarea></label>
+          <label>À éviter<textarea name="a_eviter" rows="2" maxlength="300" placeholder="Ex. : pas d'anglicismes, pas de blagues sur…"></textarea></label>
+          <label>Publications visées par semaine<input name="publications_semaine" type="number" min="0" max="21"></label>
+          <label>Hashtags habituels<input name="hashtags" maxlength="500" placeholder="#lyon #lyon6 #bistrot"></label>
+          <h3>Tes pages</h3>
+          <label>Instagram<input name="lien_instagram" type="url" maxlength="300" placeholder="https://www.instagram.com/…"></label>
+          <label>TikTok<input name="lien_tiktok" type="url" maxlength="300" placeholder="https://www.tiktok.com/@…"></label>
+          <label>Facebook<input name="lien_facebook" type="url" maxlength="300" placeholder="https://www.facebook.com/…"></label>
+          <label>Lien pour laisser un avis Google<input name="lien_google_avis" type="url" maxlength="500" placeholder="https://g.page/r/…/review"></label>
+          <p class="small muted">Ce lien se trouve dans ta fiche Google (Google Business Profile › « Demander des avis »).</p>
+          <div class="actions"><button class="btn primary">Enregistrer</button></div>
+        </form>
+        <div class="carte">
+          <h3>Publication automatique</h3>
+          <p class="small muted">Pour l'instant, Ma Com' prépare tout (photo, texte, date) et tu publies en un geste depuis ton téléphone.
+            La publication 100 % automatique sur Instagram, Facebook et Google demande une validation de Meta et de Google pour ton compte : on la branchera ensuite.</p>
+        </div>
+        <button class="btn ghost" id="btn-deconnexion">Me déconnecter</button>
+      </div>
+    </main>
+
+    <nav class="barre-bas" aria-label="Rubriques">
+      <button data-vue="accueil" class="actif"><i>⌂</i>Accueil</button>
+      <button data-vue="planning"><i>▦</i>Planning</button>
+      <button data-action="publier" class="central"><i>＋</i>Publier</button>
+      <button data-vue="avis"><i>★</i>Avis<span class="pastille" id="pastille-avis-bas" hidden></span></button>
+      <button data-vue="idees"><i>✦</i>Idées</button>
+    </nav>
+  </section>
+
+  <div id="toast" role="status"></div>
+  <script src="../js/vendor/qrcode.js"></script>
+  <script type="module" src="macom.js"></script>
+</body>
+</html>
