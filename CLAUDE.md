@@ -9,6 +9,7 @@ Toujours **répondre en français**, simplement (« un enfant doit pouvoir l'uti
 - **Toujours des outils gratuits** (hébergement, IA, comptes).
 - **Jamais de test sur la base de production** : tests sur Postgres local (`tests/fiscal/lancer.sh`, 62 contrôles), relancés par GitHub Actions.
 - Ne jamais saisir de mot de passe, clé ou code à la place de Yannis.
+- **Toutes les applis doivent marcher sans la caisse maison** (Yannis pourra choisir une caisse du marché certifiée) : chaque lien avec la caisse reste facultatif (essai/échec silencieux, jamais bloquant), et chaque donnée venant de la caisse doit aussi pouvoir arriver autrement (photo ou fichier d'un ticket Z / rapport de ventes, ou API d'une autre caisse).
 
 ## Où tournent les applis
 - **Site unique Cloudflare Pages** (projet `le-bistrot`) : `/` accueil, `/caisse/` (ce dépôt), `/schedule/` (dépôt schedule).
