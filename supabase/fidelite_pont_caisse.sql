@@ -137,3 +137,39 @@ do $$ declare f text; begin
     execute format('grant execute on function public.%s to anon, authenticated', f);
   end loop;
 end $$;
+
+-- =====================================================================
+-- Création express des fidèles (fonction serveur creer-fidele, appelée par la caisse ou le comptoir)
+-- Fonctions réservées au serveur (service_role) : aucune n'est appelable depuis un navigateur.
+-- =====================================================================
+create or replace function public.pont_caisse_code_ok(p_code text) returns boolean
+language sql stable security definer set search_path = public, extensions as $$
+  select exists (select 1 from pont_caisse where code_hash = encode(digest(coalesce(p_code, ''), 'sha256'), 'hex'));
+$$;
+revoke all on function public.pont_caisse_code_ok(text) from public, anon, authenticated;
+grant execute on function public.pont_caisse_code_ok(text) to service_role;
+
+create or replace function public.fidele_creer_carte(p_id uuid, p_email text, p_prenom text, p_nom text, p_tel text, p_naissance date, p_sms boolean)
+returns json language plpgsql security definer set search_path = public, extensions as $$
+declare c clients;
+begin
+  insert into clients (id, email, prenom, nom, telephone, date_naissance, cgu_acceptees_le, consent_sms_promo, consent_sms_promo_le)
+  values (p_id, lower(trim(p_email)), trim(p_prenom), nullif(trim(coalesce(p_nom, '')), ''), nullif(trim(coalesce(p_tel, '')), ''), p_naissance,
+          now(), coalesce(p_sms, false), case when coalesce(p_sms, false) then now() end)
+  returning * into c;
+  return json_build_object('prenom', c.prenom, 'qr', c.qr_token);
+end $$;
+revoke all on function public.fidele_creer_carte(uuid, text, text, text, text, date, boolean) from public, anon, authenticated;
+grant execute on function public.fidele_creer_carte(uuid, text, text, text, text, date, boolean) to service_role;
+
+create or replace function public.fidele_carte_par_email(p_email text) returns json
+language sql stable security definer set search_path = public as $$
+  select json_build_object('prenom', prenom, 'qr', qr_token) from clients where email = lower(trim(p_email)) limit 1;
+$$;
+revoke all on function public.fidele_carte_par_email(text) from public, anon, authenticated;
+grant execute on function public.fidele_carte_par_email(text) to service_role;
+
+create or replace function public.fidele_est_staff(p_user uuid) returns boolean
+language sql stable security definer set search_path = public as $$ select exists (select 1 from staff where user_id = p_user); $$;
+revoke all on function public.fidele_est_staff(uuid) from public, anon, authenticated;
+grant execute on function public.fidele_est_staff(uuid) to service_role;

@@ -28,16 +28,14 @@ Deno.serve(async (req) => {
   // 1. Qui crée la carte ? La caisse (code de liaison) ou un membre de l'équipe connecté
   let autorise = false;
   if (b.p_code) {
-    const empreinte = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(b.p_code))))]
-      .map((x) => x.toString(16).padStart(2, "0")).join("");
-    const { data: p } = await admin.from("pont_caisse").select("id").eq("code_hash", empreinte).maybeSingle();
-    autorise = !!p;
+    const { data: ok } = await admin.rpc("pont_caisse_code_ok", { p_code: String(b.p_code) });
+    autorise = ok === true;
   } else {
     const jeton = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
     const { data } = await admin.auth.getUser(jeton);
     if (data?.user) {
-      const { data: s } = await admin.from("staff").select("user_id").eq("user_id", data.user.id).maybeSingle();
-      autorise = !!s;
+      const { data: ok } = await admin.rpc("fidele_est_staff", { p_user: data.user.id });
+      autorise = ok === true;
     }
   }
   if (!autorise) return json({ ok: false, message: "Création réservée à l'équipe du Bistrot." }, 403);
@@ -54,18 +52,16 @@ Deno.serve(async (req) => {
   const sms = b.consent_sms === true && !!tel;
 
   // 3. Déjà client ? On renvoie sa carte (pas de doublon)
-  const { data: deja } = await admin.from("clients").select("prenom, qr_token").eq("email", email).maybeSingle();
-  if (deja) return json({ ok: true, deja: true, prenom: deja.prenom, qr: deja.qr_token, message: `${deja.prenom} a déjà une carte : elle est ajoutée.` });
+  const { data: deja } = await admin.rpc("fidele_carte_par_email", { p_email: email });
+  if (deja?.qr) return json({ ok: true, deja: true, prenom: deja.prenom, qr: deja.qr, message: `${deja.prenom} a déjà une carte : elle est ajoutée.` });
 
   // 4. Compte + carte
   const { data: u, error: eu } = await admin.auth.admin.createUser({ email, email_confirm: false, user_metadata: { prenom } });
   if (eu || !u?.user) return json({ ok: false, message: "Impossible de créer le compte (" + (eu?.message || "erreur") + ")." }, 400);
-  const maintenant = new Date().toISOString();
-  const { data: c, error: ec } = await admin.from("clients").insert({
-    id: u.user.id, email, prenom, nom: String(b.nom || "").trim().slice(0, 40) || null, telephone: tel, date_naissance: naissance,
-    cgu_acceptees_le: maintenant, consent_sms_promo: sms, consent_sms_promo_le: sms ? maintenant : null,
-  }).select("prenom, qr_token").single();
-  if (ec || !c) {
+  const { data: c, error: ec } = await admin.rpc("fidele_creer_carte", {
+    p_id: u.user.id, p_email: email, p_prenom: prenom, p_nom: String(b.nom || "").trim().slice(0, 40) || null, p_tel: tel, p_naissance: naissance, p_sms: sms,
+  });
+  if (ec || !c?.qr) {
     await admin.auth.admin.deleteUser(u.user.id);
     return json({ ok: false, message: "Carte non créée (" + (ec?.message || "erreur") + ")." }, 400);
   }
@@ -76,6 +72,6 @@ Deno.serve(async (req) => {
   const { error: em } = await anon.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: SITE } });
   if (em) emailEnvoye = false;
 
-  return json({ ok: true, deja: false, prenom: c.prenom, qr: c.qr_token, email_envoye: emailEnvoye,
+  return json({ ok: true, deja: false, prenom: c.prenom, qr: c.qr, email_envoye: emailEnvoye,
     message: `Carte de ${c.prenom} créée.` + (emailEnvoye ? " Un e-mail lui permet de la retrouver sur son téléphone." : "") });
 });
