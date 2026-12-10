@@ -5,6 +5,7 @@ import { sb, rpc, traduire, eur, nb2, arrondi, dateHeure, dateCourte, isoJour, e
   telecharger, MODES, TVA, DESTINATIONS, enregistrerSW } from './outils.js';
 import { imprimer, docTicket, docRapport, versHtml } from './impression.js';
 import { editeurPlan } from './plan-editeur.js';
+import { telechargerDossierControle } from './dossier-controle.js';
 import { menuParLogo } from './applis.js';
 menuParLogo('#ecran-app .topbar .brand', 'gestion');
 
@@ -49,6 +50,7 @@ async function ouvrir() {
   G.admin = niveau !== 'manager';
   G.niveau = niveau;
   await charger();
+  await chargerDossier();
   if (estTactile()) return vueChiffres();
   afficher();
 }
@@ -77,12 +79,15 @@ async function charger() {
 }
 
 // ------------------------------------------------------------------ Navigation
-const ONGLETS = [['carte', 'Carte', '🍽'], ['plan', 'Plan de salle', '🪑'], ['ventes', 'Ventes', '📊'], ['journal', 'Journal', '🗒'], ['appareils', 'Appareils', '📱'], ['reglages', 'Réglages', '⚙️'], ['attestation', 'Attestation', '📜']];
+const ONGLETS = [['carte', 'Carte', '🍽'], ['plan', 'Plan de salle', '🪑'], ['ventes', 'Ventes', '📊'], ['journal', 'Journal', '🗒'], ['appareils', 'Appareils', '📱'], ['reglages', 'Réglages', '⚙️'], ['controle', 'Contrôle fiscal', '🛡'], ['attestation', 'Attestation', '📜']];
+// Onglet « Contrôle fiscal » : gérant et administrateurs, ou manager qui a le droit « Contrôle fiscal » (caisse › Profils et droits)
+const voitControle = () => G.admin || !!G.dossier?.acces;
+async function chargerDossier() { try { G.dossier = await rpc('caisse_dossier_infos'); } catch { G.dossier = null; } }
 function afficher() {
-  document.getElementById('tabs').innerHTML = ONGLETS.filter(([k]) => k !== 'attestation' || G.admin).map(([k, l, i]) => `<button class="${k === G.onglet ? 'actif' : ''}" data-onglet="${k}"><span>${i}</span>${l}</button>`).join('');
+  document.getElementById('tabs').innerHTML = ONGLETS.filter(([k]) => (k !== 'attestation' || G.admin) && (k !== 'controle' || voitControle())).map(([k, l, i]) => `<button class="${k === G.onglet ? 'actif' : ''}" data-onglet="${k}"><span>${i}</span>${l}</button>`).join('');
   // l'éditeur de plan pose ses propres gestionnaires : on les retire en changeant d'onglet
   vue.onclick = vue.onchange = vue.onpointerdown = vue.onpointermove = vue.onpointerup = null;
-  ({ carte: vueCarte, plan: () => editeurPlan(vue, G, { recharger: charger }), ventes: vueVentes, journal: vueJournal, appareils: vueAppareils, reglages: vueReglages, attestation: vueAttestation })[G.onglet]();
+  ({ carte: vueCarte, plan: () => editeurPlan(vue, G, { recharger: charger }), ventes: vueVentes, journal: vueJournal, appareils: vueAppareils, reglages: vueReglages, controle: vueControle, attestation: vueAttestation })[G.onglet]();
 }
 document.getElementById('tabs').addEventListener('click', e => {
   const b = e.target.closest('[data-onglet]'); if (!b) return;
@@ -332,6 +337,7 @@ async function vueChiffres() {
   vue.innerHTML = html`<div class="chiffres-cles">
     <div class="tete-section"><div><h2>Chiffres clés</h2><p class="muted small">${dateCourte(c.jour)} · comparé au même jour la semaine dernière</p></div>
       <div class="actions gauche"><button class="btn" data-a="rafraichir-chiffres">Actualiser</button>
+        ${G.dossier?.acces ? brut('<button class="btn" data-a="dossier-controle">🛡 Contrôle fiscal</button>') : ''}
         ${G.admin ? brut('<button class="btn" data-a="code-appairage">📱 Autoriser un autre appareil (code)</button><button class="btn" data-a="cet-appareil">Utiliser cet appareil comme caisse</button>') : ''}<a class="btn primary" href="caisse.html">Ouvrir la caisse</a></div></div>
     <div class="chiffres grands">
       <div><small>CA TTC du jour</small><strong>${eur(a.total_ttc)}</strong>${evol(a.total_ttc, s.total_ttc)}</div>
@@ -564,6 +570,74 @@ async function etatTestsFiscaux() {
     return run ? { ok: run.conclusion === 'success', date: run.updated_at, lien: run.html_url, sha: run.head_sha.slice(0, 7) } : null;
   } catch { return null; }
 }
+// ------------------------------------------------------------------ Contrôle fiscal : tout télécharger en un geste pour le contrôleur
+async function dossierControle(bouton) {
+  const debut = document.getElementById('dc-debut')?.value || null, fin = document.getElementById('dc-fin')?.value || null;
+  if (debut && fin && fin < debut) return toast('La date de fin est avant la date de début.', 'err');
+  const b = bouton || document.querySelector('[data-a="dossier-controle"]');
+  const texte = b?.innerHTML; if (b) { b.disabled = true; b.innerHTML = 'Préparation du dossier…'; }
+  try {
+    const r = await telechargerDossierControle((d, f) => rpc('caisse_dossier_controle', { p_debut: d, p_fin: f }), { debut, fin, enseigne: G.params?.enseigne });
+    toast(`Dossier téléchargé : ${r.nom} (${r.archives} archive(s))${r.ok ? '' : ' — attention : la vérification signale une anomalie'}`, r.ok ? '' : 'err');
+    await chargerDossier();
+    if (G.onglet === 'controle' && !document.getElementById('tabs').hidden) vueControle();
+  } catch (e) { toast(e.message, 'err'); }
+  finally { if (b && b.isConnected) { b.disabled = false; b.innerHTML = texte; } }
+}
+
+function vueControle() {
+  const D = G.dossier;
+  if (!D) {
+    vue.innerHTML = html`<section class="bloc"><h2>Contrôle fiscal</h2><p class="bandeau">Pour activer cet onglet, exécute une fois le script <code>supabase/caisse_v22.sql</code> dans Supabase › SQL Editor, puis recharge la page.</p></section>`;
+    return;
+  }
+  const aujourdhui = isoJour(new Date());
+  vue.innerHTML = html`<div class="controle-fiscal">
+    <section class="bloc">
+      <h2>🛡 Le jour du contrôle</h2>
+      <p>Un seul bouton : il télécharge un fichier <b>.zip</b> avec toutes les données de la caisse. Donne-le au contrôleur sur une clé USB ou par e-mail.</p>
+      <div class="row">
+        <label>Du<input type="date" id="dc-debut" value="${D.premier_jour || aujourdhui}"></label>
+        <label>Au<input type="date" id="dc-fin" value="${aujourdhui}" max="${aujourdhui}"></label>
+      </div>
+      <p class="muted small">Par défaut : depuis la première vente${D.premier_jour ? ` (${dateCourte(D.premier_jour)})` : ''} jusqu'à aujourd'hui. Le contrôleur peut demander une autre période : change les dates.</p>
+      <div class="actions gauche"><button class="btn primary grand" data-a="dossier-controle">⬇︎ Tout télécharger pour le contrôleur</button></div>
+      <p class="muted small">${D.tickets ?? 0} ticket(s) · ${D.archives ?? 0} archive(s)${D.derniere_archive ? ` (dernière : n°${D.derniere_archive.numero}, du ${dateCourte(D.derniere_archive.debut)} au ${dateCourte(D.derniere_archive.fin)})` : ''}${D.dernier_dossier ? ` · dernier dossier téléchargé le ${dateHeure(D.dernier_dossier)}` : ''}.
+        Chaque téléchargement est noté dans le journal sécurisé.</p>
+    </section>
+    <section class="bloc">
+      <h2>Ce qu'il y a dans le dossier</h2>
+      <ul class="liste-controle">
+        <li><b>Toutes les ventes</b>, ticket par ticket et ligne par ligne (prix, TVA, moyens de paiement), et les avoirs (annulations).</li>
+        <li><b>Les tickets Z</b> : clôtures du jour, du mois et de l'année, avec le total qui ne repart jamais à zéro.</li>
+        <li><b>Le journal</b> : annulations, remises, ouvertures du tiroir, changements de prix…</li>
+        <li><b>Toutes les archives</b> mensuelles et annuelles, depuis le début.</li>
+        <li><b>La vérification d'intégrité</b> : la preuve que rien n'a été modifié.</li>
+        <li>Un fichier <b>LISEZ-MOI</b> qui explique tout au contrôleur.</li>
+      </ul>
+    </section>
+    <section class="bloc">
+      <h2>Ce que le contrôleur peut aussi demander</h2>
+      <ul class="liste-controle">
+        <li><b>Le certificat de la caisse</b> (voir ci-dessous). C'est la première chose demandée.</li>
+        <li><b>Le fichier des écritures comptables (FEC)</b> : il vient du logiciel de l'expert-comptable, pas de la caisse.</li>
+        <li><b>Les archives gardées hors de la caisse</b> (clé USB, disque) : 6 ans.</li>
+      </ul>
+    </section>
+    <section class="bloc alerte-fiscale">
+      <h2>⚠️ À régler avant l'ouverture : le certificat</h2>
+      <p>Sans certificat ou attestation valable, l'amende est de <b>7 500 € par logiciel de caisse</b>. Comme cette caisse est faite « maison » pour le bistrot,
+        seul un <b>certificat d'un organisme agréé</b> est en principe accepté (BOFiP § 375). <b>Cette caisse n'est pas déclarée conforme.</b>
+        À décider avec l'expert-comptable : faire certifier cette caisse, ou encaisser avec une caisse du marché déjà certifiée.</p>
+    </section>
+    <section class="bloc">
+      <h2>Qui peut télécharger ce dossier ?</h2>
+      <p class="muted small">Le gérant et les administrateurs, toujours. Pour quelqu'un d'autre (si tu n'es pas là le jour du contrôle) : sur la caisse, menu ☰ › <b>Profils et droits</b>, coche <b>« Contrôle fiscal »</b> pour son profil.
+        Il pourra alors télécharger le dossier depuis la caisse (menu ☰ › Contrôle fiscal, avec son code), ou ici s'il a un compte manager.</p>
+    </section>
+  </div>`;
+}
+
 async function vueAttestation() {
   if (!G.admin) { vue.innerHTML = '<p class="bandeau">Réservé à l\'administrateur.</p>'; return; }
   const p = G.params;
@@ -909,6 +983,7 @@ vue.addEventListener('click', async e => {
   if (a === 'archive') archive();
   if (a === 'archives') archivesConservees();
   if (a === 'export-fiscal') exportFiscal();
+  if (a === 'dossier-controle') dossierControle(b);
   if (a === 'cet-appareil') cetAppareil();
   if (a === 'code-appairage') codeAppairage();
   if (a === 'deconnexion') { await sb.auth.signOut(); location.reload(); }

@@ -146,3 +146,11 @@ code { background: var(--creme); padding: .1rem .3rem; border-radius: 4px; }
 .controles li { padding: .5rem .7rem; border-radius: 10px; background: #faf8f4; }
 .controles li.ok { color: #2c6650; } .controles li.ko { color: #8f2a32; background: #fdf3f3; }
 #f-att textarea { width: 100%; font: inherit; }
+
+/* Contrôle fiscal */
+.controle-fiscal { display: grid; gap: 1rem; max-width: 900px; }
+.controle-fiscal .bloc h2 { margin-top: 0; }
+.controle-fiscal .row { display: flex; gap: 1rem; flex-wrap: wrap; }
+.controle-fiscal .btn.grand { font-size: 1.1rem; padding: .9rem 1.5rem; }
+.liste-controle { margin: .3rem 0 0; padding-left: 1.2rem; display: grid; gap: .35rem; }
+.alerte-fiscale { border-left: 5px solid #c8a45c; background: #fbf6ea; }

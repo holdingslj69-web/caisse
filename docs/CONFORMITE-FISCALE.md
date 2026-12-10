@@ -296,3 +296,23 @@ Le contrôle est inscrit au journal sécurisé. Secrets GitHub nécessaires :
   étapes.
 
 Ce contrôle ne vaut ni certification ni attestation.
+
+## 13. Dossier pour un contrôle fiscal (`caisse_v22.sql`, version 15.12)
+
+Un seul téléchargement rassemble ce qu'un contrôleur peut demander sur la caisse : un fichier `.zip` qui contient
+`LISEZ-MOI.txt` (explications en français), `1-export-complet.json` (même contenu que l'export fiscal, période au choix,
+par défaut depuis la première vente), `2-verification-integrite.json`, **toutes** les archives fiscales (archive complète
+et texte exact archivé, vérifiable par `sha256sum`) et `empreintes-sha256.txt`.
+
+- **Où** : espace gérant › onglet « Contrôle fiscal » (ordinateur), bouton « Contrôle fiscal » sur l'écran des chiffres
+  (iPad, téléphone), et caisse › menu ☰ › « Contrôle fiscal ».
+- **Qui** : le gérant et les administrateurs ; les autres profils seulement si le droit **« Contrôle fiscal »**
+  (`controle_fiscal`) est coché dans caisse › Profils et droits. Par défaut : administrateur et directeur.
+  Dans l'espace gérant, un manager doit avoir ce droit (lien `employees.user_id`).
+- **Trace** : chaque dossier est inscrit au journal sécurisé (`dossier_controle`), avec la période, le nombre d'archives,
+  l'auteur, l'appareil et l'empreinte SHA-256 du dossier.
+- Fonctions : `caisse_dossier_controle(date, date)` (espace gérant), `caisse_dossier_controle_caisse(jeton, op, date, date)`
+  (caisse), `caisse_dossier_infos()` ; fonctions internes `caisse_export_contenu` et `caisse_dossier_interne`, inaccessibles
+  aux rôles de l'application. Lecture seule : aucun mécanisme d'inaltérabilité, de sécurisation, de conservation ou
+  d'archivage n'est modifié.
+- Le dossier n'inclut pas cette documentation ni de justificatif (§ 9.5) : ils se fournissent à part.

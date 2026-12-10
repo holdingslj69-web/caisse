@@ -23,7 +23,7 @@ create table if not exists public.employees (id uuid primary key default gen_ran
   color text, pin_hash text, pin_tries int default 0, pin_bloque_jusqu timestamptz, created_at timestamptz default now());
 create or replace function public.mon_etablissement() returns uuid language sql stable as $$ select nullif(current_setting('test.owner', true), '')::uuid $$;
 create or replace function public.peut_gerer() returns boolean language sql stable as $$ select current_setting('test.owner', true) is not null $$;
-create or replace function public.est_admin() returns boolean language sql stable as $$ select current_setting('test.owner', true) is not null $$;
+create or replace function public.est_admin() returns boolean language sql stable as $$ select current_setting('test.owner', true) is not null and coalesce(current_setting('test.admin', true), '') <> 'non' $$;
 create or replace function public.mon_employe_id() returns uuid language sql stable as $$ select null::uuid $$;
 grant usage on schema public, auth, extensions to anon, authenticated;
 -- Cette base est une base de TEST : déclaré AVANT les scripts (caisse_v15.sql ne marque production que si rien n'est déclaré)
