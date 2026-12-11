@@ -40,6 +40,20 @@ export const prixTexte = p => (p === null || p === undefined || p === '') ? '' :
 const VIANDE = /\b(b(œ|oe)uf|veau|porc|cochon|poulet|volailles?|dinde|canard|pintade|agneau|mouton|burgers?|andouillettes?|saucisses?|saucissons?|jambons?|steaks?|entrec[ôo]tes?|bavettes?|onglets?|tartares?|c[ôo]tes? de|r[ôo]tis?|lardons?|boudins?|confits?|magrets?|rillettes?|terrines?|carpaccio|tripes?|tablier de sapeur|quenelles?)\b/i;
 export const sembleViande = t => VIANDE.test(t || '');
 
+// Styles de mise en page (page client et papier)
+export const STYLES = {
+  bistrot: { nom: 'Bistrot', texte: 'Crème, vert bouteille et or, titres élégants : le style du Bistrot.', couleurs: ['#f5efe4', '#1f2a24', '#c8a45c'] },
+  potin: { nom: 'Petit Potin', texte: 'Crème, vert et rouge, plus vivant : idéal pour une carte de saison.', couleurs: ['#f6eedf', '#24402f', '#a8322d'] },
+  ardoise: { nom: 'Ardoise', texte: 'Fond sombre façon ardoise, écriture claire : chaleureux le soir.', couleurs: ['#2b2f2c', '#f1ede4', '#d9b77a'] },
+  epure: { nom: 'Épuré', texte: 'Blanc, noir, très lisible : moderne et sobre.', couleurs: ['#ffffff', '#151515', '#8c8c8c'] },
+};
+const dateFr = d => d ? new Date(d + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : '';
+export function periodeTexte(s) {
+  if (!s || (!s.du && !s.au)) return '';
+  if (s.du && s.au) return s.du === s.au ? `Le ${dateFr(s.du)}` : `Du ${dateFr(s.du)} au ${dateFr(s.au)}`;
+  return s.du ? `À partir du ${dateFr(s.du)}` : `Jusqu'au ${dateFr(s.au)}`;
+}
+
 // HTML de la carte (page client, aperçu, papier)
 export function htmlCarte(c, { papier = false } = {}) {
   const fm = c.rubriques.some(r => r.plats.some(p => p.fait_maison));
@@ -79,10 +93,13 @@ export function htmlCarte(c, { papier = false } = {}) {
   ].join('');
   return `
     <header class="entete-carte">
+      ${c.speciale && c.nom_restaurant ? `<p class="restaurant">${echap(c.nom_restaurant)}</p>` : ''}
       <h1>${echap(c.titre)}</h1>
       ${c.sous_titre ? `<p class="sous-titre">${echap(c.sous_titre)}</p>` : ''}
+      ${c.speciale ? `<p class="periode">${echap(periodeTexte(c.speciale))}</p>` : ''}
     </header>
+    ${c.formule && (c.formule.texte || c.formule.prix) ? `<div class="formule">${c.formule.texte ? `<span>${echap(c.formule.texte)}</span>` : ''}${c.formule.prix ? `<b>${echap(prixTexte(c.formule.prix))}</b>` : ''}</div>` : ''}
     ${!papier && c.rubriques.length > 1 ? `<nav class="sommaire" aria-label="Rubriques">${c.rubriques.map((r, i) => `<a href="#r${i}">${echap(r.nom)}</a>`).join('')}</nav>` : ''}
     <div class="rubriques">${rubriques || '<p class="vide">La carte arrive bientôt.</p>'}</div>
-    <footer class="mentions">${legendes}${c.adresse ? `<p class="adresse">${echap(c.titre)} · ${echap(c.adresse)}</p>` : ''}</footer>`;
+    <footer class="mentions">${legendes}${c.adresse ? `<p class="adresse">${echap(c.speciale && c.nom_restaurant ? c.nom_restaurant : c.titre)} · ${echap(c.adresse)}</p>` : ''}</footer>`;
 }

@@ -22,7 +22,7 @@ body.lacarte { font-size: 16px; }
 .lacarte .barre-bas { display: none; }
 @media (max-width: 700px) {
   .lacarte .topbar .onglets { display: none; }
-  .lacarte .barre-bas { display: grid; grid-template-columns: repeat(3, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--f-carte);
+  .lacarte .barre-bas { display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--f-carte);
     border-top: 1px solid var(--f-ligne); padding: .3rem .3rem calc(.3rem + env(safe-area-inset-bottom)); }
   .lacarte .barre-bas button { background: none; border: 0; font: inherit; font-size: .76rem; color: var(--f-gris); display: grid; justify-items: center; gap: .1rem; padding: .3rem 0; cursor: pointer; }
   .lacarte .barre-bas button i { font-style: normal; font-size: 1.3rem; line-height: 1.4rem; }
@@ -116,3 +116,37 @@ body.lacarte { font-size: 16px; }
 .lacarte .format button { grid-column: 3; grid-row: 1; }
 .lacarte .format input, .lacarte .format select { margin: 0; min-width: 0; }
 .lacarte .plat-g .prix small { display: inline; font-weight: 400; font-size: .78rem; }
+
+/* Assistant et cartes spéciales */
+.lacarte .btn.ia { background: var(--f-vert); color: var(--f-creme); border-color: var(--f-vert); }
+.lacarte .styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .6rem; margin: .5rem 0 .8rem; }
+.lacarte .style-choix { border: 2px solid var(--f-ligne); border-radius: 12px; padding: .6rem; background: var(--f-carte); text-align: left; font: inherit; color: var(--f-vert); cursor: pointer; display: grid; gap: .3rem; }
+.lacarte .style-choix.actif { border-color: var(--f-vert); box-shadow: 0 0 0 2px var(--f-or); }
+.lacarte .style-choix .nuancier { display: flex; height: 1.4rem; border-radius: 6px; overflow: hidden; border: 1px solid var(--f-ligne); }
+.lacarte .style-choix .nuancier i { flex: 1; }
+.lacarte .style-choix small { color: var(--f-gris); font-size: .76rem; line-height: 1.3; }
+.lacarte .propositions { display: grid; gap: .45rem; margin: .5rem 0; }
+.lacarte .proposition { display: flex; gap: .55rem; align-items: flex-start; background: var(--f-carte); border: 1px solid var(--f-ligne); border-radius: 10px; padding: .55rem .7rem; font-size: .92rem; }
+.lacarte .proposition input { width: auto; margin-top: .25rem; flex: none; }
+.lacarte .proposition del { color: var(--f-gris); }
+.lacarte .proposition ins { text-decoration: none; font-weight: 600; }
+.lacarte .conseils-ia { margin: .4rem 0; padding-left: 1.1rem; font-size: .92rem; display: grid; gap: .3rem; }
+.lacarte .speciale { background: var(--f-carte); border: 1px solid var(--f-ligne); border-left: 5px solid var(--f-or); border-radius: 12px; padding: .8rem .9rem; display: flex;
+  justify-content: space-between; gap: .8rem; align-items: center; cursor: pointer; text-align: left; font: inherit; color: inherit; width: 100%; margin-bottom: .6rem; }
+.lacarte .speciale.en-cours { border-left-color: var(--f-ok, #2e7d4f); }
+.lacarte .speciale.terminee { opacity: .6; }
+.lacarte .speciale small { display: block; color: var(--f-gris); margin-top: .15rem; }
+.lacarte .etat-sp { font-size: .76rem; font-weight: 700; padding: .15rem .55rem; border-radius: 99px; background: var(--f-papier); white-space: nowrap; }
+.lacarte .etat-sp.ligne { background: var(--f-vert); color: var(--f-creme); }
+.lacarte .ed-rub { border: 1px solid var(--f-ligne); border-radius: 12px; padding: .7rem; margin: .6rem 0; background: var(--f-carte); }
+.lacarte .ed-rub > .tete { display: flex; gap: .4rem; align-items: center; }
+.lacarte .ed-rub > .tete input { font-weight: 700; margin: 0; }
+.lacarte .ed-plat { border-top: 1px dashed var(--f-ligne); padding: .55rem 0 .2rem; display: grid; gap: .35rem; }
+.lacarte .ed-plat .ligne1 { display: grid; grid-template-columns: 1fr 6.5rem 2.2rem; gap: .4rem; align-items: center; }
+.lacarte .ed-plat input, .lacarte .ed-plat textarea, .lacarte .ed-rub input { margin: 0; }
+.lacarte .ed-plat details summary { font-size: .85rem; color: var(--f-gris); cursor: pointer; }
+.lacarte .ed-plat .manque { color: var(--f-ko, #b3402e); font-size: .8rem; }
+.lacarte .ed-plat .options { display: flex; gap: .8rem; flex-wrap: wrap; font-size: .88rem; }
+.lacarte .ed-plat .options label { display: flex; gap: .3rem; align-items: center; margin: 0; }
+.lacarte .ed-plat .options input { width: auto; }
+@media (max-width: 700px) { .lacarte .ed-plat .ligne1 { grid-template-columns: 1fr 5.5rem 2.2rem; } }

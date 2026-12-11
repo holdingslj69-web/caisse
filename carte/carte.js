@@ -5,11 +5,11 @@
 import { CONFIG } from '../js/config.js';
 import { sb, rpc, traduire } from '../js/outils.js';
 import { brancherMenuApplis } from '../js/applis.js';
-import { ALLERGENES, CATEGORIES_VIN, COULEURS_VIN, echap, prixTexte, sembleViande, denominationVin } from './commun.js';
+import { ALLERGENES, CATEGORIES_VIN, COULEURS_VIN, STYLES, echap, prixTexte, sembleViande, denominationVin, periodeTexte } from './commun.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
-let moi = null, R = null, rubriques = [], plats = [], caisse = {}, vue = 'carte';
+let moi = null, R = null, rubriques = [], plats = [], caisse = {}, speciales = [], vue = 'carte';
 
 // ====================================================================== Petits outils
 function toast(msg, err = false) {
@@ -106,11 +106,13 @@ async function demarrer() {
 }
 
 async function charger() {
-  const [g, r, p] = await Promise.all([
+  const [g, r, p, sp] = await Promise.all([
     sb.from('carte_reglages').select('*').maybeSingle(),
     sb.from('carte_rubriques').select('*').order('ordre').order('nom'),
     sb.from('carte_plats').select('*').order('ordre').order('nom'),
+    sb.from('carte_speciales').select('*').order('du', { ascending: false, nullsFirst: true }).order('cree_le', { ascending: false }),
   ]);
+  speciales = sp.data || [];   // absent si carte_v2.sql n'est pas encore installé : La Carte marche quand même
   if (g.error || r.error || p.error) { toast(traduire((g.error || r.error || p.error).message), true); }
   R = g.data || R; rubriques = r.data || []; plats = p.data || [];
   caisse = {};
@@ -119,7 +121,7 @@ async function charger() {
 
 // ====================================================================== Navigation
 function allerA(v) {
-  if (!['carte', 'partager', 'reglages'].includes(v)) v = 'carte';
+  if (!['carte', 'speciales', 'partager', 'reglages'].includes(v)) v = 'carte';
   vue = v;
   $$('[data-vue]').forEach(b => b.classList.toggle('actif', b.dataset.vue === v));
   $$('.vue').forEach(el => el.hidden = el.id !== 'vue-' + v);
@@ -128,7 +130,7 @@ function allerA(v) {
   scrollTo(0, 0);
 }
 $$('[data-vue]').forEach(b => b.addEventListener('click', () => allerA(b.dataset.vue)));
-function rendre() { ({ carte: vueCarte, partager: vuePartager, reglages: vueReglages })[vue](); }
+function rendre() { ({ carte: vueCarte, speciales: vueSpeciales, partager: vuePartager, reglages: vueReglages })[vue](); }
 
 // ====================================================================== Points à vérifier (obligations d'affichage)
 function alertes() {
@@ -159,6 +161,7 @@ function vueCarte() {
   el.innerHTML = `
     <div class="titre-ligne"><h2>Ma carte</h2>
       <div class="actions-tete">
+        <button class="btn ia" data-a="assistant">✦ Assistant mise en page</button>
         <button class="btn" data-a="apercu">👁 Aperçu client</button>
         ${moi.caisse ? '<button class="btn" data-a="reprendre">↻ Reprendre la caisse</button>' : ''}
       </div></div>
@@ -213,6 +216,7 @@ $('#vue-carte').addEventListener('click', async e => {
   try {
     switch (b.dataset.a) {
       case 'apercu': return window.open('voir.html?apercu=1', '_blank');
+      case 'assistant': return assistantCarte();
       case 'reprendre': {
         b.disabled = true;
         const x = await rpc('carte_reprendre_caisse');
@@ -516,6 +520,442 @@ function vueReglages() {
     catch (ex) { toast(ex.message, true); }
   });
   $('#btn-deconnexion').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
+}
+
+// ====================================================================== Assistant (IA gratuite du Worker Cloudflare de Brigade)
+async function demanderIA(consigne) {
+  const s = (await sb.auth.getSession()).data.session;
+  if (!s) throw new Error('Session expirée, reconnecte-toi.');
+  let r;
+  try {
+    r = await fetch(CONFIG.iaUrl || `${CONFIG.supabaseUrl}/functions/v1/brigade-ia`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: CONFIG.supabaseKey, Authorization: `Bearer ${s.access_token}` },
+      body: JSON.stringify({ prompt: consigne, images: [] }),
+    });
+  } catch { throw new Error('Pas de connexion internet.'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.erreur || 'L\'assistant ne répond pas pour le moment.');
+  return String(j.texte || '').trim();
+}
+function lireJSON(t) {
+  const x = String(t || '').replace(/```(?:json)?/gi, '').trim();
+  try { return JSON.parse(x); } catch {}
+  const i = x.indexOf('{'), j = x.lastIndexOf('}');
+  if (i >= 0 && j > i) { try { return JSON.parse(x.slice(i, j + 1)); } catch {} }
+  throw new Error('Réponse de l\'assistant illisible, réessaie.');
+}
+const REGLES_CARTE = `Règles obligatoires (droit français, carte de restaurant) :
+- Ne jamais inventer d'ingrédient, de prix, de provenance ou de label (« fait maison », « bio », AOC…) qui n'est pas dans les informations données.
+- Pas de superlatifs trompeurs (« le meilleur de Lyon »).
+- Boissons alcoolisées (loi Évin) : rester factuel (origine, cépage, goût), sans les associer à la fête, à la réussite ou à la séduction.
+- Les allergènes ne sont jamais écrits dans le texte : le restaurateur les renseigne lui-même plat par plat.
+- Français simple, appétissant, sans fautes.`;
+const contexteResto = () => `Restaurant : ${R.titre}${R.sous_titre ? ' (' + R.sous_titre + ')' : ''}, ${R.adresse || 'Lyon'}.`;
+const styleDe = mp => STYLES[mp?.style] ? mp.style : 'bistrot';
+function choixStyles(actuel) {
+  return `<div class="styles">${Object.entries(STYLES).map(([k, x]) => `<button type="button" class="style-choix ${k === actuel ? 'actif' : ''}" data-style="${k}">
+    <span class="nuancier">${x.couleurs.map(c => `<i style="background:${c}"></i>`).join('')}</span><b>${x.nom}</b><small>${x.texte}</small></button>`).join('')}</div>`;
+}
+
+// ---------------------------------------------------------------------- Assistant de mise en page (carte principale)
+function assistantCarte() {
+  const mp = R.mise_en_page || {};
+  let style = styleDe(mp), colonnes = Number(mp.colonnes) === 1 ? 1 : 2;
+  const m = modale(`
+    <div class="titre-ligne"><h3>✦ Assistant mise en page</h3><button type="button" class="btn ghost" data-fermer>Fermer</button></div>
+    <p class="small muted">Choisis un style pour la page des clients et la carte papier, ou demande conseil à l'assistant : il propose un style,
+      l'ordre des rubriques et des descriptions plus appétissantes. Tu coches ce que tu gardes.</p>
+    <h4>Style</h4>${choixStyles(style)}
+    <label class="case"><input type="checkbox" name="une" ${colonnes === 1 ? 'checked' : ''}> Carte papier sur une seule colonne (petites cartes)</label>
+    <div class="actions gauche">
+      <button type="button" class="btn primary" data-appliquer-style>Appliquer ce style</button>
+      <button type="button" class="btn" data-voir>👁 Voir le résultat</button>
+      <button type="button" class="btn ia" data-conseil>✦ Demander conseil à l'assistant</button>
+    </div>
+    <p class="erreur" data-err></p>
+    <div data-props></div>`, 'large');
+  const err = m.el.querySelector('[data-err]');
+  m.el.querySelector('.styles').addEventListener('click', e => {
+    const b = e.target.closest('[data-style]'); if (!b) return;
+    style = b.dataset.style; m.el.querySelectorAll('[data-style]').forEach(x => x.classList.toggle('actif', x === b));
+  });
+  const enregistrerStyle = async () => {
+    colonnes = m.el.querySelector('[name=une]').checked ? 1 : 2;
+    R = await ecrire(sb.from('carte_reglages').update({ mise_en_page: { ...(R.mise_en_page || {}), style, colonnes } }).eq('owner_id', R.owner_id).select().single());
+  };
+  m.el.querySelector('[data-appliquer-style]').addEventListener('click', async () => {
+    try { await enregistrerStyle(); toast(`Style « ${STYLES[style].nom} » appliqué`); } catch (ex) { err.textContent = ex.message; }
+  });
+  m.el.querySelector('[data-voir]').addEventListener('click', async () => {
+    try { await enregistrerStyle(); window.open('voir.html?apercu=1', '_blank'); } catch (ex) { err.textContent = ex.message; }
+  });
+  m.el.querySelector('[data-conseil]').addEventListener('click', async e => {
+    const b = e.target; err.textContent = ''; b.disabled = true; b.textContent = 'L\'assistant regarde ta carte…';
+    try {
+      const visibles = rubriques.filter(r => r.visible);
+      const resume = visibles.map(r => `## ${r.nom} (${GENRES[r.genre || 'cuisine'].split(' (')[0]})\n` + plats.filter(p => p.rubrique_id === r.id && p.visible && !retireEnCaisse(p))
+        .map(p => `- ${p.nom}${p.description ? ' : ' + p.description : ''}`).join('\n')).join('\n');
+      const consigne = `${contexteResto()}
+Voici la carte actuelle (rubriques dans l'ordre, puis les plats et leur description) :
+${resume || '(vide)'}
+Styles possibles : ${Object.entries(STYLES).map(([k, x]) => `${k} = ${x.texte}`).join(' ; ')}. Style actuel : ${style}.
+Conseille le restaurateur pour la mise en page :
+1. le style le plus adapté et s'il faut une ou deux colonnes sur papier ;
+2. le meilleur ordre des rubriques pour un client (entrées avant plats, desserts, puis boissons et vins…) ;
+3. pour 12 plats au plus QUI ONT DÉJÀ une description, une description plus appétissante de 100 caractères au plus, en gardant exactement les mêmes ingrédients ;
+4. 3 à 5 conseils courts et concrets (nombre de plats par rubrique, plats à mettre en avant, lisibilité…).
+${REGLES_CARTE}
+Réponds uniquement avec un objet JSON : {"style": "...", "colonnes": 1 ou 2, "pourquoi": "une phrase", "ordre_rubriques": ["noms exacts"], "descriptions": [{"nom": "nom exact du plat", "description": "..."}], "conseils": ["..."]}`;
+      const x = lireJSON(await demanderIA(consigne));
+      const props = [];
+      if (STYLES[x.style] && (x.style !== styleDe(R.mise_en_page) || (Number(x.colonnes) === 1) !== (Number(R.mise_en_page?.colonnes) === 1)))
+        props.push({ type: 'style', style: x.style, colonnes: Number(x.colonnes) === 1 ? 1 : 2,
+          html: `Style <ins>${STYLES[x.style].nom}</ins>${Number(x.colonnes) === 1 ? ', une colonne sur papier' : ''}${x.pourquoi ? ` — <small>${echap(x.pourquoi)}</small>` : ''}` });
+      const ordre = (x.ordre_rubriques || []).map(n => visibles.find(r => r.nom.toLowerCase() === String(n).toLowerCase())).filter(Boolean);
+      const complet = [...new Set([...ordre, ...visibles])];
+      if (complet.some((r, i) => r !== visibles[i])) props.push({ type: 'ordre', liste: complet, html: `Ordre des rubriques : <ins>${complet.map(r => echap(r.nom)).join(' › ')}</ins>` });
+      for (const d of (x.descriptions || []).slice(0, 12)) {
+        const cand = plats.filter(p => p.nom.toLowerCase() === String(d.nom || '').toLowerCase() && p.description);
+        const nouvelle = String(d.description || '').trim().slice(0, 200);
+        if (cand.length === 1 && nouvelle && nouvelle !== cand[0].description)
+          props.push({ type: 'desc', plat: cand[0], texte: nouvelle, html: `<b>${echap(cand[0].nom)}</b> : <del>${echap(cand[0].description)}</del><br><ins>${echap(nouvelle)}</ins>` });
+      }
+      const conseils = (x.conseils || []).slice(0, 6).map(c => String(c).slice(0, 300));
+      const zone = m.el.querySelector('[data-props]');
+      zone.innerHTML = `${conseils.length ? `<h4>Conseils</h4><ul class="conseils-ia">${conseils.map(c => `<li>${echap(c)}</li>`).join('')}</ul>` : ''}
+        ${props.length ? `<h4>Propositions <small class="muted">(décoche ce que tu ne veux pas)</small></h4>
+          <div class="propositions">${props.map((p, i) => `<label class="proposition"><input type="checkbox" data-prop="${i}" checked><span>${p.html}</span></label>`).join('')}</div>
+          <p class="small muted">Relis bien les descriptions : elles doivent rester exactes (ingrédients, allergènes).</p>
+          <div class="actions"><button type="button" class="btn primary" data-garder>Appliquer la sélection</button></div>`
+        : '<p class="ok-carte">✓ L\'assistant n\'a rien à changer : ta carte est bien rangée.</p>'}`;
+      zone.querySelector('[data-garder]')?.addEventListener('click', async () => {
+        try {
+          const choisis = props.filter((_, i) => zone.querySelector(`[data-prop="${i}"]`).checked);
+          for (const p of choisis) {
+            if (p.type === 'style') R = await ecrire(sb.from('carte_reglages').update({ mise_en_page: { ...(R.mise_en_page || {}), style: p.style, colonnes: p.colonnes } }).eq('owner_id', R.owner_id).select().single());
+            if (p.type === 'ordre') {
+              const tout = [...p.liste, ...rubriques.filter(r => !p.liste.includes(r))];
+              await Promise.all(tout.map((r, k) => r.ordre !== k + 1 ? ecrire(sb.from('carte_rubriques').update({ ordre: k + 1 }).eq('id', r.id)) : null));
+            }
+            if (p.type === 'desc') await ecrire(sb.from('carte_plats').update({ description: p.texte }).eq('id', p.plat.id));
+          }
+          m.fermer(); await charger(); rendre();
+          toast(choisis.length ? `${choisis.length} changement${choisis.length > 1 ? 's' : ''} appliqué${choisis.length > 1 ? 's' : ''} ✓` : 'Rien n\'a été changé');
+        } catch (ex) { err.textContent = ex.message; }
+      });
+    } catch (ex) { err.textContent = ex.message; }
+    finally { b.disabled = false; b.textContent = '✦ Redemander conseil'; }
+  });
+}
+
+// ====================================================================== Cartes spéciales (temporaires, événements)
+const TYPES_SP = { evenement: 'Événement (Saint-Valentin, soirée, fête…)', temporaire: 'Carte temporaire (saison, été, semaine spéciale…)' };
+const aujourdhui = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+function etatSpeciale(sp) {
+  const j = aujourdhui();
+  if (sp.au && sp.au < j) return { cl: 'terminee', t: 'Terminée' };
+  if (sp.du && sp.du > j) return { cl: 'a-venir', t: sp.publiee ? 'En ligne · à venir' : 'À venir' };
+  return { cl: sp.publiee ? 'en-cours' : '', t: sp.publiee ? 'En ligne' : 'Brouillon' };
+}
+const lienSpeciale = sp => new URL(`voir.html?c=${encodeURIComponent(sp.lien)}`, location.href).href;
+const platVide = (x = {}) => ({ nom: String(x.nom || '').slice(0, 60), description: String(x.description || '').slice(0, 200),
+  prix: x.prix === null || x.prix === undefined || x.prix === '' || isNaN(Number(x.prix)) ? null : Math.round(Number(x.prix) * 100) / 100,
+  detail: String(x.detail || '').slice(0, 40), allergenes: Array.isArray(x.allergenes) ? x.allergenes.filter(a => a in ALLERGENES) : [],
+  allergenes_verifies: !!x.allergenes_verifies, fait_maison: !!x.fait_maison, vegetarien: !!x.vegetarien, origine: String(x.origine || '').slice(0, 80),
+  vin: {}, formats: [] });
+const normaliser = rubs => (Array.isArray(rubs) ? rubs : []).slice(0, 12).map(r => ({ nom: String(r.nom || 'Rubrique').slice(0, 40), genre: 'cuisine',
+  plats: (Array.isArray(r.plats) ? r.plats : []).slice(0, 20).map(platVide).filter(p => p.nom) }));
+function alertesSpeciale(sp) {
+  const a = [], formule = sp.formule?.prix;
+  for (const r of sp.rubriques || []) for (const p of r.plats || []) {
+    if ((p.prix === null || p.prix === undefined) && !formule) a.push(`${p.nom} : prix manquant (ou prix de la formule)`);
+    if (!p.allergenes?.length && !p.allergenes_verifies) a.push(`${p.nom} : allergènes à renseigner`);
+    if (sembleViande(`${p.nom} ${p.description}`) && !p.origine && !R.mention_viandes) a.push(`${p.nom} : origine de la viande à indiquer`);
+  }
+  return a;
+}
+
+function vueSpeciales() {
+  const el = $('#vue-speciales');
+  el.innerHTML = `
+    <div class="titre-ligne"><h2>Cartes spéciales</h2><button class="btn primary" data-a="sp-nouvelle">＋ Nouvelle carte</button></div>
+    <p class="aide">Un menu de la Saint-Valentin, une carte d'été, une soirée spéciale… Chaque carte spéciale a son propre QR code et ses dates :
+      avant ou après, les clients voient un message à la place. L'assistant peut l'écrire pour toi.</p>
+    ${speciales.length ? speciales.map(sp => {
+      const e = etatSpeciale(sp), n = (sp.rubriques || []).reduce((t, r) => t + (r.plats || []).length, 0);
+      return `<button class="speciale ${e.cl}" data-sp="${sp.id}"><span><b>${echap(sp.nom)}</b>
+        <small>${echap(sp.type === 'evenement' ? 'Événement' : 'Carte temporaire')} · ${echap(periodeTexte(sp) || 'sans dates')} · ${n} plat${n > 1 ? 's' : ''}${sp.formule?.prix ? ' · formule ' + echap(prixTexte(sp.formule.prix)) : ''}</small></span>
+        <span class="etat-sp ${sp.publiee ? 'ligne' : ''}">${e.t}</span></button>`;
+    }).join('') : '<p class="vide">Aucune carte spéciale pour l\'instant.</p>'}`;
+}
+$('#vue-speciales').addEventListener('click', e => {
+  const b = e.target.closest('[data-a], [data-sp]'); if (!b) return;
+  if (b.dataset.sp) return editerSpeciale(speciales.find(x => x.id === b.dataset.sp));
+  if (b.dataset.a === 'sp-nouvelle') nouvelleSpeciale();
+});
+
+function nouvelleSpeciale() {
+  const m = modale(`
+    <div class="titre-ligne"><h3>Nouvelle carte spéciale</h3><button type="button" class="btn ghost" data-fermer>Fermer</button></div>
+    <form>
+      <label>Type<select name="type">${Object.entries(TYPES_SP).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
+      <label>Nom<input name="nom" maxlength="60" required placeholder="Menu de la Saint-Valentin, Carte d'été, Soirée truffe…"></label>
+      <div class="deux"><label>Du<input name="du" type="date"></label><label>Au<input name="au" type="date"></label></div>
+      <label>Décris-la à l'assistant <small class="muted">(plats, produits, ambiance, prix si tu les connais)</small>
+        <textarea name="idee" rows="4" maxlength="1500" placeholder="Ex. : menu en 3 temps à 45 €, entrée, plat, dessert, produits de saison, une option végétarienne. Coupe de crémant en option à 8 €."></textarea></label>
+      <p class="small muted">L'assistant propose les plats et les textes. Il ne met des prix que si tu les donnes, et jamais les allergènes : tu les cocheras plat par plat.</p>
+      <p class="erreur" data-err></p>
+      <div class="actions"><button type="button" class="btn" data-vide>Créer une carte vide</button><button class="btn ia">✦ Créer avec l'assistant</button></div>
+    </form>`, 'large');
+  const f = m.el.querySelector('form'), err = m.el.querySelector('[data-err]');
+  f.nom.focus();
+  const creer = async rubs => {
+    if (f.du.value && f.au.value && f.au.value < f.du.value) throw new Error('La date de fin est avant la date de début.');
+    const ligne = { nom: f.nom.value.trim() || 'Carte spéciale', type: f.type.value, du: f.du.value || null, au: f.au.value || null,
+      mise_en_page: { style: f.type.value === 'evenement' ? 'potin' : 'bistrot' }, rubriques: rubs.rubriques || [], formule: rubs.formule || {},
+      sous_titre: rubs.sous_titre || '', mention_libre: rubs.mention_libre || '' };
+    if (rubs.style && STYLES[rubs.style]) ligne.mise_en_page.style = rubs.style;
+    const sp = await ecrire(sb.from('carte_speciales').insert(ligne).select().single());
+    m.fermer(); await charger(); allerA('speciales'); editerSpeciale(speciales.find(x => x.id === sp.id) || sp);
+  };
+  m.el.querySelector('[data-vide]').addEventListener('click', async () => {
+    err.textContent = '';
+    if (!f.nom.value.trim()) return err.textContent = 'Donne un nom à la carte.';
+    try { await creer({ rubriques: [{ nom: 'Entrées', genre: 'cuisine', plats: [] }, { nom: 'Plats', genre: 'cuisine', plats: [] }, { nom: 'Desserts', genre: 'cuisine', plats: [] }] }); }
+    catch (ex) { err.textContent = ex.message; }
+  });
+  f.addEventListener('submit', async e => {
+    e.preventDefault(); err.textContent = '';
+    if (!f.idee.value.trim()) return err.textContent = 'Décris ta carte en quelques mots pour l\'assistant.';
+    const b = f.querySelector('.ia'); b.disabled = true; b.textContent = 'L\'assistant écrit la carte…';
+    try {
+      const consigne = `${contexteResto()}
+Nous sommes le ${aujourdhui()}. Crée une carte spéciale de type « ${TYPES_SP[f.type.value]} » nommée « ${f.nom.value.trim() || 'à proposer'} »${periodeTexte({ du: f.du.value, au: f.au.value }) ? ', ' + periodeTexte({ du: f.du.value, au: f.au.value }).toLowerCase() : ''}.
+Ce que veut le restaurateur : """${f.idee.value.trim()}"""
+Plats habituels du restaurant, pour t'inspirer du style (ne les recopie pas forcément) : ${plats.filter(p => genreDe(p) === 'cuisine').slice(0, 25).map(p => p.nom).join(', ') || 'aucun'}.
+Propose 2 à 6 rubriques de 1 à 8 plats chacune, cohérentes avec la demande et la saison. Pour une formule (menu à prix unique), mets son prix dans "formule" et laisse "prix" à null pour les plats.
+${REGLES_CARTE}
+- Un prix n'est indiqué que s'il est donné par le restaurateur ; sinon null.
+- "vegetarien" à true seulement si le plat ne contient ni viande ni poisson.
+Styles possibles : ${Object.keys(STYLES).join(', ')}.
+Réponds uniquement avec un objet JSON : {"nom": "...", "sous_titre": "court ou vide", "style": "...", "formule": {"texte": "ex. Entrée, plat et dessert ou vide", "prix": nombre ou null},
+"rubriques": [{"nom": "...", "plats": [{"nom": "...", "description": "100 caractères au plus", "prix": nombre ou null, "vegetarien": true ou false}]}], "mention_libre": "phrase courte ou vide"}`;
+      const x = lireJSON(await demanderIA(consigne));
+      if (!f.nom.value.trim() && x.nom) f.nom.value = String(x.nom).slice(0, 60);
+      const formule = { texte: String(x.formule?.texte || '').slice(0, 150), prix: x.formule?.prix != null && !isNaN(Number(x.formule.prix)) ? Number(x.formule.prix) : null };
+      await creer({ rubriques: normaliser(x.rubriques), formule: formule.texte || formule.prix ? formule : {}, sous_titre: String(x.sous_titre || '').slice(0, 80),
+        mention_libre: String(x.mention_libre || '').slice(0, 400), style: x.style });
+      toast('Carte créée : relis-la et coche les allergènes de chaque plat');
+    } catch (ex) { err.textContent = ex.message; }
+    finally { b.disabled = false; b.textContent = '✦ Créer avec l\'assistant'; }
+  });
+}
+
+function editerSpeciale(sp0) {
+  if (!sp0) return;
+  const sp = JSON.parse(JSON.stringify(sp0));
+  sp.rubriques = normaliser(sp.rubriques); sp.formule = sp.formule || {}; sp.mise_en_page = sp.mise_en_page || {};
+  let style = styleDe(sp.mise_en_page), modifie = false;
+  const m = modale(`
+    <div class="titre-ligne"><h3>${echap(sp.nom)}</h3><button type="button" class="btn ghost" data-fermer-sp>Fermer</button></div>
+    <form class="ed-sp">
+      <div class="deux">
+        <label>Nom<input name="nom" maxlength="60" required value="${echap(sp.nom)}"></label>
+        <label>Sous-titre<input name="sous_titre" maxlength="80" value="${echap(sp.sous_titre || '')}"></label>
+      </div>
+      <div class="deux">
+        <label>Type<select name="type">${Object.entries(TYPES_SP).map(([k, t]) => `<option value="${k}" ${sp.type === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        <div class="deux"><label>Du<input name="du" type="date" value="${sp.du || ''}"></label><label>Au<input name="au" type="date" value="${sp.au || ''}"></label></div>
+      </div>
+      <div class="deux">
+        <label>Formule <small class="muted">(facultatif)</small><input name="formule_texte" maxlength="150" value="${echap(sp.formule.texte || '')}" placeholder="Entrée, plat et dessert"></label>
+        <label>Prix de la formule (€)<input name="formule_prix" inputmode="decimal" value="${sp.formule.prix ?? ''}" placeholder="45"></label>
+      </div>
+      <h4>Style</h4>${choixStyles(style)}
+      <label class="case"><input type="checkbox" name="une" ${Number(sp.mise_en_page.colonnes) === 1 ? 'checked' : ''}> Carte papier sur une seule colonne</label>
+      <h4>Les plats</h4>
+      <div data-rubs></div>
+      <button type="button" class="btn" data-ajout-rub>＋ Rubrique</button>
+      <label>Mot en bas de la carte<textarea name="mention_libre" rows="2" maxlength="400">${echap(sp.mention_libre || '')}</textarea></label>
+      <div class="carte">
+        <h4 style="margin-top:0">✦ Retoucher avec l'assistant</h4>
+        <textarea name="consigne" rows="2" maxlength="600" placeholder="Ex. : ajoute une option végétarienne, raccourcis les descriptions, ajoute un dessert au chocolat…"></textarea>
+        <div class="actions gauche"><button type="button" class="btn ia" data-retoucher>✦ Retoucher</button></div>
+        <p class="small muted">Les allergènes, origines et « fait maison » déjà cochés sont gardés pour les plats qui restent.</p>
+      </div>
+      <div data-alertes></div>
+      <p class="erreur" data-err></p>
+      <div class="actions">
+        <button type="button" class="btn danger" data-suppr>Supprimer</button>
+        <button type="button" class="btn" data-dupliquer>Dupliquer</button>
+        <button type="button" class="btn" data-apercu>👁 Aperçu</button>
+        <button type="button" class="btn" data-papier>🖨 Papier</button>
+        <button type="button" class="btn" data-qr>🖨 QR des tables</button>
+        <button class="btn">Enregistrer</button>
+        <button type="button" class="btn primary" data-publier>${sp.publiee ? 'Retirer de la ligne' : 'Mettre en ligne'}</button>
+      </div>
+    </form>`, 'large');
+  const f = m.el.querySelector('form'), err = m.el.querySelector('[data-err]');
+  const fermer = async () => {
+    if (modifie && await confirmer('Enregistrer les changements avant de fermer ?', 'Enregistrer')) { try { await enregistrer(); } catch (ex) { return toast(ex.message, true); } }
+    m.fermer(); await charger(); rendre();
+  };
+  m.el.querySelector('[data-fermer-sp]').addEventListener('click', fermer);
+  m.el.parentElement.addEventListener('click', e => { if (e.target === m.el.parentElement) { e.stopImmediatePropagation(); } }, true);
+
+  // --- Éditeur des rubriques et des plats
+  const rendreRubs = () => {
+    m.el.querySelector('[data-rubs]').innerHTML = sp.rubriques.map((r, i) => `<div class="ed-rub" data-r="${i}">
+      <div class="tete"><input data-champ="rnom" maxlength="40" value="${echap(r.nom)}" aria-label="Nom de la rubrique">
+        <button type="button" class="icone" data-r-haut ${i ? '' : 'disabled'} aria-label="Monter">↑</button>
+        <button type="button" class="icone" data-r-suppr aria-label="Supprimer la rubrique">✕</button></div>
+      ${r.plats.map((p, j) => {
+        const manque = [(p.prix === null && !sp.formule.prix) ? 'prix' : '', (!p.allergenes.length && !p.allergenes_verifies) ? 'allergènes' : '',
+          (sembleViande(`${p.nom} ${p.description}`) && !p.origine && !R.mention_viandes) ? 'origine de la viande' : ''].filter(Boolean);
+        return `<div class="ed-plat" data-p="${j}">
+        <div class="ligne1"><input data-champ="nom" maxlength="60" value="${echap(p.nom)}" placeholder="Nom du plat" aria-label="Nom du plat">
+          <input data-champ="prix" inputmode="decimal" value="${p.prix ?? ''}" placeholder="${sp.formule.prix ? 'formule' : 'Prix €'}" aria-label="Prix TTC">
+          <button type="button" class="icone" data-p-suppr aria-label="Retirer le plat">✕</button></div>
+        <input data-champ="description" maxlength="200" value="${echap(p.description)}" placeholder="Description (facultatif)" aria-label="Description">
+        <details><summary>Allergènes : ${p.allergenes.length ? p.allergenes.map(a => ALLERGENES[a]).join(', ') : p.allergenes_verifies ? 'aucun (vérifié)' : '<span class="manque">à renseigner</span>'}
+          · ${p.fait_maison ? 'fait maison' : ''}${p.vegetarien ? ' végétarien' : ''}${p.origine ? ' · ' + echap(p.origine) : ''}</summary>
+          <div class="grille-allerg">${Object.entries(ALLERGENES).map(([k, t]) => `<label class="puce-case"><input type="checkbox" data-allerg="${k}" ${p.allergenes.includes(k) ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div>
+          <div class="options"><label><input type="checkbox" data-champ="allergenes_verifies" ${p.allergenes_verifies ? 'checked' : ''}> Aucun des 14 (vérifié)</label>
+            <label><input type="checkbox" data-champ="fait_maison" ${p.fait_maison ? 'checked' : ''}> Fait maison</label>
+            <label><input type="checkbox" data-champ="vegetarien" ${p.vegetarien ? 'checked' : ''}> Végétarien</label></div>
+          <input data-champ="origine" maxlength="80" value="${echap(p.origine)}" placeholder="Origine de la viande (bœuf, porc, volaille, agneau)" aria-label="Origine de la viande">
+        </details>
+        ${manque.length ? `<span class="manque">⚠ À compléter : ${manque.join(', ')}</span>` : ''}</div>`;
+      }).join('')}
+      <button type="button" class="btn ajout" data-p-ajout>＋ Plat</button></div>`).join('');
+    const al = alertesSpeciale(sp);
+    m.el.querySelector('[data-alertes]').innerHTML = al.length ? `<p class="small" style="color:var(--f-ko)">⚠ ${al.length} point${al.length > 1 ? 's' : ''} à compléter avant la mise en ligne (prix, allergènes, origine des viandes).</p>` : '<p class="ok-carte">✓ Prix, allergènes et origines renseignés.</p>';
+  };
+  rendreRubs();
+  const lirePrix = t => { t = String(t || '').trim().replace(/\s|€/g, '').replace(',', '.'); if (!t) return null; if (!/^\d+(\.\d{1,2})?$/.test(t)) throw new Error('Prix : écris un nombre, par exemple 12,50'); return Number(t); };
+  const zr = m.el.querySelector('[data-rubs]');
+  zr.addEventListener('input', e => {
+    const c = e.target.dataset.champ; if (!c) return;
+    modifie = true;
+    const r = sp.rubriques[e.target.closest('[data-r]').dataset.r];
+    if (c === 'rnom') { r.nom = e.target.value; return; }
+    const p = r.plats[e.target.closest('[data-p]').dataset.p];
+    if (c === 'prix') { try { p.prix = lirePrix(e.target.value); err.textContent = ''; } catch (ex) { err.textContent = ex.message; } return; }
+    if (['nom', 'description', 'origine'].includes(c)) p[c] = e.target.value;
+  });
+  zr.addEventListener('change', e => {
+    const el = e.target, pl = el.closest('[data-p]'); if (!pl) return;
+    const p = sp.rubriques[el.closest('[data-r]').dataset.r].plats[pl.dataset.p];
+    modifie = true;
+    if (el.dataset.allerg) { p.allergenes = el.checked ? [...new Set([...p.allergenes, el.dataset.allerg])] : p.allergenes.filter(a => a !== el.dataset.allerg); if (el.checked) p.allergenes_verifies = false; }
+    else if (['allergenes_verifies', 'fait_maison', 'vegetarien'].includes(el.dataset.champ)) { p[el.dataset.champ] = el.checked; if (el.dataset.champ === 'allergenes_verifies' && el.checked) p.allergenes = []; }
+    else return;
+    const ouvert = [...zr.querySelectorAll('details')].map(d => d.open);
+    rendreRubs(); zr.querySelectorAll('details').forEach((d, i) => d.open = ouvert[i]);
+  });
+  zr.addEventListener('click', e => {
+    const rb = e.target.closest('[data-r]'); if (!rb) return;
+    const i = Number(rb.dataset.r);
+    if (e.target.closest('[data-p-ajout]')) { sp.rubriques[i].plats.push(platVide({ nom: '' })); modifie = true; rendreRubs(); zr.querySelector(`[data-r="${i}"] .ed-plat:last-of-type [data-champ=nom]`)?.focus(); }
+    if (e.target.closest('[data-p-suppr]')) { sp.rubriques[i].plats.splice(Number(e.target.closest('[data-p]').dataset.p), 1); modifie = true; rendreRubs(); }
+    if (e.target.closest('[data-r-suppr]')) { sp.rubriques.splice(i, 1); modifie = true; rendreRubs(); }
+    if (e.target.closest('[data-r-haut]') && i) { [sp.rubriques[i - 1], sp.rubriques[i]] = [sp.rubriques[i], sp.rubriques[i - 1]]; modifie = true; rendreRubs(); }
+  });
+  m.el.querySelector('[data-ajout-rub]').addEventListener('click', () => { sp.rubriques.push({ nom: 'Nouvelle rubrique', genre: 'cuisine', plats: [] }); modifie = true; rendreRubs(); });
+  m.el.querySelector('.styles').addEventListener('click', e => {
+    const b = e.target.closest('[data-style]'); if (!b) return;
+    style = b.dataset.style; modifie = true; m.el.querySelectorAll('[data-style]').forEach(x => x.classList.toggle('actif', x === b));
+  });
+  f.addEventListener('input', e => { if (!e.target.closest('[data-rubs]')) modifie = true; if (e.target.name === 'formule_prix') { try { sp.formule.prix = lirePrix(f.formule_prix.value); } catch {} rendreRubs(); } });
+
+  // --- Enregistrer
+  async function enregistrer(extra = {}) {
+    if (!f.nom.value.trim()) throw new Error('Donne un nom à la carte.');
+    if (f.du.value && f.au.value && f.au.value < f.du.value) throw new Error('La date de fin est avant la date de début.');
+    const fp = lirePrix(f.formule_prix.value);
+    const ligne = { nom: f.nom.value.trim(), sous_titre: f.sous_titre.value.trim(), type: f.type.value, du: f.du.value || null, au: f.au.value || null,
+      formule: f.formule_texte.value.trim() || fp !== null ? { texte: f.formule_texte.value.trim(), prix: fp } : {},
+      mise_en_page: { ...sp.mise_en_page, style, colonnes: f.une.checked ? 1 : 2 }, mention_libre: f.mention_libre.value.trim(),
+      rubriques: sp.rubriques.map(r => ({ ...r, nom: r.nom.trim() || 'Rubrique', plats: r.plats.filter(p => p.nom.trim()).map(p => ({ ...p, nom: p.nom.trim(), description: p.description.trim(), origine: p.origine.trim() })) })),
+      ...extra };
+    const x = await ecrire(sb.from('carte_speciales').update(ligne).eq('id', sp.id).select().single());
+    Object.assign(sp, x, { rubriques: normaliser(x.rubriques) }); modifie = false;
+    return x;
+  }
+  f.addEventListener('submit', async e => { e.preventDefault(); err.textContent = ''; try { await enregistrer(); rendreRubs(); toast('Enregistré'); } catch (ex) { err.textContent = ex.message; } });
+  m.el.querySelector('[data-apercu]').addEventListener('click', async () => { try { await enregistrer(); window.open(`voir.html?apercu=1&s=${sp.id}`, '_blank'); } catch (ex) { err.textContent = ex.message; } });
+  m.el.querySelector('[data-papier]').addEventListener('click', async () => { try { await enregistrer(); window.open(`voir.html?apercu=1&s=${sp.id}&papier=1`, '_blank'); } catch (ex) { err.textContent = ex.message; } });
+  m.el.querySelector('[data-qr]').addEventListener('click', async () => {
+    try { await enregistrer(); } catch (ex) { return err.textContent = ex.message; }
+    if (!sp.publiee) toast('Pense à mettre la carte en ligne pour que le QR fonctionne', true);
+    const chevalet = `<div class="chevalet"><p class="ch-titre">${echap(sp.nom)}</p><p class="ch-texte">${echap(periodeTexte(sp) || 'Scannez pour voir la carte')}</p>${qrSvg(lienSpeciale(sp), 8)}<p class="ch-petit">Allergènes, origines et prix : tout est sur la carte</p></div>`;
+    $('#print').innerHTML = `<div class="feuille-qr">${chevalet.repeat(4)}</div>`;
+    setTimeout(() => print(), 100);
+  });
+  m.el.querySelector('[data-publier]').addEventListener('click', async e => {
+    err.textContent = '';
+    try {
+      if (!sp.publiee) {
+        const al = alertesSpeciale(sp);
+        if (al.length && !await confirmer(`Il reste ${al.length} point(s) à compléter :<br><small>${al.slice(0, 6).map(echap).join('<br>')}${al.length > 6 ? '<br>…' : ''}</small><br>Mettre en ligne quand même ?`, 'Mettre en ligne')) return;
+      }
+      await enregistrer({ publiee: !sp.publiee });
+      e.target.textContent = sp.publiee ? 'Retirer de la ligne' : 'Mettre en ligne';
+      toast(sp.publiee ? `En ligne ${periodeTexte(sp) ? '(' + periodeTexte(sp).toLowerCase() + ')' : ''} · lien : ${lienSpeciale(sp)}` : 'Carte retirée de la ligne');
+    } catch (ex) { err.textContent = ex.message; }
+  });
+  m.el.querySelector('[data-dupliquer]').addEventListener('click', async () => {
+    try {
+      await enregistrer();
+      const { id, lien, cree_le, maj_le, publiee, ...copie } = sp;
+      const x = await ecrire(sb.from('carte_speciales').insert({ ...copie, nom: (sp.nom + ' (copie)').slice(0, 60), publiee: false, du: null, au: null }).select().single());
+      m.fermer(); await charger(); rendre(); editerSpeciale(speciales.find(s => s.id === x.id) || x); toast('Copie créée : change les dates');
+    } catch (ex) { err.textContent = ex.message; }
+  });
+  m.el.querySelector('[data-suppr]').addEventListener('click', async () => {
+    if (!await confirmer(`Supprimer la carte « ${echap(sp.nom)} » ? Son QR code ne fonctionnera plus.`, 'Supprimer', true)) return;
+    try { await ecrire(sb.from('carte_speciales').delete().eq('id', sp.id)); m.fermer(); await charger(); rendre(); toast('Carte supprimée'); }
+    catch (ex) { err.textContent = ex.message; }
+  });
+
+  // --- Retoucher avec l'assistant (garde les allergènes, origines et « fait maison » des plats qui restent)
+  m.el.querySelector('[data-retoucher]').addEventListener('click', async e => {
+    const b = e.target; err.textContent = '';
+    if (!f.consigne.value.trim()) return err.textContent = 'Écris ce que l\'assistant doit changer.';
+    b.disabled = true; b.textContent = 'L\'assistant retouche…';
+    try {
+      const actuelle = { nom: f.nom.value, sous_titre: f.sous_titre.value, formule: { texte: f.formule_texte.value, prix: lirePrix(f.formule_prix.value) },
+        rubriques: sp.rubriques.map(r => ({ nom: r.nom, plats: r.plats.map(p => ({ nom: p.nom, description: p.description, prix: p.prix, vegetarien: p.vegetarien })) })),
+        mention_libre: f.mention_libre.value };
+      const consigne = `${contexteResto()}
+Voici une carte spéciale (« ${TYPES_SP[f.type.value]} ») au format JSON :
+${JSON.stringify(actuelle)}
+Le restaurateur demande : """${f.consigne.value.trim()}"""
+Applique seulement cette demande, garde tout le reste identique (mêmes noms de plats quand ils ne changent pas).
+${REGLES_CARTE}
+- Ne change pas un prix et n'en ajoute pas, sauf si le restaurateur le demande avec le montant.
+Réponds uniquement avec le JSON complet modifié, même forme : {"nom", "sous_titre", "formule": {"texte", "prix"}, "rubriques": [{"nom", "plats": [{"nom", "description", "prix", "vegetarien"}]}], "mention_libre"}`;
+      const x = lireJSON(await demanderIA(consigne));
+      const anciens = new Map(sp.rubriques.flatMap(r => r.plats).map(p => [p.nom.trim().toLowerCase(), p]));
+      sp.rubriques = normaliser(x.rubriques).map(r => ({ ...r, plats: r.plats.map(p => {
+        const a = anciens.get(p.nom.trim().toLowerCase());
+        return a ? { ...p, allergenes: a.allergenes, allergenes_verifies: a.allergenes_verifies, fait_maison: a.fait_maison, origine: a.origine,
+          prix: p.prix ?? a.prix, vegetarien: p.vegetarien } : p;
+      }) }));
+      if (x.nom) f.nom.value = String(x.nom).slice(0, 60);
+      if (typeof x.sous_titre === 'string') f.sous_titre.value = x.sous_titre.slice(0, 80);
+      if (x.formule && typeof x.formule === 'object') {
+        f.formule_texte.value = String(x.formule.texte || '').slice(0, 150);
+        if (x.formule.prix != null && !isNaN(Number(x.formule.prix))) f.formule_prix.value = String(x.formule.prix).replace('.', ',');
+      }
+      if (typeof x.mention_libre === 'string') f.mention_libre.value = x.mention_libre.slice(0, 400);
+      try { sp.formule.prix = lirePrix(f.formule_prix.value); } catch {}
+      modifie = true; f.consigne.value = ''; rendreRubs();
+      toast('Retouché : relis, puis « Enregistrer »');
+    } catch (ex) { err.textContent = ex.message; }
+    finally { b.disabled = false; b.textContent = '✦ Retoucher'; }
+  });
 }
 
 // La page revient au premier plan : la caisse a peut-être changé un prix

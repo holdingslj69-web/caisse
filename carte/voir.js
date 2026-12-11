@@ -12,7 +12,7 @@ const zone = document.getElementById('carte');
 async function lire() {
   if (q.get('apercu') === '1') {
     const { sb } = await import('../js/outils.js');
-    const { data, error } = await sb.rpc('carte_apercu');
+    const { data, error } = q.get('s') ? await sb.rpc('carte_apercu_speciale', { p_id: q.get('s') }) : await sb.rpc('carte_apercu');
     if (error) throw new Error(error.message);
     return data;
   }
@@ -40,7 +40,13 @@ function ajusterPapier() {
 
 try {
   const c = await lire();
-  if (!c) {
+  const style = (c && c.mise_en_page && c.mise_en_page.style) || 'bistrot';
+  document.body.classList.add('style-' + style.replace(/[^a-z]/g, ''));
+  if (c && c.mise_en_page && Number(c.mise_en_page.colonnes) === 1) document.body.classList.add('une-colonne');
+  if (c && c.indisponible) {
+    document.title = `${c.titre} · La carte`;
+    zone.innerHTML = `<div class="absente"><h1>${echap(c.titre)}</h1><p>${echap(c.message)}</p></div>`;
+  } else if (!c) {
     zone.innerHTML = '<div class="absente"><h1>Carte indisponible</h1><p>Cette carte n\'est pas en ligne pour le moment. Demandez-la à notre équipe, avec plaisir !</p></div>';
   } else {
     document.title = `${c.titre} · La carte`;
