@@ -49,6 +49,13 @@ async function demarrer() {
     $('#bg-sortir').hidden = false;
     return;
   }
+  // Case « Brigade » décochée dans Espace gérant › Accès de l'équipe
+  if (moi.brigade === false) {
+    voile.hidden = false;
+    $('#bg-erreur').textContent = 'Le gérant ne t\'a pas donné accès à Brigade (Espace gérant › Accès de l\'équipe).';
+    $('#bg-sortir').hidden = false;
+    return;
+  }
   voile.hidden = true;
   $('#bg-qui').textContent = moi.nom;
   const sv = services(moi);

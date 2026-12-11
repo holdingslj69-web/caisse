@@ -7,6 +7,7 @@ import { imprimer, docTicket, docRapport, versHtml } from './impression.js';
 import { editeurPlan } from './plan-editeur.js';
 import { telechargerDossierControle } from './dossier-controle.js';
 import { menuParLogo } from './applis.js';
+import { envoyerEmail, ETAT_EMAIL } from './signalement.js';
 menuParLogo('#ecran-app .topbar .brand', 'gestion');
 
 const vue = document.getElementById('vue');
@@ -47,11 +48,19 @@ async function ouvrir() {
     vue.innerHTML = html`<div class="carte-msg"><h2>Accès réservé</h2><p>La gestion de la caisse est réservée au gérant et aux responsables.</p><button class="btn" data-a="deconnexion">Se déconnecter</button></div>`;
     return;
   }
+  // Case « Espace gérant » (Accès de l'équipe) : un responsable peut en être privé
+  try { if (await rpc('acces_appli', { p_appli: 'gestion' }) === false) {
+    vue.innerHTML = html`<div class="carte-msg"><h2>Accès retiré</h2><p>Le gérant t'a retiré l'accès à l'espace gérant. Vois avec lui si c'est une erreur.</p></div>`;
+    return;
+  } } catch { /* base sans les accès (acces_v1.sql) : comme avant */ }
   G.admin = niveau !== 'manager';
   G.niveau = niveau;
   await charger();
   await chargerDossier();
-  if (estTactile()) return vueChiffres();
+  await compterProblemes();
+  if (location.hash === '#problemes') G.onglet = 'problemes';
+  if (location.hash === '#acces' && G.admin) G.onglet = 'acces';
+  if (estTactile()) return ['problemes', 'acces'].includes(G.onglet) ? afficherSeul(G.onglet) : vueChiffres();
   afficher();
 }
 
@@ -79,15 +88,16 @@ async function charger() {
 }
 
 // ------------------------------------------------------------------ Navigation
-const ONGLETS = [['carte', 'Carte', '🍽'], ['plan', 'Plan de salle', '🪑'], ['ventes', 'Ventes', '📊'], ['journal', 'Journal', '🗒'], ['appareils', 'Appareils', '📱'], ['reglages', 'Réglages', '⚙️'], ['controle', 'Contrôle fiscal', '🛡'], ['attestation', 'Attestation', '📜']];
+const ONGLETS = [['carte', 'Carte', '🍽'], ['plan', 'Plan de salle', '🪑'], ['ventes', 'Ventes', '📊'], ['journal', 'Journal', '🗒'], ['appareils', 'Appareils', '📱'], ['reglages', 'Réglages', '⚙️'], ['acces', 'Accès équipe', '🔑'], ['problemes', 'Problèmes', '🛟'], ['controle', 'Contrôle fiscal', '🛡'], ['attestation', 'Attestation', '📜']];
 // Onglet « Contrôle fiscal » : gérant et administrateurs, ou manager qui a le droit « Contrôle fiscal » (caisse › Profils et droits)
 const voitControle = () => G.admin || !!G.dossier?.acces;
 async function chargerDossier() { try { G.dossier = await rpc('caisse_dossier_infos'); } catch { G.dossier = null; } }
 function afficher() {
-  document.getElementById('tabs').innerHTML = ONGLETS.filter(([k]) => (k !== 'attestation' || G.admin) && (k !== 'controle' || voitControle())).map(([k, l, i]) => `<button class="${k === G.onglet ? 'actif' : ''}" data-onglet="${k}"><span>${i}</span>${l}</button>`).join('');
+  document.getElementById('tabs').innerHTML = ONGLETS.filter(([k]) => (k !== 'attestation' || G.admin) && (k !== 'acces' || G.admin) && (k !== 'problemes' || G.voitProblemes) && (k !== 'controle' || voitControle()))
+    .map(([k, l, i]) => `<button class="${k === G.onglet ? 'actif' : ''}" data-onglet="${k}"><span>${i}</span>${l}${k === 'problemes' && G.problemesOuverts ? ` <b class="badge-pb">${G.problemesOuverts}</b>` : ''}</button>`).join('');
   // l'éditeur de plan pose ses propres gestionnaires : on les retire en changeant d'onglet
   vue.onclick = vue.onchange = vue.onpointerdown = vue.onpointermove = vue.onpointerup = null;
-  ({ carte: vueCarte, plan: () => editeurPlan(vue, G, { recharger: charger }), ventes: vueVentes, journal: vueJournal, appareils: vueAppareils, reglages: vueReglages, controle: vueControle, attestation: vueAttestation })[G.onglet]();
+  ({ carte: vueCarte, plan: () => editeurPlan(vue, G, { recharger: charger }), ventes: vueVentes, journal: vueJournal, appareils: vueAppareils, reglages: vueReglages, acces: vueAcces, problemes: vueProblemes, controle: vueControle, attestation: vueAttestation })[G.onglet]();
 }
 document.getElementById('tabs').addEventListener('click', e => {
   const b = e.target.closest('[data-onglet]'); if (!b) return;
@@ -338,7 +348,10 @@ async function vueChiffres() {
     <div class="tete-section"><div><h2>Chiffres clés</h2><p class="muted small">${dateCourte(c.jour)} · comparé au même jour la semaine dernière</p></div>
       <div class="actions gauche"><button class="btn" data-a="rafraichir-chiffres">Actualiser</button>
         ${G.dossier?.acces ? brut('<button class="btn" data-a="dossier-controle">🛡 Contrôle fiscal</button>') : ''}
-        ${G.admin ? brut('<button class="btn" data-a="code-appairage">📱 Autoriser un autre appareil (code)</button><button class="btn" data-a="cet-appareil">Utiliser cet appareil comme caisse</button>') : ''}<a class="btn primary" href="caisse.html">Ouvrir la caisse</a></div></div>
+        ${G.admin ? brut('<button class="btn" data-a="code-appairage">📱 Autoriser un autre appareil (code)</button><button class="btn" data-a="cet-appareil">Utiliser cet appareil comme caisse</button>') : ''}
+        ${G.voitProblemes ? brut(`<button class="btn" data-seul="problemes">🛟 Problèmes${G.problemesOuverts ? ` <b class="badge-pb">${G.problemesOuverts}</b>` : ''}</button>`) : ''}
+        ${G.admin ? brut('<button class="btn" data-seul="acces">🔑 Accès de l\'équipe</button>') : ''}<a class="btn primary" href="caisse.html">Ouvrir la caisse</a></div></div>
+    ${G.problemesOuverts ? brut(`<button class="bandeau-pb" data-seul="problemes">🛟 <b>${G.problemesOuverts} problème${G.problemesOuverts > 1 ? 's' : ''} signalé${G.problemesOuverts > 1 ? 's' : ''}</b> dans le mode d'emploi · voir et régler ›</button>`) : ''}
     <div class="chiffres grands">
       <div><small>CA TTC du jour</small><strong>${eur(a.total_ttc)}</strong>${evol(a.total_ttc, s.total_ttc)}</div>
       <div><small>En cours (non encaissé)</small><strong>${eur(c.en_cours.montant)}</strong><span class="muted small">${c.en_cours.tables} commande(s) · ${c.en_cours.couverts} cvt</span></div>
@@ -951,8 +964,150 @@ async function codeAppairage() {
   } catch (e) { toast(e.message, 'err'); }
 }
 
+// ------------------------------------------------------------------ Problèmes signalés (page Mode d'emploi)
+async function compterProblemes() {
+  G.voitProblemes = false; G.problemesOuverts = 0;
+  try {
+    G.voitProblemes = await rpc('acces_appli', { p_appli: 'problemes' });
+  } catch { G.voitProblemes = G.admin || G.niveau === 'manager'; }
+  if (!G.voitProblemes) return;
+  const { count, error } = await sb.from('aide_signalements').select('id', { count: 'exact', head: true }).eq('statut', 'ouvert');
+  if (error) { G.voitProblemes = G.voitProblemes && !/aide_signalements/.test(error.message); return; }
+  G.problemesOuverts = count || 0;
+}
+// Sur iPad et téléphone : une vue seule, avec retour aux chiffres clés
+function afficherSeul(k) {
+  document.getElementById('tabs').hidden = true;
+  G.onglet = k; G.seul = true;
+  (k === 'acces' ? vueAcces : vueProblemes)();
+}
+const retourChiffres = () => (G.seul ? '<button class="btn ghost" data-a="retour-chiffres">‹ Chiffres clés</button>' : '');
+const URG = { basse: ['Basse', 'u-basse'], normale: ['Normale', 'u-normale'], haute: ['Haute', 'u-haute'] };
+
+async function vueProblemes() {
+  G.filtrePb = G.filtrePb || 'ouvert';
+  vue.innerHTML = '<div class="spinner"></div>';
+  let liste = [], reglages = null;
+  try {
+    let q = sb.from('aide_signalements').select('*').order('cree_le', { ascending: false }).limit(100);
+    if (G.filtrePb !== 'tous') q = q.eq('statut', G.filtrePb);
+    liste = check(await q);
+    if (G.admin) reglages = (await sb.from('aide_reglages').select('*').maybeSingle()).data;
+  } catch (e) {
+    vue.innerHTML = `${retourChiffres()}<section class="bloc"><h2>Problèmes signalés</h2><p class="erreur">${esc(/aide_signalements/.test(e.message) ? 'Mise à jour de la base à faire : exécuter supabase/acces_v1.sql puis aide_v1.sql.' : e.message)}</p></section>`;
+    return;
+  }
+  const ligneErr = d => (d?.erreurs || []).map(x => `${esc(x.quand)} · ${esc(x.page)} · ${esc(x.message)}`).join('<br>');
+  vue.innerHTML = `${retourChiffres()}<section class="bloc problemes">
+    <div class="tete-section"><div><h2>🛟 Problèmes signalés</h2><p class="muted small">Envoyés depuis le mode d'emploi (bouton « Mode d'emploi » de l'accueil ou du menu des applis), avec la solution proposée par l'assistant et les détails techniques de l'appareil.</p></div>
+      <div class="actions gauche">${[['ouvert', 'À régler'], ['regle', 'Réglés'], ['tous', 'Tous']].map(([k, t]) => `<button class="btn ${G.filtrePb === k ? 'primary' : ''}" data-filtre-pb="${k}">${t}</button>`).join('')}</div></div>
+    ${liste.length ? liste.map(s => `<article class="pb ${s.statut}" data-pb="${s.id}">
+      <header><span class="urg ${URG[s.urgence]?.[1] || ''}">${URG[s.urgence]?.[0] || 'Normale'}</span>
+        <b>${esc(s.resume || s.question.slice(0, 100))}</b>
+        <small>${dateHeure(s.cree_le)}${s.appli ? ' · ' + esc(s.appli) : ''}${s.auteur ? ' · ' + esc(s.auteur) : ''}</small></header>
+      <p><span class="muted small">Demande :</span> ${esc(s.question)}</p>
+      ${s.cause ? `<p><span class="muted small">Cause probable :</span> ${esc(s.cause)}</p>` : ''}
+      ${s.solution ? `<div class="solution"><span class="muted small">Solution proposée :</span><p>${esc(s.solution).replace(/\n/g, '<br>')}</p></div>` : '<p class="muted small">Pas de solution automatique : à regarder.</p>'}
+      <details><summary class="small">Détails techniques</summary><p class="small">${esc([s.details?.version && 'version ' + s.details.version, s.details?.appareil, s.details?.en_ligne === false ? 'hors connexion' : '', s.details?.depuis && 'depuis ' + s.details.depuis].filter(Boolean).join(' · ') || '—')}</p>
+        <p class="small mono">${ligneErr(s.details) || 'Aucune erreur technique enregistrée sur l\'appareil.'}</p></details>
+      <p class="small muted">${esc(ETAT_EMAIL[s.email] || '')}${s.regle_le ? ' · réglé le ' + dateHeure(s.regle_le) : ''}</p>
+      <label class="small">Note (pour l'équipe)<textarea rows="1" maxlength="1000" data-note-pb>${esc(s.note_admin)}</textarea></label>
+      <div class="actions gauche">
+        ${s.statut === 'ouvert' ? '<button class="btn primary" data-regle-pb>✓ Réglé</button>' : '<button class="btn" data-rouvrir-pb>Rouvrir</button>'}
+        ${G.admin && reglages?.email_admin ? '<button class="btn" data-mail-pb>✉️ Renvoyer par e-mail</button>' : ''}
+        ${G.admin ? '<button class="btn danger" data-suppr-pb>Supprimer</button>' : ''}
+      </div></article>`).join('') : `<p class="muted">${G.filtrePb === 'ouvert' ? '✓ Aucun problème à régler.' : 'Rien ici.'}</p>`}
+  </section>
+  ${G.admin ? `<section class="bloc"><h2>Prévenir l'administrateur</h2>
+    <p class="small">Chaque problème arrive ici et dans la cloche 🔔 de Schedule (notification sur le téléphone des responsables qui l'ont activée). S'il y a une adresse, il part aussi par e-mail.</p>
+    <form id="form-pb-reglages" class="form-ligne">
+      <label>E-mail de l'administrateur<input type="email" name="email_admin" maxlength="200" value="${esc(reglages?.email_admin || '')}" placeholder="adresse@exemple.fr"></label>
+      <label class="case"><input type="checkbox" name="envoi_email" ${reglages?.envoi_email !== false ? 'checked' : ''}> Envoyer aussi un e-mail</label>
+      <div class="actions gauche"><button class="btn primary">Enregistrer</button><button type="button" class="btn" data-test-mail>Envoyer un e-mail de test</button></div>
+    </form>
+    <p class="small muted">E-mail gratuit, sans compte, par le service FormSubmit. La toute première fois, tu reçois un e-mail « Activate Form » : clique dessus une fois, ensuite les problèmes arrivent tout seuls. Si l'e-mail ne part pas, tu as quand même la notification. Seuls le prénom de la personne, sa question et les détails techniques sont envoyés.</p>
+  </section>` : ''}`;
+  vue.querySelectorAll('[data-filtre-pb]').forEach(b => b.addEventListener('click', () => { G.filtrePb = b.dataset.filtrePb; vueProblemes(); }));
+  vue.querySelectorAll('[data-pb]').forEach(el => {
+    const s = liste.find(x => x.id === el.dataset.pb);
+    const maj = async v => { const r = await sb.from('aide_signalements').update(v).eq('id', s.id); if (r.error) throw new Error(traduire(r.error.message)); };
+    el.querySelector('[data-regle-pb]')?.addEventListener('click', async () => { try { await maj({ statut: 'regle' }); toast('Marqué comme réglé'); await compterProblemes(); G.seul ? vueProblemes() : afficher(); } catch (e) { toast(e.message, 'err'); } });
+    el.querySelector('[data-rouvrir-pb]')?.addEventListener('click', async () => { try { await maj({ statut: 'ouvert' }); await compterProblemes(); G.seul ? vueProblemes() : afficher(); } catch (e) { toast(e.message, 'err'); } });
+    el.querySelector('[data-note-pb]').addEventListener('change', async ev => { try { await maj({ note_admin: ev.target.value.trim() }); toast('Note enregistrée'); } catch (e) { toast(e.message, 'err'); } });
+    el.querySelector('[data-mail-pb]')?.addEventListener('click', async ev => {
+      ev.target.disabled = true; const etat = await envoyerEmail(reglages.email_admin, s);
+      await maj({ email: etat }).catch(() => {}); toast(ETAT_EMAIL[etat], etat === 'echec' ? 'err' : ''); ev.target.disabled = false;
+    });
+    el.querySelector('[data-suppr-pb]')?.addEventListener('click', async () => {
+      if (!await confirmer('Supprimer ce problème signalé ?', { ok: 'Supprimer', danger: true })) return;
+      const r = await sb.from('aide_signalements').delete().eq('id', s.id); if (r.error) return toast(traduire(r.error.message), 'err');
+      await compterProblemes(); G.seul ? vueProblemes() : afficher();
+    });
+  });
+  const f = document.getElementById('form-pb-reglages');
+  f?.addEventListener('submit', async e => {
+    e.preventDefault();
+    const v = { email_admin: f.email_admin.value.trim(), envoi_email: f.envoi_email.checked };
+    const r = await sb.from('aide_reglages').update(v).eq('owner_id', reglages?.owner_id);
+    if (r.error || !reglages) return toast(r.error ? traduire(r.error.message) : 'Ouvre une fois la page Mode d\'emploi pour créer les réglages.', 'err');
+    reglages = { ...reglages, ...v }; toast('Enregistré');
+  });
+  f?.querySelector('[data-test-mail]').addEventListener('click', async ev => {
+    const email = f.email_admin.value.trim();
+    if (!email) return toast('Écris d\'abord l\'adresse e-mail.', 'err');
+    ev.target.disabled = true;
+    const etat = await envoyerEmail(email, { test: true, appli: 'Mode d\'emploi', resume: 'Les problèmes signalés arriveront ainsi', question: 'E-mail de test depuis l\'espace gérant', auteur: 'Espace gérant' });
+    toast(etat === 'activation' ? 'Regarde ta boîte : clique sur « Activate Form » dans l\'e-mail de FormSubmit.' : ETAT_EMAIL[etat], etat === 'echec' ? 'err' : '');
+    ev.target.disabled = false;
+  });
+}
+
+// ------------------------------------------------------------------ Accès de l'équipe aux applis (cases à cocher)
+const APPLIS_ACCES = [
+  ['caisse', 'Caisse', 'Prise de commande et encaissement (avec son code)'],
+  ['gestion', 'Espace gérant', 'Carte, ventes, réglages de la caisse (responsables seulement)'],
+  ['brigade', 'Brigade', 'Factures, prix, inventaire'],
+  ['carte', 'La Carte', 'Carte des clients, QR code'],
+  ['macom', 'Ma Com\'', 'Réseaux sociaux, avis'],
+  ['aide_ia', 'Assistant', 'Assistant du mode d\'emploi'],
+  ['problemes', 'Problèmes', 'Voir et régler les problèmes signalés'],
+];
+const NIV = { admin: 'Administrateur', manager: 'Manager', employe: 'Salarié', employee: 'Salarié' };
+async function vueAcces() {
+  if (!G.admin) { vue.innerHTML = `${retourChiffres()}<section class="bloc"><h2>Accès de l'équipe</h2><p>Réservé au gérant et aux administrateurs.</p></section>`; return; }
+  vue.innerHTML = '<div class="spinner"></div>';
+  let d;
+  try { d = await rpc('acces_liste'); }
+  catch (e) { vue.innerHTML = `${retourChiffres()}<section class="bloc"><h2>Accès de l'équipe</h2><p class="erreur">${esc(/acces_liste/.test(e.message) ? 'Mise à jour de la base à faire : exécuter supabase/acces_v1.sql.' : e.message)}</p></section>`; return; }
+  vue.innerHTML = `${retourChiffres()}<section class="bloc acces">
+    <h2>🔑 Accès de l'équipe aux applis</h2>
+    <p class="small">Coche ou décoche : c'est appliqué tout de suite, sur tous les appareils. Une case marquée <span class="perso-pt">●</span> a été changée à la main ; sinon c'est le réglage normal du niveau (Schedule › Équipe).</p>
+    <div class="defile"><table class="tableau acces-table"><thead><tr><th>Salarié</th>${APPLIS_ACCES.map(([, n, t]) => `<th title="${esc(t)}">${esc(n)}</th>`).join('')}</tr></thead><tbody>
+      ${d.salaries.map(e => `<tr><td><b>${esc(e.prenom)} ${esc(e.nom.slice(0, 1))}.</b><small>${esc(NIV[e.niveau] || e.niveau)}${e.id === d.moi ? ' · toi' : ''}</small></td>
+        ${APPLIS_ACCES.map(([k]) => { const a = e.acces[k] || {}; const bloque = e.id === d.moi || (k === 'gestion' && !['admin', 'manager'].includes(e.niveau));
+          return `<td><label class="case-acces ${a.perso ? 'perso' : ''}"><input type="checkbox" data-acces="${k}" data-emp="${e.id}" ${a.ok ? 'checked' : ''} ${bloque ? 'disabled' : ''}
+            aria-label="${esc(e.prenom)} : ${esc(APPLIS_ACCES.find(x => x[0] === k)[1])}" title="${bloque ? (e.id === d.moi ? 'Tes propres accès se changent par le gérant' : 'Réservé aux responsables : change le niveau dans Schedule') : ''}"></label></td>`; }).join('')}</tr>`).join('') || `<tr><td colspan="${APPLIS_ACCES.length + 1}" class="muted">Aucun salarié actif dans Schedule.</td></tr>`}
+    </tbody></table></div>
+    <ul class="small muted legende-acces">
+      <li>Schedule (planning) et la pointeuse restent ouverts à toute l'équipe : chacun n'y voit que ce qui le concerne.</li>
+      <li>Toi, le gérant, tu as toujours accès à tout. Un administrateur ne peut pas changer ses propres accès.</li>
+      <li>Caisse décochée : son code est refusé sur la caisse. Photos de Ma Com' pour un salarié : Ma Com' › Réglages › « Qui peut déposer des photos ».</li>
+      <li>Les Fidèles du Bistrot ont leurs propres comptes (comptoir) : ils se gèrent dans Les Fidèles.</li>
+    </ul></section>`;
+  vue.querySelectorAll('[data-acces]').forEach(c => c.addEventListener('change', async () => {
+    c.disabled = true;
+    try {
+      const r = await rpc('acces_modifier', { p_employee: c.dataset.emp, p_appli: c.dataset.acces, p_autorise: c.checked });
+      c.checked = r.ok; c.closest('.case-acces').classList.add('perso'); toast(c.checked ? 'Accès donné ✓' : 'Accès retiré');
+    } catch (e) { c.checked = !c.checked; toast(e.message, 'err'); }
+    c.disabled = false;
+  }));
+}
+
 // ------------------------------------------------------------------ Événements
 vue.addEventListener('click', async e => {
+  const seul = e.target.closest('[data-seul]'); if (seul) return afficherSeul(seul.dataset.seul);
+  if (e.target.closest('[data-a="retour-chiffres"]')) { G.seul = false; G.onglet = 'carte'; return vueChiffres(); }
   const cat = e.target.closest('[data-cat]'); if (cat) { G.catSel = cat.dataset.cat || null; return vueCarte(); }
   const per = e.target.closest('[data-periode]'); if (per) { G.periode = per.dataset.periode; return per.dataset.periode === 'libre' && !G.debut ? vueVentes() : vueVentes(); }
   const tk = e.target.closest('[data-ticket]'); if (tk) return voirTicketGestion(tk.dataset.ticket);

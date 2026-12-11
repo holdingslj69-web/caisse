@@ -23,12 +23,18 @@
       display: grid; place-items: center; font-family: Georgia, serif; font-size: 26px; }
     a.appli b { display: block; font-size: 17px; }
     a.appli span { color: var(--gris); font-size: 14px; }
+    a.aide { display: flex; gap: 14px; align-items: center; background: var(--vert); color: var(--creme); border-radius: 16px; padding: 16px 18px; text-decoration: none; box-shadow: inset 0 0 0 2px var(--or); margin-bottom: 6px; }
+    a.aide i { font-style: normal; width: 52px; height: 52px; flex: none; border-radius: 14px; background: var(--or); color: var(--vert); display: grid; place-items: center; font-family: Georgia, serif; font-size: 30px; font-weight: 700; }
+    a.aide b { display: block; font-size: 19px; font-family: Georgia, serif; font-weight: 400; }
+    a.aide span { color: #e4dccb; font-size: 14px; }
+    a.aide em { margin-left: auto; font-style: normal; font-size: 24px; color: var(--or); }
     footer { text-align: center; color: var(--gris); font-size: 12px; padding: 0 16px 30px; }
   </style>
 </head>
 <body>
   <header><small>Le Bistrot</small><h1>Toutes les applis</h1></header>
   <main>
+    <a class="aide" href="/caisse/aide/"><i>?</i><div><b>Mode d'emploi</b><span>Pose ta question, l'assistant t'explique comment faire. Un problème ? Il prévient l'administrateur.</span></div><em>›</em></a>
     <h2>Le service</h2>
     <div class="grille">
       <a class="appli" href="/caisse/caisse.html"><i>C</i><div><b>Caisse</b><span>Prise de commande et encaissement</span></div></a>

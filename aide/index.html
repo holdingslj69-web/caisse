@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Mode d'emploi · Le Bistrot</title>
+  <meta name="theme-color" content="#1f2a24">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="../css/commun.css">
+  <link rel="stylesheet" href="../css/bistrot.css">
+  <link rel="stylesheet" href="aide.css">
+</head>
+<body class="aide">
+  <header class="topbar">
+    <div class="brand" id="logo-applis"><span class="logo sm">?</span><div><strong>Mode d'emploi</strong><small>Toutes les applis du Bistrot</small></div></div>
+    <div class="qui" id="qui"></div>
+  </header>
+
+  <main>
+    <section class="recherche">
+      <h1>Comment je fais pour… ?</h1>
+      <form id="form-question" role="search">
+        <label class="sr" for="question">Ta question</label>
+        <textarea id="question" name="question" rows="2" maxlength="600" placeholder="Ex. : comment partager l'addition ? · l'imprimante de la cuisine n'imprime plus"></textarea>
+        <button class="btn primary grand" id="btn-demander">🔎 Demander</button>
+      </form>
+      <p class="small muted" id="aide-ia"></p>
+    </section>
+
+    <section id="reponse" hidden></section>
+    <section id="resultats" hidden></section>
+
+    <section class="bloc-guide">
+      <h2>Le mode d'emploi</h2>
+      <div class="puces" id="filtres"></div>
+      <div id="guide"></div>
+    </section>
+
+    <section class="signaler carte" id="signaler">
+      <h2>Un problème ?</h2>
+      <p class="small muted">Décris ce qui ne marche pas : l'administrateur est prévenu (e-mail, ou notification sur son téléphone) avec les détails techniques de cet appareil.</p>
+      <div id="zone-signaler"></div>
+    </section>
+  </main>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="aide.js"></script>
+</body>
+</html>

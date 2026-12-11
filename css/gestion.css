@@ -154,3 +154,36 @@ code { background: var(--creme); padding: .1rem .3rem; border-radius: 4px; }
 .controle-fiscal .btn.grand { font-size: 1.1rem; padding: .9rem 1.5rem; }
 .liste-controle { margin: .3rem 0 0; padding-left: 1.2rem; display: grid; gap: .35rem; }
 .alerte-fiscale { border-left: 5px solid #c8a45c; background: #fbf6ea; }
+
+/* ---------- Problèmes signalés (Mode d'emploi) et Accès de l'équipe ---------- */
+.badge-pb { display: inline-grid; place-items: center; min-width: 1.25rem; height: 1.25rem; padding: 0 .3rem; margin-left: .3rem; border-radius: 99px; background: var(--f-ko, #b3402e); color: #fff; font-size: .72rem; }
+.bandeau-pb { display: block; width: 100%; text-align: left; margin: .8rem 0; padding: .8rem 1rem; border-radius: 14px; border: 0; background: var(--f-or-fond, #f3e8cf); color: var(--f-vert, #1f2a24); font: inherit; cursor: pointer; box-shadow: inset 4px 0 0 var(--f-or, #c8a45c); }
+.problemes .pb { background: var(--f-carte, #fffdf8); border: 1px solid var(--f-ligne, #ddd2c0); border-radius: 14px; padding: .8rem 1rem; margin: .7rem 0; }
+.problemes .pb.regle { opacity: .75; }
+.problemes .pb header { display: flex; flex-wrap: wrap; gap: .3rem .6rem; align-items: baseline; }
+.problemes .pb header small { width: 100%; color: var(--f-gris, #5a6660); }
+.problemes .pb p { margin: .35rem 0; }
+.problemes .solution { background: var(--f-ok-fond, #e3efe6); border-radius: 10px; padding: .5rem .7rem; margin: .4rem 0; }
+.problemes .solution p { margin: .2rem 0 0; }
+.problemes textarea { width: 100%; font: inherit; border: 1px solid var(--f-ligne, #ddd2c0); border-radius: 10px; padding: .4rem .6rem; margin-top: .2rem; }
+.problemes .mono { font-family: ui-monospace, Menlo, monospace; font-size: .78rem; word-break: break-word; }
+.urg { font-size: .72rem; font-weight: 700; padding: .1rem .5rem; border-radius: 99px; background: var(--f-papier, #ece4d6); }
+.urg.u-haute { background: var(--f-ko, #b3402e); color: #fff; }
+.urg.u-normale { background: var(--f-or-fond, #f3e8cf); }
+.form-ligne { display: grid; gap: .6rem; max-width: 520px; }
+.form-ligne label { display: grid; gap: .25rem; font-weight: 600; font-size: .92rem; }
+.form-ligne label.case { display: flex; align-items: center; gap: .5rem; font-weight: 400; }
+.form-ligne input[type=email] { font: inherit; padding: .55rem .7rem; border-radius: 10px; border: 1px solid var(--f-ligne, #ddd2c0); }
+.acces .defile { overflow-x: auto; }
+.acces-table th { font-size: .8rem; text-align: center; white-space: nowrap; }
+.acces-table td { text-align: center; }
+.acces-table td:first-child { text-align: left; white-space: nowrap; }
+.acces-table td:first-child small { display: block; color: var(--f-gris, #5a6660); font-size: .75rem; }
+.case-acces { display: inline-grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 10px; cursor: pointer; position: relative; }
+.case-acces input { width: 1.35rem; height: 1.35rem; accent-color: var(--f-vert, #1f2a24); cursor: pointer; }
+.case-acces.perso::after, .perso-pt { content: "●"; color: var(--f-or, #c8a45c); font-size: .6rem; }
+.case-acces.perso::after { position: absolute; top: .1rem; right: .15rem; }
+.legende-acces { padding-left: 1.1rem; }
+.legende-acces li { margin: .25rem 0; }
+#form-pb-reglages label.case { display: flex; flex-direction: row; align-items: center; gap: .5rem; font-weight: 400; }
+#form-pb-reglages label.case input { width: auto; margin: 0; }
