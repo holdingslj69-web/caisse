@@ -2974,6 +2974,37 @@ app.addEventListener('pointerup', finDefile);
 app.addEventListener('pointercancel', e => { if (defile && e.pointerId === defile.id) { if (defile.actif) annulerDefile(); else { const r = defile.aRendre; defile = null; if (r) rendre(); } } });
 
 // ------------------------------------------------------------------ Événements
+// Carte complète (toutes les catégories l'une sous l'autre) : toucher une catégorie à droite amène directement à sa rubrique,
+// et la catégorie éclairée à droite suit la carte quand on la fait défiler au doigt.
+let sautCat = 0;
+function allerCategorie(id) {
+  const p = app.querySelector('#produits'); if (!p) return;
+  const sec = document.getElementById('sec-' + (id || 'divers'));
+  const grille = sec?.nextElementSibling;
+  if (!sec || !grille) return p.scrollTo(0, 0);   // carte filtrée par catégorie (téléphone, 3 colonnes) : on remonte en haut
+  sautCat = Date.now();
+  // la rubrique est « collante » : on se cale sur sa grille (jamais collante) moins la hauteur du titre
+  const cible = p.scrollTop + grille.getBoundingClientRect().top - p.getBoundingClientRect().top - sec.offsetHeight;
+  // dernières catégories : on ajoute de la place sous la carte pour que la rubrique arrive quand même tout en haut
+  const manque = cible - (p.scrollHeight - p.clientHeight);
+  if (manque > 0) p.style.paddingBottom = (parseFloat(getComputedStyle(p).paddingBottom) + manque) + 'px';
+  p.scrollTop = cible;
+}
+app.addEventListener('scroll', e => {
+  const p = e.target;
+  if (p.id !== 'produits' || Date.now() - sautCat < 400 || S.rechercheOuverte) return;
+  const secs = p.querySelectorAll('h4.sec'); if (!secs.length) return;
+  const haut = p.getBoundingClientRect().top;
+  let id = null;
+  for (const sec of secs) { if (sec.nextElementSibling.getBoundingClientRect().top - sec.offsetHeight - haut <= 4) id = sec.id.slice(4); else break; }
+  if (id == null) id = secs[0].id.slice(4);
+  if (id === 'divers') id = '';
+  if (id === S.categorie) return;
+  S.categorie = id;
+  app.querySelectorAll('.rail-cats .rc[data-a="cat"]').forEach(x => x.classList.toggle('actif', x.dataset.id === id));
+  app.querySelector(`.rail-cats .rc[data-id="${id}"]`)?.scrollIntoView?.({ block: 'nearest' });
+}, true);
+
 app.addEventListener('click', async e => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
   if ((ignorerClic || ignorerClicSalle) && ['table', 'ouvrir-cmd'].includes(b.dataset.a)) return;
@@ -3008,7 +3039,7 @@ async function agir(a, b) {
   if (a === 'comptoir') venteComptoir();
   if (a === 'voir-tables-ferme') { S.voirTablesFerme = true; rendre(); }
   if (a === 'ouvrir-cmd') { if (S.cmd && S.vue === 'commande' && S.cmd.id !== id) { try { await vider(); } catch { return; } } afficherCommande(S.commandes.find(c => c.id === id)); }
-  if (a === 'cat') { S.categorie = id; S.rechercheArticle = ''; S.rechercheOuverte = false; if (S.ongletTel === 'note') S.ongletTel = 'carte'; rendre(); app.querySelector('#produits')?.scrollTo(0, 0); b.scrollIntoView?.({ inline: 'nearest', block: 'nearest' }); }
+  if (a === 'cat') { S.categorie = id; S.rechercheArticle = ''; S.rechercheOuverte = false; if (S.ongletTel === 'note') S.ongletTel = 'carte'; rendre(); allerCategorie(id); app.querySelector(`.rail-cats .rc[data-id="${id}"], .cats-mp .cat-mp[data-id="${id}"]`)?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' }); }
   if (a === 'suite') { const s = b.dataset.s === 'auto' ? null : Number(b.dataset.s); S.suiteForcee = s; rendre(); }
   if (a === 'mode-salle') { S.modeSalle = b.dataset.m; localStorage.setItem('caisse-mode', S.modeSalle); rendre(); }
   if (a === 'chercher-article') { S.rechercheOuverte = !S.rechercheOuverte; if (!S.rechercheOuverte) S.rechercheArticle = ''; rendre(); setTimeout(() => document.getElementById('recherche-article')?.focus(), 30); }
