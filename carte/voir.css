@@ -1,0 +1,68 @@
+/* Page client de La Carte (téléphone) et version papier A4. Thème du Bistrot : vert bouteille, crème, or, Georgia. */
+:root { --vert: #1f2a24; --creme: #f5efe4; --or: #c8a45c; --gris: #5a6660; --ligne: #ddd2c0; --carte: #fffdf8; --taille: 1; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--creme); color: var(--vert); font-family: -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
+.carte-client { max-width: 680px; margin: 0 auto; padding: 0 1.1rem calc(2rem + env(safe-area-inset-bottom)); }
+.chargement { text-align: center; color: var(--gris); padding: 4rem 0; }
+.absente { text-align: center; padding: 5rem 1rem; }
+.absente h1 { font-family: Georgia, serif; font-weight: 400; }
+.petit { font-size: .8rem; color: var(--gris); }
+
+.entete-carte { text-align: center; padding: 2.2rem 0 1.2rem; }
+.entete-carte h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: 2.3rem; margin: 0; letter-spacing: .01em; }
+.entete-carte .sous-titre { margin: .3rem 0 0; color: var(--or); text-transform: uppercase; letter-spacing: .2em; font-size: .78rem; font-weight: 600; }
+.entete-carte::after { content: ""; display: block; width: 56px; height: 2px; background: var(--or); margin: 1rem auto 0; }
+
+.sommaire { position: sticky; top: 0; z-index: 2; display: flex; gap: .4rem; overflow-x: auto; padding: .6rem 0; background: var(--creme); scrollbar-width: none; }
+.sommaire::-webkit-scrollbar { display: none; }
+.sommaire a { flex: none; text-decoration: none; color: var(--vert); border: 1.5px solid var(--ligne); background: var(--carte); border-radius: 99px; padding: .35rem .85rem; font-size: .9rem; font-weight: 600; }
+
+.rubrique { scroll-margin-top: 3.4rem; }
+.rubrique h2 { font-family: Georgia, serif; font-weight: 400; font-size: 1.45rem; margin: 1.6rem 0 .6rem; padding-bottom: .3rem; border-bottom: 1px solid var(--ligne); }
+.rubrique ul { list-style: none; margin: 0; padding: 0; }
+.plat { padding: .55rem 0; break-inside: avoid; }
+.ligne-plat { display: flex; align-items: baseline; gap: .4rem; }
+.ligne-plat .nom { font-weight: 650; font-size: 1.02rem; }
+.ligne-plat .points { flex: 1; border-bottom: 1px dotted #b9ad97; transform: translateY(-.25em); min-width: 1rem; }
+.ligne-plat .prix { font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ligne-plat .prix small { font-weight: 400; color: var(--gris); }
+.desc { margin: .15rem 0 0; color: var(--gris); font-size: .92rem; font-style: italic; line-height: 1.35; }
+.vin { margin: .12rem 0 0; font-size: .86rem; color: var(--vert); }
+.vin b { font-weight: 650; }
+.formats { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .2rem 1rem; margin: .15rem 0 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.formats small { font-weight: 400; color: var(--gris); }
+.origine, .allerg { margin: .12rem 0 0; font-size: .76rem; color: var(--gris); }
+.badge { display: inline-grid; place-items: center; width: 1.15em; height: 1.15em; border-radius: 50%; font-size: .75em; font-weight: 700; vertical-align: .1em; }
+.badge.fm { background: var(--vert); color: var(--or); }
+.badge.veg { background: #2e7d4f; color: #fff; }
+.mentions { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--ligne); font-size: .78rem; color: var(--gris); line-height: 1.4; }
+.mentions p { margin: .3rem 0; }
+.mentions .prix-nets { color: var(--vert); font-weight: 600; }
+.mentions .adresse { margin-top: .8rem; text-align: center; }
+.vide { text-align: center; color: var(--gris); }
+
+/* ---------- Version papier (A4) ---------- */
+.barre-papier { display: flex; justify-content: space-between; align-items: center; gap: 1rem; max-width: 210mm; margin: 1rem auto; padding: 0 .5rem; font-weight: 600; }
+.barre-papier button { font: inherit; font-weight: 700; background: var(--vert); color: var(--creme); border: 0; border-radius: 12px; padding: .7rem 1.2rem; cursor: pointer; }
+body.papier { background: #d9d2c4; }
+body.papier .carte-client { background: #fffdf8; width: 210mm; max-width: none; min-height: 297mm; padding: 14mm 15mm 10mm; margin: 0 auto 2rem;
+  box-shadow: 0 4px 24px rgba(0,0,0,.18); font-size: calc(11.5pt * var(--taille)); }
+body.papier .entete-carte { padding: 0 0 6mm; }
+body.papier .entete-carte h1 { font-size: 2.4em; }
+body.papier .entete-carte .sous-titre { font-size: .75em; }
+body.papier .rubriques { column-count: 2; column-gap: 10mm; }
+body.papier .rubrique h2 { font-size: 1.35em; margin: 0 0 .4em; break-after: avoid; }
+body.papier .rubrique { break-inside: avoid-column; margin-bottom: 1.2em; }
+body.papier .plat { padding: .3em 0; }
+body.papier .ligne-plat .nom { font-size: 1em; }
+body.papier .desc { font-size: .88em; }
+body.papier .origine, body.papier .allerg { font-size: .72em; }
+body.papier .vin { font-size: .82em; }
+body.papier .mentions { font-size: .7em; margin-top: 1em; padding-top: .6em; }
+@page { size: A4; margin: 0; }
+@media print {
+  .no-print { display: none !important; }
+  body.papier { background: #fff; }
+  body.papier .carte-client { box-shadow: none; margin: 0; }
+  .sommaire { display: none; }
+}

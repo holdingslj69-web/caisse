@@ -1,0 +1,118 @@
+/* La Carte (appli du gérant) — même thème que Ma Com' (variables de ../css/bistrot.css). Téléphone d'abord. */
+body.lacarte { font-size: 16px; }
+.lacarte main { max-width: 920px; margin: 0 auto; padding: 1rem 1rem calc(6rem + env(safe-area-inset-bottom)); }
+.lacarte h2 { margin: .4rem 0 .8rem; }
+.lacarte h3 { font-family: var(--b-titre); font-weight: 400; font-size: 1.2rem; margin: 0; }
+.lacarte .carte { background: var(--f-carte); border: 1px solid var(--f-ligne); border-radius: 14px; padding: 1rem; margin: .8rem 0; }
+.lacarte .carte h3 { margin-bottom: .6rem; }
+.lacarte .deux { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.lacarte .titre-ligne { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.lacarte .actions-tete { display: flex; gap: .4rem; flex-wrap: wrap; }
+.lacarte .aide { color: var(--f-gris); font-size: .92rem; line-height: 1.45; margin: .2rem 0 .8rem; }
+.lacarte .small { font-size: .82rem; }
+.lacarte .actions.gauche { justify-content: flex-start; }
+.lacarte label.case { display: flex; gap: .5rem; align-items: flex-start; font-size: .95rem; margin: .4rem 0; }
+.lacarte label.case input { width: auto; margin-top: .2rem; }
+.lacarte .lien { background: none; border: 0; padding: 0; font: inherit; color: var(--f-vert); text-decoration: underline; cursor: pointer; }
+
+/* En-tête : onglets sur iPad et ordinateur, barre en bas sur téléphone */
+.lacarte .topbar .onglets { display: flex; gap: .25rem; }
+.lacarte .topbar .onglets button { background: transparent; border: 1px solid transparent; color: var(--f-creme); font: inherit; font-weight: 600; padding: .45rem .8rem; border-radius: 99px; cursor: pointer; }
+.lacarte .topbar .onglets button.actif { background: var(--f-or); color: var(--f-vert); }
+.lacarte .barre-bas { display: none; }
+@media (max-width: 700px) {
+  .lacarte .topbar .onglets { display: none; }
+  .lacarte .barre-bas { display: grid; grid-template-columns: repeat(3, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--f-carte);
+    border-top: 1px solid var(--f-ligne); padding: .3rem .3rem calc(.3rem + env(safe-area-inset-bottom)); }
+  .lacarte .barre-bas button { background: none; border: 0; font: inherit; font-size: .76rem; color: var(--f-gris); display: grid; justify-items: center; gap: .1rem; padding: .3rem 0; cursor: pointer; }
+  .lacarte .barre-bas button i { font-style: normal; font-size: 1.3rem; line-height: 1.4rem; }
+  .lacarte .barre-bas button.actif { color: var(--f-vert); font-weight: 700; }
+  .lacarte .deux { grid-template-columns: 1fr; gap: 0; }
+  .lacarte .modale-fond { padding: 0; align-items: end; }
+  .lacarte .modale { border-radius: 18px 18px 0 0; max-height: 94vh; padding-bottom: calc(1.3rem + env(safe-area-inset-bottom)); }
+}
+.lacarte .modale .btn { white-space: normal; text-align: center; }
+
+/* Points à vérifier */
+.lacarte .alertes { background: var(--f-or-fond); border-color: #e3cf9f; }
+.lacarte .alertes summary { cursor: pointer; }
+.lacarte .alertes ul { margin: .6rem 0; padding-left: 1.1rem; display: grid; gap: .25rem; font-size: .92rem; }
+.lacarte .ok-carte { color: var(--f-ok); font-weight: 600; font-size: .92rem; }
+
+/* Rubriques et plats */
+.lacarte .rubrique-g { background: var(--f-carte); border: 1px solid var(--f-ligne); border-radius: 16px; padding: .8rem; margin: .9rem 0; }
+.lacarte .rubrique-g.masquee { opacity: .65; }
+.lacarte .tete-rub { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: 0 .2rem .5rem; border-bottom: 1px solid var(--f-ligne); }
+.lacarte .etiquette { font-family: var(--b-texte); font-size: .72rem; background: var(--f-papier); color: var(--f-gris); padding: .1rem .5rem; border-radius: 99px; vertical-align: middle; }
+.lacarte .outils-rub { display: flex; gap: .25rem; }
+.lacarte .icone { width: 2.3rem; height: 2.3rem; border-radius: 10px; border: 1.5px solid var(--f-ligne); background: var(--f-carte); color: var(--f-vert); font: inherit; font-weight: 700; cursor: pointer; }
+.lacarte .icone:disabled { opacity: .35; cursor: default; }
+.lacarte .liste-plats { display: grid; }
+.lacarte .plat-g { display: flex; justify-content: space-between; align-items: flex-start; gap: .8rem; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--f-papier);
+  padding: .65rem .2rem; font: inherit; color: var(--f-vert); cursor: pointer; }
+.lacarte .plat-g:hover { background: var(--f-creme); }
+.lacarte .plat-g.masque { opacity: .5; }
+.lacarte .plat-g .nom { font-weight: 650; }
+.lacarte .plat-g small { display: block; font-weight: 400; color: var(--f-gris); font-size: .84rem; margin-top: .1rem; }
+.lacarte .plat-g small.etat { font-size: .76rem; }
+.lacarte .plat-g .prix { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lacarte .pastille { display: inline-grid; place-items: center; width: 1.2rem; height: 1.2rem; border-radius: 50%; font-size: .7rem; font-weight: 700; margin-left: .25rem; vertical-align: .1rem; }
+.lacarte .pastille.fm { background: var(--f-vert); color: var(--f-or); }
+.lacarte .pastille.veg { background: var(--f-ok); color: #fff; }
+.lacarte .ajout { margin-top: .6rem; justify-self: start; }
+.lacarte .vide { color: var(--f-gris); font-size: .9rem; padding: .6rem .2rem; margin: 0; }
+
+/* Fiche d'un plat */
+.lacarte .form-plat textarea { resize: vertical; }
+.lacarte .prix-caisse { display: grid; align-content: center; background: var(--f-papier); border-radius: 12px; padding: .5rem .8rem; margin: .3rem 0; }
+.lacarte .prix-caisse span, .lacarte .prix-caisse small { font-size: .8rem; color: var(--f-gris); }
+.lacarte .allergenes { border: 1px solid var(--f-ligne); border-radius: 12px; padding: .5rem .7rem; margin: .6rem 0; }
+.lacarte .allergenes legend { font-weight: 600; padding: 0 .3rem; }
+.lacarte .grille-allerg { display: flex; flex-wrap: wrap; gap: .35rem; }
+.lacarte .puce-case { cursor: pointer; }
+.lacarte .puce-case input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.lacarte .puce-case span { display: inline-block; border: 1.5px solid var(--f-ligne); border-radius: 99px; padding: .35rem .7rem; font-size: .88rem; background: var(--f-carte); user-select: none; }
+.lacarte .puce-case input:checked + span { background: var(--f-vert); border-color: var(--f-vert); color: var(--f-creme); }
+.lacarte .puce-case input:focus-visible + span { outline: 3px solid var(--f-or); outline-offset: 2px; }
+.lacarte .ordre-plat { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; margin: .6rem 0; font-size: .92rem; }
+
+/* QR et papier */
+.lacarte .etat-pub { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.lacarte .etat-pub.en-ligne b { color: var(--f-ok); }
+.lacarte .etat-pub p { margin: .2rem 0 0; }
+.lacarte .deux-blocs { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+.lacarte .deux-blocs .carte { margin: 0; }
+@media (max-width: 760px) { .lacarte .deux-blocs { grid-template-columns: 1fr; } }
+.lacarte .qr svg { width: 180px; height: 180px; display: block; background: #fff; padding: 6px; border-radius: 10px; }
+.lacarte .lien-public { font-size: .8rem; word-break: break-all; color: var(--f-gris); }
+.lacarte .adresse-saisie { display: flex; align-items: center; gap: .3rem; }
+.lacarte .adresse-saisie small { color: var(--f-gris); white-space: nowrap; }
+
+/* Impression des QR (4 chevalets A6 sur une feuille A4) */
+#print { display: none; }
+@media print {
+  @page { size: A4; margin: 0; }
+  body.lacarte > *:not(#print) { display: none !important; }
+  body.lacarte { background: #fff; }
+  body.lacarte > #print { display: block !important; }
+  .feuille-qr { width: 210mm; height: 297mm; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+  .chevalet { border: 1px dashed #bbb; display: grid; place-items: center; align-content: center; gap: 3mm; text-align: center; font-family: Georgia, serif; color: #1f2a24; padding: 8mm; }
+  .chevalet svg { width: 70mm; height: 70mm; }
+  .ch-titre { font-size: 20pt; margin: 0; }
+  .ch-texte { font-size: 13pt; margin: 0; }
+  .ch-petit { font-family: sans-serif; font-size: 8pt; color: #5a6660; margin: 0; }
+}
+
+/* Fiche : ce qui ne concerne qu'un genre de rubrique */
+.lacarte .form-plat:not([data-genre="vins"]) .seul-vins,
+.lacarte .form-plat[data-genre="cuisine"] .seul-boire,
+.lacarte .form-plat:not([data-genre="cuisine"]) .seul-cuisine { display: none; }
+.lacarte .bloc-vin { border: 1px solid var(--f-ligne); border-radius: 12px; padding: .5rem .7rem; margin: .6rem 0; background: var(--f-creme); }
+.lacarte .bloc-vin legend { font-weight: 600; padding: 0 .3rem; }
+.lacarte .apercu-denomination { margin: -.2rem 0 .4rem; color: var(--f-vert); }
+.lacarte .format { display: grid; grid-template-columns: 6.5rem 1fr 2.3rem; gap: .4rem; align-items: center; margin: .35rem 0; }
+.lacarte .format [data-f="prix"]:not([hidden]) { grid-column: 2; }
+.lacarte .format select + [data-f="prix"]:not([hidden]) { grid-column: 2; grid-row: 2; }
+.lacarte .format button { grid-column: 3; grid-row: 1; }
+.lacarte .format input, .lacarte .format select { margin: 0; min-width: 0; }
+.lacarte .plat-g .prix small { display: inline; font-weight: 400; font-size: .78rem; }

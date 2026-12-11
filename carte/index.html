@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>La Carte</title>
+  <meta name="theme-color" content="#1f2a24">
+  <meta name="robots" content="noindex">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="La Carte">
+  <link rel="stylesheet" href="../css/commun.css">
+  <link rel="stylesheet" href="../css/bistrot.css">
+  <link rel="stylesheet" href="carte.css">
+</head>
+<body class="lacarte">
+  <!-- ===================== Connexion (même compte que la caisse et Schedule) ===================== -->
+  <section id="ecran-login" class="centre" hidden>
+    <form class="carte-msg" id="form-login">
+      <div class="logo">L</div>
+      <h1>La Carte</h1>
+      <p class="muted">Même compte que la caisse et Schedule.</p>
+      <label>E-mail du gérant ou identifiant<input name="identifiant" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
+      <label>Mot de passe<input type="password" name="password" autocomplete="current-password" required></label>
+      <button class="btn primary grand">Se connecter</button>
+      <p class="erreur" id="login-erreur" role="alert"></p>
+      <button type="button" class="btn ghost" id="btn-sortir" hidden>Changer de compte</button>
+    </form>
+  </section>
+
+  <section id="ecran-chargement" class="centre"><div class="spinner" aria-label="Chargement"></div></section>
+
+  <!-- ===================== Appli ===================== -->
+  <section id="ecran-app" hidden>
+    <header class="topbar">
+      <div class="brand" id="logo-applis"><span class="logo sm">L</span><div><strong>La Carte</strong><small>QR code et papier</small></div></div>
+      <nav class="onglets" aria-label="Rubriques">
+        <button data-vue="carte" class="actif">Ma carte</button>
+        <button data-vue="partager">QR et papier</button>
+        <button data-vue="reglages">Réglages</button>
+      </nav>
+    </header>
+    <main>
+      <div class="vue" id="vue-carte"></div>
+      <div class="vue" id="vue-partager" hidden></div>
+      <div class="vue" id="vue-reglages" hidden></div>
+    </main>
+    <nav class="barre-bas" aria-label="Rubriques">
+      <button data-vue="carte" class="actif"><i>☰</i>Ma carte</button>
+      <button data-vue="partager"><i>▣</i>QR et papier</button>
+      <button data-vue="reglages"><i>⚙︎</i>Réglages</button>
+    </nav>
+  </section>
+
+  <div id="print" aria-hidden="true"></div>
+  <div id="toast" role="status"></div>
+  <script src="../js/vendor/qrcode.js"></script>
+  <script type="module" src="carte.js"></script>
+</body>
+</html>

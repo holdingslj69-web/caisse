@@ -1,0 +1,58 @@
+// Page client de La Carte : ouverte par le QR code posé sur les tables (aucun compte, aucun cookie, aucun suivi).
+// ?c=<lien>  : carte publiée de l'établissement
+// ?apercu=1  : aperçu du gérant connecté (même avant publication)
+// &papier=1  : version papier A4, ajustée sur une page, puis impression
+import { CONFIG } from '../js/config.js';
+import { htmlCarte, echap } from './commun.js';
+
+const q = new URLSearchParams(location.search);
+const papier = q.get('papier') === '1';
+const zone = document.getElementById('carte');
+
+async function lire() {
+  if (q.get('apercu') === '1') {
+    const { sb } = await import('../js/outils.js');
+    const { data, error } = await sb.rpc('carte_apercu');
+    if (error) throw new Error(error.message);
+    return data;
+  }
+  const lien = (q.get('c') || '').trim();
+  if (!lien) return null;
+  const r = await fetch(`${CONFIG.supabaseUrl}/rest/v1/rpc/carte_publique`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: CONFIG.supabaseKey, Authorization: `Bearer ${CONFIG.supabaseKey}` },
+    body: JSON.stringify({ p_lien: lien }),
+  });
+  if (!r.ok) throw new Error('indisponible');
+  return r.json();
+}
+
+// Version papier : réduit le texte jusqu'à tenir sur une page A4 (sans descendre sous 70 %)
+function ajusterPapier() {
+  const hautMax = zone.getBoundingClientRect().width * 297 / 210;
+  zone.style.minHeight = '0';   // mesurer le contenu réel, pas la hauteur minimale de la feuille
+  for (let t = 1; t >= 0.7; t -= 0.025) {
+    zone.style.setProperty('--taille', t.toFixed(3));
+    if (zone.scrollHeight <= hautMax - 2) break;
+  }
+  zone.style.minHeight = '';
+}
+
+try {
+  const c = await lire();
+  if (!c) {
+    zone.innerHTML = '<div class="absente"><h1>Carte indisponible</h1><p>Cette carte n\'est pas en ligne pour le moment. Demandez-la à notre équipe, avec plaisir !</p></div>';
+  } else {
+    document.title = `${c.titre} · La carte`;
+    document.body.classList.toggle('papier', papier);
+    zone.innerHTML = htmlCarte(c, { papier });
+    if (papier) {
+      zone.insertAdjacentHTML('beforebegin', `<div class="barre-papier no-print"><span>Version papier · format A4</span><button onclick="print()">🖨 Imprimer</button></div>`);
+      await document.fonts?.ready;
+      ajusterPapier();
+      if (q.get('imprimer') === '1') setTimeout(() => print(), 300);
+    }
+  }
+} catch (e) {
+  zone.innerHTML = `<div class="absente"><h1>Pas de connexion</h1><p>La carte n'a pas pu se charger. Demandez-la à notre équipe, avec plaisir !</p><p class="petit">${echap(e.message === 'indisponible' ? '' : e.message)}</p></div>`;
+}

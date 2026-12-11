@@ -100,7 +100,7 @@ body.macom { font-size: 16px; }
 
 @media print {
   body.macom > *:not(#impression) { display: none !important; }
-  #impression { display: block !important; text-align: center; font-family: Georgia, serif; padding-top: 2cm; }
+  body.macom > #impression { display: block !important; text-align: center; font-family: Georgia, serif; padding-top: 2cm; }
   #impression svg { width: 9cm; height: 9cm; }
 }
 #impression { display: none; }

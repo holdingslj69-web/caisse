@@ -3,6 +3,7 @@
 // L'appareil est autorisé une fois par le gérant ; chaque serveur s'identifie avec son code (le même que la pointeuse).
 import { CONFIG } from './config.js';
 import { rpc, eur, nb2, arrondi, heure, esc, html, brut, toast, modale, demander, confirmer, MODES, enregistrerSW } from './outils.js';
+import { ALLERGENES, denominationVin, detailsVin } from '../carte/commun.js';
 import { ic } from './icones.js';
 import { payerAuTerminal } from './paiement.js';
 import { menuParLogo } from './applis.js';
@@ -34,6 +35,7 @@ const S = {
   prets: [],           // bons marqués « prêts » sur l'écran cuisine, à servir
   jour: null,          // écran « Aujourd'hui » : caisse ouverte ?, fond, connectés, chiffres (base v12)
   photos: {},          // photos des plats { id article: data URL } (script caisse_photos.sql)
+  fiches: {},          // fiches descriptives { id article: fiche } (appli La Carte, script carte_v1.sql) — facultatif
   mob: 'commandes',    // téléphone : onglet de la barre basse (salle, commandes, caisse, plus)
   filtreTel: 'toutes', // téléphone : filtre des tables
   horsLigne: !navigator.onLine,
@@ -91,6 +93,7 @@ async function demarrer() {
   S.init.salles ||= []; S.init.decors ||= []; S.init.options ||= [];
   try { const p = await rpc('caisse_postes', { p_token: S.jeton }); if (p?.length) S.postes = p; } catch {}  // base pas encore en v11 : Cuisine et Bar
   chargerPhotos();
+  chargerFiches();
   if (!ongletsSalles().some(o => o.id === S.salle)) S.salle = ongletsSalles()[0]?.id || null;
   if (S.op) { S.vue = 'salle'; await chargerDroits(); await rafraichir(); } else { S.vue = 'equipe'; rendre(); }
 }
@@ -103,10 +106,15 @@ async function chargerStockArticles() {
 async function chargerPhotos() {
   try { S.photos = (await rpc('caisse_photos', { p_token: S.jeton })) || {}; if (S.vue === 'salle' || S.vue === 'commande') rendre(); } catch { S.photos = {}; }
 }
+// Fiches descriptives des produits (appui long sur une touche) : viennent de l'appli La Carte ; sans elle, la fiche montre l'essentiel
+async function chargerFiches() {
+  try { S.fiches = (await rpc('carte_fiches_caisse', { p_token: S.jeton })) || {}; } catch { S.fiches = {}; }
+}
 async function rechargerCarte() {
   try { const init = await rpc('caisse_init', { p_token: S.jeton }); if (init) { Object.assign(S.init, { categories: init.categories, articles: init.articles }); } } catch {}
   await chargerStockArticles();
   await chargerPhotos();
+  await chargerFiches();
 }
 
 // État du jour (base v12) ; sans le script v12, rien ne s'affiche et la caisse marche comme avant
@@ -2817,6 +2825,65 @@ const finBalayage = async () => {
 app.addEventListener('pointerup', finBalayage);
 app.addEventListener('pointercancel', () => { if (balaye) { balaye.ligne.style.transform = ''; balaye.ligne.classList.remove('balayage', 'pret'); balaye = null; } });
 
+// ------------------------------------------------------------------ Appui long sur la touche d'un produit : sa fiche descriptive
+// (clic droit à la souris). Le toucher simple ajoute toujours le produit, comme avant.
+let appuiArt = null, ignorerClicArt = false, dernierPointeur = 'touch';
+app.addEventListener('pointerdown', e => {
+  dernierPointeur = e.pointerType; ignorerClicArt = false;
+  const t = e.target.closest('.tuile[data-a="art"]'); if (!t || e.button > 0) return;
+  appuiArt = { x0: e.clientX, y0: e.clientY, minuteur: setTimeout(() => {
+    appuiArt = null; ignorerClicArt = true;
+    if (navigator.vibrate) navigator.vibrate(25);
+    ficheDescriptive(t.dataset.id);
+  }, 500) };
+});
+app.addEventListener('pointermove', e => { if (appuiArt && Math.hypot(e.clientX - appuiArt.x0, e.clientY - appuiArt.y0) > 10) finAppuiArt(); });
+app.addEventListener('pointerup', () => finAppuiArt());
+app.addEventListener('pointercancel', () => finAppuiArt());
+function finAppuiArt() { if (appuiArt) { clearTimeout(appuiArt.minuteur); appuiArt = null; } }
+// Le doigt se lève sur la fiche qui vient de s'ouvrir : ce « clic » ne doit ni la fermer, ni ajouter le produit
+document.addEventListener('click', e => { if (ignorerClicArt) { ignorerClicArt = false; e.stopPropagation(); e.preventDefault(); } }, true);
+app.addEventListener('contextmenu', e => {
+  const t = e.target.closest('.tuile[data-a="art"]'); if (!t) return;
+  e.preventDefault();
+  // Souris (clic droit) ou appui long reconnu par le navigateur (Android) : même fiche, une seule fois
+  if (!document.querySelector('.fiche-produit')) { finAppuiArt(); ignorerClicArt = dernierPointeur !== 'mouse'; ficheDescriptive(t.dataset.id); }
+});
+
+function ficheDescriptive(id) {
+  const a = S.init.articles.find(x => x.id === id); if (!a) return;
+  const k = S.init.categories.find(c => c.id === a.categorie);
+  const f = S.fiches?.[id];
+  const formats = f?.formats?.filter(x => x.prix !== null || x.detail) || [];
+  const den = f ? denominationVin(f.vin) : '', det = f ? detailsVin(f.vin) : [];
+  const allerg = f?.allergenes?.length
+    ? html`<div class="fp-allerg">${f.allergenes.map(x => html`<span>${ALLERGENES[x] || x}</span>`)}</div>`
+    : f?.allergenes_verifies ? html`<p class="fp-ok">Aucun des 14 allergènes majeurs.</p>`
+    : html`<p class="fp-alerte">⚠ Allergènes non renseignés : vérifier en cuisine avant de répondre au client.</p>`;
+  const st = S.stockArt?.[id];
+  const peutAjouter = S.cmd && S.vue === 'commande' && !(st && st.bloquer && st.reste <= 0);
+  const m = modale(html`
+    <div class="fiche-produit">
+      <p class="fp-rubrique">${f?.rubrique || k?.nom || ''}</p>
+      <h3>${f?.nom || a.nom}</h3>
+      ${f && f.nom !== a.nom ? html`<p class="fp-touche">Touche de caisse : ${a.nom}</p>` : ''}
+      ${den || det.length ? html`<p class="fp-vin">${den ? html`<b>${den}</b>` : ''}${den && det.length ? ' · ' : ''}${det.join(' · ')}</p>` : ''}
+      <div class="fp-prix">${formats.length > 1
+        ? formats.map(x => html`<span class="${x.caisse_article_id === id ? 'ici' : ''}"><small>${x.detail}</small> ${x.prix === null ? '—' : eur(x.prix)}</span>`)
+        : html`<span class="ici">${formats[0]?.detail ? html`<small>${formats[0].detail}</small> ` : ''}${eur(a.prix)}</span>`}</div>
+      ${f?.description ? html`<p class="fp-desc">${f.description}</p>` : ''}
+      ${f ? html`<h4>Allergènes</h4>${allerg}` : ''}
+      ${f?.origine ? html`<p><b>Origine :</b> ${f.origine}</p>` : ''}
+      ${f?.fait_maison || f?.vegetarien ? html`<p class="fp-badges">${f.fait_maison ? html`<span>⌂ Fait maison</span>` : ''}${f.vegetarien ? html`<span>V Végétarien</span>` : ''}</p>` : ''}
+      ${f?.note_equipe ? html`<div class="fp-equipe"><b>Pour l'équipe</b><p>${f.note_equipe}</p></div>` : ''}
+      ${f && !f.visible ? html`<p class="fp-note">Ce produit n'apparaît pas sur la carte des clients.</p>` : ''}
+      ${!f ? html`<p class="fp-note">Pas encore de fiche pour ce produit. Le gérant la complète dans l'appli « La Carte » (description, allergènes, origine, appellation des vins…).</p>` : ''}
+      ${st ? html`<p class="fp-note">Stock : ${st.reste <= 0 ? 'épuisé' : `reste ${st.reste}`}</p>` : ''}
+    </div>
+    <div class="actions"><button class="btn" data-fermer>Fermer</button>${peutAjouter ? html`<button class="btn primary" data-ajouter>＋ Ajouter</button>` : ''}</div>`);
+  m.querySelector('[data-ajouter]')?.addEventListener('click', () => { m.fermer(); ajouterArticle(id); });
+}
+
 // ------------------------------------------------------------------ Appui long + glisser : déplacer ou réunir des tables
 let glisse = null, ignorerClic = false;
 app.addEventListener('pointerdown', e => {
@@ -3008,6 +3075,7 @@ app.addEventListener('scroll', e => {
 app.addEventListener('click', async e => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
   if ((ignorerClic || ignorerClicSalle) && ['table', 'ouvrir-cmd'].includes(b.dataset.a)) return;
+  if (ignorerClicArt && b.dataset.a === 'art') { ignorerClicArt = false; return; }
   if (ignorerClicLigne && ['ligne', 'attente', 'qte-moins', 'qte-plus'].includes(b.dataset.a)) return;
   agir(b.dataset.a, b);
 });
