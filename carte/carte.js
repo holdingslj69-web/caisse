@@ -5,7 +5,7 @@
 import { CONFIG } from '../js/config.js';
 import { sb, rpc, traduire } from '../js/outils.js';
 import { brancherMenuApplis } from '../js/applis.js';
-import { ALLERGENES, CATEGORIES_VIN, COULEURS_VIN, STYLES, picto, echap, prixTexte, sembleViande, denominationVin, periodeTexte } from './commun.js';
+import { ALLERGENES, CATEGORIES_VIN, COULEURS_VIN, STYLES, POLICES, LIGNES_TYPO, picto, echap, prixTexte, sembleViande, denominationVin, periodeTexte } from './commun.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -330,11 +330,16 @@ function editerPlat(p) {
         <button type="button" class="btn" data-ajout-format>＋ Autre contenance</button>
       </div>
 
-      <fieldset class="allergenes"><legend>Allergènes présents</legend>
+      <p class="small seul-vins sulfites-office">🍷 « Contient des sulfites » est écrit d'office sous chaque vin : rien à cocher.</p>
+      <details class="seul-boissons boire-contient"><summary>Indiquer ce que contient cette boisson <small class="muted">(facultatif)</small></summary>
+        <p class="small muted">Les allergènes ne concernent que la nourriture. Exceptions à connaître : la bière contient du <b>gluten</b> (orge, blé), un sirop d'orgeat des <b>fruits à coque</b>, un cocktail au lait du <b>lait</b>. Coché ici, c'est écrit en toutes lettres sous la boisson.</p>
+        <div class="grille-allerg">${['gluten', 'lait', 'fruits_a_coque', 'oeufs', 'sulfites', 'celeri'].map(k =>
+          `<label class="puce-case"><input type="checkbox" name="boire_allerg" value="${k}" ${p.allergenes?.includes(k) ? 'checked' : ''}><span>${picto(k, ALLERGENES[k])}${ALLERGENES[k]}</span></label>`).join('')}</div>
+      </details>
+      <fieldset class="allergenes seul-cuisine"><legend>Allergènes présents</legend>
         <div class="grille-allerg">${Object.entries(ALLERGENES).map(([k, t]) =>
           `<label class="puce-case"><input type="checkbox" name="allerg" value="${k}" ${p.allergenes?.includes(k) ? 'checked' : ''}><span>${picto(k, t)}${t}</span></label>`).join('')}</div>
         <label class="case"><input type="checkbox" name="aucun" ${p.allergenes_verifies ? 'checked' : ''}> Vérifié : aucun des 14 allergènes</label>
-        <p class="small muted seul-boire">Vin et la plupart des bières : coche « Sulfites » (plus de 10 mg/l).</p>
       </fieldset>
       <div class="seul-cuisine">
         <label>Origine de la viande <small class="muted">(bœuf, porc, volaille, agneau)</small><input name="origine" maxlength="80" value="${echap(p.origine || '')}" placeholder="Ex. : bœuf né, élevé et abattu en France"></label>
@@ -383,17 +388,28 @@ function editerPlat(p) {
   const lirePrix = t => { t = String(t || '').trim().replace(/\s|€/g, '').replace(',', '.'); if (!t) return null; if (!/^\d+(\.\d{1,2})?$/.test(t)) throw new Error('Prix : écris un nombre, par exemple 12,50'); return Number(t); };
   f.addEventListener('submit', async e => {
     e.preventDefault();
-    const allergenes = [...f.querySelectorAll('[name=allerg]:checked')].map(c => c.value);
     const g = f.dataset.genre;
+    // Allergènes : nourriture seulement ; vins : sulfites d'office (rien d'enregistré) ; boissons : ce qui est indiqué, facultatif
+    const allergenes = g === 'cuisine' ? [...f.querySelectorAll('[name=allerg]:checked')].map(c => c.value)
+      : g === 'boissons' ? [...f.querySelectorAll('[name=boire_allerg]:checked')].map(c => c.value) : [];
     const val = {
       nom: f.nom.value.trim(), description: f.description.value.trim(), detail: f.detail.value.trim(),
-      rubrique_id: f.rubrique_id.value, allergenes, allergenes_verifies: !allergenes.length && f.aucun.checked,
+      rubrique_id: f.rubrique_id.value, allergenes, allergenes_verifies: g === 'cuisine' && !allergenes.length && f.aucun.checked,
       origine: g === 'cuisine' ? f.origine.value.trim() : '', fait_maison: g === 'cuisine' && f.fait_maison.checked, vegetarien: g === 'cuisine' && f.vegetarien.checked,
       note_equipe: f.note_equipe.value.trim(), vin: {}, formats: [],
     };
     try {
       if (!viaCaisse) val.prix = lirePrix(f.prix.value);
       if (g === 'vins') {
+        // Mentions obligatoires d'un vin sur une carte : dénomination (catégorie + appellation), contenance, prix
+        const cat = f.vin_categorie.value, app = f.vin_appellation.value.trim();
+        const manque = [];
+        if (!cat) manque.push('la catégorie (AOC, IGP, Vin de France…)');
+        else if (['aop', 'igp', 'autre'].includes(cat) && !app) manque.push(cat === 'autre' ? 'le pays ou l\'appellation' : cat === 'igp' ? 'le nom de l\'IGP' : 'le nom de l\'appellation');
+        if (!f.detail.value.trim()) manque.push('la contenance (12 cl, 75 cl…)');
+        if (!viaCaisse && val.prix === null) manque.push('le prix');
+        f.querySelectorAll('.format').forEach(el => { if (!el.querySelector('[data-f=detail]').value.trim()) manque.push('la contenance de chaque autre format'); });
+        if (manque.length) throw new Error(`Pour un vin, la loi impose sur la carte : ${[...new Set(manque)].join(', ')}.`);
         const deg = f.vin_degre.value.trim().replace(',', '.');
         if (deg && !/^\d{1,2}(\.\d{1,2})?$/.test(deg)) throw new Error('Degré : écris un nombre, par exemple 12,5');
         if (f.vin_millesime.value && !/^(19|20)\d{2}$/.test(f.vin_millesime.value)) throw new Error('Millésime : une année, par exemple 2022');
@@ -475,6 +491,8 @@ $('#vue-partager').addEventListener('click', async e => {
   try {
     switch (b.dataset.a) {
       case 'publier': {
+        const vinsKO = alertes().filter(x => genreDe(x.p) === 'vins');
+        if (!R.publiee && vinsKO.length) return toast(`${vinsKO.length} vin${vinsKO.length > 1 ? 's' : ''} sans les mentions obligatoires (catégorie, appellation, contenance) : complète-les dans « Ma carte » avant la mise en ligne.`, true);
         if (!R.publiee && alertes().length && !await confirmer(`Il reste ${alertes().length} point(s) à vérifier dans « Ma carte » (prix, allergènes ou origine des viandes). Mettre en ligne quand même ?`, 'Mettre en ligne')) return;
         R = await ecrire(sb.from('carte_reglages').update({ publiee: !R.publiee }).eq('owner_id', R.owner_id).select().single());
         toast(R.publiee ? 'La carte est en ligne' : 'La carte n\'est plus en ligne'); return rendre();
@@ -509,7 +527,15 @@ function vueReglages() {
       <p class="small muted">Lettres minuscules, chiffres et tirets. Attention : la changer rend les QR déjà imprimés inutilisables.</p>
       <div class="actions"><button class="btn primary">Enregistrer</button></div>
     </form>
+    <div class="carte">
+      <h3>Mise en forme du texte</h3>
+      <p class="small muted">Police, taille, couleur, italique, gras… pour chaque sorte de ligne (nom des plats, prix, descriptions…).
+        S'applique à toutes tes cartes, principale et spéciales, sur téléphone et sur papier.</p>
+      <p class="small">${Object.keys(R.typo || {}).length ? '✓ Réglages personnalisés en place.' : 'Pour l\'instant : le texte du style choisi.'}</p>
+      <button class="btn primary" id="btn-typo">Régler le texte</button>
+    </div>
     <button class="btn ghost" id="btn-deconnexion">Me déconnecter</button>`;
+  $('#btn-typo').addEventListener('click', reglerTexte);
   $('#form-reglages').addEventListener('submit', async e => {
     e.preventDefault();
     const f = e.target;
@@ -666,13 +692,18 @@ const platVide = (x = {}) => ({ nom: String(x.nom || '').slice(0, 60), descripti
   prix: x.prix === null || x.prix === undefined || x.prix === '' || isNaN(Number(x.prix)) ? null : Math.round(Number(x.prix) * 100) / 100,
   detail: String(x.detail || '').slice(0, 40), allergenes: Array.isArray(x.allergenes) ? x.allergenes.filter(a => a in ALLERGENES) : [],
   allergenes_verifies: !!x.allergenes_verifies, fait_maison: !!x.fait_maison, vegetarien: !!x.vegetarien, origine: String(x.origine || '').slice(0, 80),
-  vin: {}, formats: [] });
+  vin: x.vin && typeof x.vin === 'object' ? Object.fromEntries(['categorie', 'appellation', 'domaine', 'cuvee', 'millesime', 'couleur', 'cepages', 'region']
+    .filter(k => x.vin[k]).map(k => [k, String(x.vin[k]).slice(0, 80)])) : {}, formats: [] });
 const normaliser = rubs => (Array.isArray(rubs) ? rubs : []).slice(0, 20).map(r => ({ nom: String(r.nom || 'Rubrique').slice(0, 40), genre: ['vins', 'boissons'].includes(r.genre) ? r.genre : 'cuisine',
   plats: (Array.isArray(r.plats) ? r.plats : []).slice(0, 20).map(platVide).filter(p => p.nom) }));
 function alertesSpeciale(sp) {
   const a = [], formule = sp.formule?.prix;
   for (const r of sp.rubriques || []) for (const p of r.plats || []) {
     const cuisine = !r.genre || r.genre === 'cuisine';
+    if (r.genre === 'vins') {
+      if (!denominationVin(p.vin)) a.push(`${p.nom} : catégorie et appellation du vin obligatoires`);
+      if (!p.detail) a.push(`${p.nom} : contenance obligatoire (12 cl, 75 cl…)`);
+    }
     if ((p.prix === null || p.prix === undefined) && !formule) a.push(`${p.nom} : prix manquant (ou prix de la formule)`);
     if (cuisine && !p.allergenes?.length && !p.allergenes_verifies) a.push(`${p.nom} : allergènes à renseigner`);
     if (cuisine && sembleViande(`${p.nom} ${p.description}`) && !p.origine && !R.mention_viandes) a.push(`${p.nom} : origine de la viande à indiquer`);
@@ -813,18 +844,27 @@ function editerSpeciale(sp0) {
   const rendreRubs = () => {
     m.el.querySelector('[data-rubs]').innerHTML = sp.rubriques.map((r, i) => `<div class="ed-rub" data-r="${i}">
       <div class="tete"><input data-champ="rnom" maxlength="40" value="${echap(r.nom)}" aria-label="Nom de la rubrique">
+        <select data-genre-rub aria-label="Genre de la rubrique">${Object.entries({ cuisine: 'Cuisine', vins: 'Vins', boissons: 'Boissons' }).map(([k, t]) => `<option value="${k}" ${r.genre === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
         <button type="button" class="icone" data-r-haut ${i ? '' : 'disabled'} aria-label="Monter">↑</button>
         <button type="button" class="icone" data-r-suppr aria-label="Supprimer la rubrique">✕</button></div>
       ${r.plats.map((p, j) => {
         const cuis = r.genre === 'cuisine';
         const manque = [(p.prix === null && !sp.formule.prix) ? 'prix' : '', (cuis && !p.allergenes.length && !p.allergenes_verifies) ? 'allergènes' : '',
+          r.genre === 'vins' && !denominationVin(p.vin) ? 'catégorie et appellation' : '', r.genre === 'vins' && !p.detail ? 'contenance' : '',
           (cuis && sembleViande(`${p.nom} ${p.description}`) && !p.origine && !R.mention_viandes) ? 'origine de la viande' : ''].filter(Boolean);
         return `<div class="ed-plat" data-p="${j}">
         <div class="ligne1"><input data-champ="nom" maxlength="60" value="${echap(p.nom)}" placeholder="Nom du plat" aria-label="Nom du plat">
           <input data-champ="prix" inputmode="decimal" value="${p.prix ?? ''}" placeholder="${sp.formule.prix ? 'formule' : 'Prix €'}" aria-label="Prix TTC">
           <button type="button" class="icone" data-p-suppr aria-label="Retirer le plat">✕</button></div>
         <input data-champ="description" maxlength="200" value="${echap(p.description)}" placeholder="Description (facultatif)" aria-label="Description">
-        <details><summary>Allergènes : ${p.allergenes.length ? p.allergenes.map(a => ALLERGENES[a]).join(', ') : p.allergenes_verifies ? 'aucun (vérifié)' : cuis ? '<span class="manque">à renseigner</span>' : r.genre === 'vins' ? 'sulfites (affichés d\'office)' : 'rien à cocher'}
+        ${r.genre === 'vins' ? `<div class="vin-sp">
+          <select data-champ="vin_categorie" aria-label="Catégorie du vin"><option value="">Catégorie (obligatoire)</option>${Object.entries(CATEGORIES_VIN).map(([k, t]) => `<option value="${k}" ${p.vin.categorie === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
+          <input data-champ="vin_appellation" maxlength="80" value="${echap(p.vin.appellation || '')}" placeholder="Appellation (Morgon, Pays d'Oc…)" aria-label="Appellation" ${['vdf', 'ue'].includes(p.vin.categorie) ? 'disabled' : ''}>
+          <input data-champ="detail" maxlength="40" value="${echap(p.detail)}" placeholder="Contenance (obligatoire)" aria-label="Contenance">
+          <input data-champ="vin_domaine" maxlength="80" value="${echap(p.vin.domaine || '')}" placeholder="Domaine (facultatif)" aria-label="Domaine">
+          <input data-champ="vin_millesime" maxlength="4" inputmode="numeric" value="${echap(p.vin.millesime || '')}" placeholder="Millésime" aria-label="Millésime">
+          <p class="small muted">${denominationVin(p.vin) ? `Sur la carte : <b>${echap(denominationVin(p.vin))}</b> · ` : ''}« Contient des sulfites » est écrit d'office.</p></div>` : ''}
+        <details ${cuis ? '' : 'hidden'}><summary>Allergènes : ${p.allergenes.length ? p.allergenes.map(a => ALLERGENES[a]).join(', ') : p.allergenes_verifies ? 'aucun (vérifié)' : '<span class="manque">à renseigner</span>'}
           · ${p.fait_maison ? 'fait maison' : ''}${p.vegetarien ? ' végétarien' : ''}${p.origine ? ' · ' + echap(p.origine) : ''}</summary>
           <div class="grille-allerg">${Object.entries(ALLERGENES).map(([k, t]) => `<label class="puce-case"><input type="checkbox" data-allerg="${k}" ${p.allergenes.includes(k) ? 'checked' : ''}><span>${picto(k, t)}${t}</span></label>`).join('')}</div>
           <div class="options"><label><input type="checkbox" data-champ="allergenes_verifies" ${p.allergenes_verifies ? 'checked' : ''}> Aucun des 14 (vérifié)</label>
@@ -848,7 +888,8 @@ function editerSpeciale(sp0) {
     if (c === 'rnom') { r.nom = e.target.value; return; }
     const p = r.plats[e.target.closest('[data-p]').dataset.p];
     if (c === 'prix') { try { p.prix = lirePrix(e.target.value); err.textContent = ''; } catch (ex) { err.textContent = ex.message; } return; }
-    if (['nom', 'description', 'origine'].includes(c)) p[c] = e.target.value;
+    if (['nom', 'description', 'origine', 'detail'].includes(c)) p[c] = e.target.value;
+    if (c.startsWith('vin_')) { p.vin = { ...p.vin, [c.slice(4)]: e.target.value.trim() }; if (!p.vin[c.slice(4)]) delete p.vin[c.slice(4)]; }
   });
   zr.addEventListener('change', e => {
     const el = e.target, pl = el.closest('[data-p]'); if (!pl) return;
@@ -856,7 +897,8 @@ function editerSpeciale(sp0) {
     modifie = true;
     if (el.dataset.allerg) { p.allergenes = el.checked ? [...new Set([...p.allergenes, el.dataset.allerg])] : p.allergenes.filter(a => a !== el.dataset.allerg); if (el.checked) p.allergenes_verifies = false; }
     else if (['allergenes_verifies', 'fait_maison', 'vegetarien'].includes(el.dataset.champ)) { p[el.dataset.champ] = el.checked; if (el.dataset.champ === 'allergenes_verifies' && el.checked) p.allergenes = []; }
-    else return;
+    else if (el.dataset.champ === 'vin_categorie') { p.vin = { ...p.vin, categorie: el.value }; if (['vdf', 'ue'].includes(el.value)) delete p.vin.appellation; }
+    else if (!['vin_appellation', 'detail', 'vin_domaine', 'vin_millesime'].includes(el.dataset.champ)) return;
     const ouvert = [...zr.querySelectorAll('details')].map(d => d.open);
     rendreRubs(); zr.querySelectorAll('details').forEach((d, i) => d.open = ouvert[i]);
   });
@@ -869,6 +911,10 @@ function editerSpeciale(sp0) {
     if (e.target.closest('[data-r-haut]') && i) { [sp.rubriques[i - 1], sp.rubriques[i]] = [sp.rubriques[i], sp.rubriques[i - 1]]; modifie = true; rendreRubs(); }
   });
   m.el.querySelector('[data-ajout-rub]').addEventListener('click', () => { sp.rubriques.push({ nom: 'Nouvelle rubrique', genre: 'cuisine', plats: [] }); modifie = true; rendreRubs(); });
+  zr.addEventListener('change', e => {
+    if (e.target.dataset.genreRub === undefined) return;
+    sp.rubriques[e.target.closest('[data-r]').dataset.r].genre = e.target.value; modifie = true; rendreRubs();
+  });
   m.el.querySelector('.styles').addEventListener('click', e => {
     const b = e.target.closest('[data-style]'); if (!b) return;
     style = b.dataset.style; modifie = true; m.el.querySelectorAll('[data-style]').forEach(x => x.classList.toggle('actif', x === b));
@@ -903,6 +949,8 @@ function editerSpeciale(sp0) {
     err.textContent = '';
     try {
       if (!sp.publiee) {
+        const vinsKO = alertesSpeciale(sp).filter(t => /vin obligatoires|contenance obligatoire/.test(t));
+        if (vinsKO.length) return err.textContent = `Avant la mise en ligne, complète les vins : ${vinsKO.join(' ; ')}.`;
         const al = alertesSpeciale(sp);
         if (al.length && !await confirmer(`Il reste ${al.length} point(s) à compléter :<br><small>${al.slice(0, 6).map(echap).join('<br>')}${al.length > 6 ? '<br>…' : ''}</small><br>Mettre en ligne quand même ?`, 'Mettre en ligne')) return;
       }
@@ -1164,6 +1212,72 @@ function propositionsSpeciale(m, lu) {
       m.fermer(); await charger(); allerA('speciales'); editerSpeciale(speciales.find(x => x.id === sp.id) || sp);
       toast('Carte créée : relis-la et coche les allergènes de chaque plat');
     } catch (ex) { err.textContent = ex.message; b.disabled = false; }
+  });
+}
+
+// ====================================================================== Réglages du texte (toutes les cartes)
+function reglerTexte() {
+  const typo = JSON.parse(JSON.stringify(R.typo || {}));
+  const val = (k, c, def) => typo[k]?.[c] ?? def;
+  const troisChoix = (k, c, titre) => `<div class="tri"><span>${titre}</span>${[['', 'Auto'], ['oui', 'Oui'], ['non', 'Non']].map(([v, t]) =>
+    `<button type="button" class="puce ${val(k, c, '') === v ? 'actif' : ''}" data-tri="${c}" data-v="${v}">${t}</button>`).join('')}</div>`;
+  const m = modale(`
+    <div class="titre-ligne"><h3>Mise en forme du texte</h3><button type="button" class="btn ghost" data-fermer>Fermer</button></div>
+    <div class="typo-grille">
+      <div class="typo-reglages">
+        ${Object.entries(LIGNES_TYPO).map(([k, [nom]]) => `<fieldset class="typo-ligne" data-ligne="${k}"><legend>${nom}</legend>
+          <label>Police<select data-t="police">${Object.entries(POLICES).map(([p, [t, fam]]) => `<option value="${p}" ${val(k, 'police', '') === p ? 'selected' : ''} style="${fam ? `font-family:${fam.replace(/"/g, "'")}` : ''}">${t}</option>`).join('')}</select></label>
+          <label>Taille <output>${Math.round(val(k, 'taille', 1) * 100)} %</output><input type="range" min="60" max="160" step="5" value="${Math.round(val(k, 'taille', 1) * 100)}" data-t="taille"></label>
+          <div class="couleur-ligne"><label class="case"><input type="checkbox" data-t="couleur-on" ${val(k, 'couleur', '') ? 'checked' : ''}> Couleur à moi</label>
+            <input type="color" data-t="couleur" value="${val(k, 'couleur', '') || '#1f2a24'}" ${val(k, 'couleur', '') ? '' : 'disabled'} aria-label="Couleur"></div>
+          ${troisChoix(k, 'italique', 'Italique')}${troisChoix(k, 'gras', 'Gras')}${troisChoix(k, 'majuscules', 'Majuscules')}
+        </fieldset>`).join('')}
+      </div>
+      <div class="typo-apercu">
+        <div class="puces"><button type="button" class="puce actif" data-mode="tel">Téléphone</button><button type="button" class="puce" data-mode="papier">Papier A4</button></div>
+        <div class="cadre-apercu"><iframe title="Aperçu de la carte" src="voir.html?apercu=1"></iframe></div>
+        <p class="small muted">L'aperçu change en direct. « Auto » garde ce que prévoit le style de la carte.</p>
+      </div>
+    </div>
+    <p class="erreur" data-err></p>
+    <div class="actions"><button type="button" class="btn" data-zero>Tout remettre comme le style</button><button type="button" class="btn primary" data-garder>Enregistrer</button></div>`, 'large typo');
+  const cadre = m.el.querySelector('iframe');
+  const envoyer = () => { try { cadre.contentWindow.postMessage({ typo }, location.origin); } catch {} };
+  cadre.addEventListener('load', () => setTimeout(envoyer, 400));
+  const nettoyer = k => { Object.keys(typo[k] || {}).forEach(c => { if (typo[k][c] === '' || typo[k][c] === 1 || typo[k][c] === null) delete typo[k][c]; }); if (typo[k] && !Object.keys(typo[k]).length) delete typo[k]; };
+  const changer = (k, c, v) => { typo[k] = { ...(typo[k] || {}), [c]: v }; nettoyer(k); envoyer(); };
+  m.el.querySelector('.typo-reglages').addEventListener('input', e => {
+    const fs = e.target.closest('[data-ligne]'); if (!fs) return;
+    const k = fs.dataset.ligne, c = e.target.dataset.t;
+    if (c === 'taille') { fs.querySelector('output').textContent = e.target.value + ' %'; changer(k, 'taille', Number(e.target.value) / 100); }
+    if (c === 'police') changer(k, 'police', e.target.value);
+    if (c === 'couleur') changer(k, 'couleur', e.target.value);
+    if (c === 'couleur-on') { const coul = fs.querySelector('[data-t=couleur]'); coul.disabled = !e.target.checked; changer(k, 'couleur', e.target.checked ? coul.value : ''); }
+  });
+  m.el.querySelector('.typo-reglages').addEventListener('click', e => {
+    const b = e.target.closest('[data-tri]'); if (!b) return;
+    const k = b.closest('[data-ligne]').dataset.ligne;
+    b.parentElement.querySelectorAll('[data-tri]').forEach(x => x.classList.toggle('actif', x === b));
+    changer(k, b.dataset.tri, b.dataset.v);
+  });
+  m.el.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => {
+    m.el.querySelectorAll('[data-mode]').forEach(x => x.classList.toggle('actif', x === b));
+    m.el.querySelector('.cadre-apercu').classList.toggle('papier', b.dataset.mode === 'papier');
+    cadre.src = b.dataset.mode === 'papier' ? 'voir.html?apercu=1&papier=1' : 'voir.html?apercu=1';
+  }));
+  m.el.querySelector('[data-zero]').addEventListener('click', async () => {
+    if (!await confirmer('Remettre tout le texte comme le prévoit le style de la carte ?', 'Remettre')) return;
+    Object.keys(typo).forEach(k => delete typo[k]); envoyer();
+    m.el.querySelectorAll('[data-t=police]').forEach(x => x.value = '');
+    m.el.querySelectorAll('[data-t=taille]').forEach(x => { x.value = 100; x.closest('label').querySelector('output').textContent = '100 %'; });
+    m.el.querySelectorAll('[data-t=couleur-on]').forEach(x => { x.checked = false; x.closest('.couleur-ligne').querySelector('[data-t=couleur]').disabled = true; });
+    m.el.querySelectorAll('[data-tri]').forEach(x => x.classList.toggle('actif', x.dataset.v === ''));
+  });
+  m.el.querySelector('[data-garder]').addEventListener('click', async () => {
+    try {
+      R = await ecrire(sb.from('carte_reglages').update({ typo }).eq('owner_id', R.owner_id).select().single());
+      m.fermer(); rendre(); toast('Mise en forme enregistrée : toutes tes cartes sont à jour');
+    } catch (ex) { m.el.querySelector('[data-err]').textContent = /typo/.test(ex.message) ? 'Mise à jour de la base à faire : exécuter supabase/carte_v3.sql.' : ex.message; }
   });
 }
 

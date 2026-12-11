@@ -119,3 +119,25 @@ body.papier .legende-allergenes h3 { font-size: 1.1em; margin-bottom: .3em; }
 body.papier .legende-allergenes ul { grid-template-columns: repeat(7, 1fr); gap: .25em .5em; }
 body.papier .legende-allergenes li { font-size: .95em; gap: .3em; }
 @media print { .picto { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+.contient { margin: .12rem 0 0; font-size: .76rem; color: var(--gris); }
+body.papier .contient { font-size: .72em; }
+
+/* ---------- Réglages du texte : tailles (multiplicateurs --k-…, 1 par défaut) ---------- */
+.entete-carte h1 { font-size: calc(2.3rem * var(--k-titre, 1)); }
+.rubrique h2 { font-size: calc(1.45rem * var(--k-rubrique, 1)); }
+.ligne-plat .nom { font-size: calc(1.02rem * var(--k-nom, 1)); }
+.ligne-plat .prix, .formats { font-size: calc(1rem * var(--k-prix, 1)); }
+.formule b { font-size: calc(1.25rem * var(--k-prix, 1)); }
+.desc { font-size: calc(.92rem * var(--k-description, 1)); }
+.vin { font-size: calc(.86rem * var(--k-infos, 1)); }
+.origine, .allerg, .contient { font-size: calc(.76rem * var(--k-infos, 1)); }
+body.papier .entete-carte h1 { font-size: calc(2.4em * var(--k-titre, 1)); }
+body.papier .rubrique h2 { font-size: calc(1.35em * var(--k-rubrique, 1)); }
+body.papier .ligne-plat .nom { font-size: calc(1em * var(--k-nom, 1)); }
+body.papier .ligne-plat .prix, body.papier .formats { font-size: calc(1em * var(--k-prix, 1)); }
+body.papier .desc { font-size: calc(.88em * var(--k-description, 1)); }
+body.papier .vin { font-size: calc(.82em * var(--k-infos, 1)); }
+body.papier .origine, body.papier .allerg, body.papier .contient { font-size: calc(.72em * var(--k-infos, 1)); }
+body.style-potin .rubrique h2 { font-size: calc(1.15rem * var(--k-rubrique, 1)); }
+body.style-epure .entete-carte h1 { font-size: calc(1.9rem * var(--k-titre, 1)); }
+.ligne-plat .prix small { font-size: .85em; }

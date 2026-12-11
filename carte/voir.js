@@ -3,7 +3,17 @@
 // ?apercu=1  : aperçu du gérant connecté (même avant publication)
 // &papier=1  : version papier A4, ajustée sur une page, puis impression
 import { CONFIG } from '../js/config.js';
-import { htmlCarte, echap } from './commun.js';
+import { htmlCarte, echap, cssTypo } from './commun.js';
+
+// Réglages du texte : une feuille de style ajoutée à la page (et mise à jour en direct dans l'aperçu du gérant)
+function appliquerTypo(typo) {
+  let st = document.getElementById('typo');
+  if (!st) { st = document.createElement('style'); st.id = 'typo'; document.head.appendChild(st); }
+  st.textContent = cssTypo(typo || {});
+}
+if (window.parent !== window) window.addEventListener('message', e => {
+  if (e.origin === location.origin && e.data && e.data.typo) appliquerTypo(e.data.typo);
+});
 
 const q = new URLSearchParams(location.search);
 const papier = q.get('papier') === '1';
@@ -40,6 +50,7 @@ function ajusterPapier() {
 
 try {
   const c = await lire();
+  appliquerTypo(c && c.typo);
   const style = (c && c.mise_en_page && c.mise_en_page.style) || 'bistrot';
   document.body.classList.add('style-' + style.replace(/[^a-z]/g, ''));
   if (c && c.mise_en_page && Number(c.mise_en_page.colonnes) === 1) document.body.classList.add('une-colonne');

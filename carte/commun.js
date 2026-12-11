@@ -34,6 +34,47 @@ export function picto(a, nom = '') {
   return `<svg class="picto" viewBox="0 0 24 24" role="img" aria-label="${nom || a}"><title>${nom || a}</title><circle cx="12" cy="12" r="12" fill="${p[0]}"/><g fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" transform="translate(2.4 2.4) scale(.8)">${p[1]}</g></svg>`;
 }
 
+// ---------------------------------------------------------------- Réglages du texte (police, taille, couleur, italique, gras, majuscules)
+export const POLICES = {
+  '': ['Celle du style', ''],
+  georgia: ['Classique (Georgia)', 'Georgia, "Times New Roman", serif'],
+  playfair: ['Élégante (Playfair)', '"Playfair Display", Georgia, serif'],
+  cormorant: ['Raffinée (Cormorant)', '"Cormorant Garamond", Georgia, serif'],
+  lora: ['Douce et lisible (Lora)', 'Lora, Georgia, serif'],
+  montserrat: ['Moderne (Montserrat)', 'Montserrat, -apple-system, "Segoe UI", sans-serif'],
+  systeme: ['Simple (police du téléphone)', '-apple-system, "Segoe UI", Roboto, sans-serif'],
+  caveat: ['Écrite à la main (Caveat)', 'Caveat, "Segoe Print", cursive'],
+  machine: ['Machine à écrire (Special Elite)', '"Special Elite", "Courier New", monospace'],
+};
+// Les sortes de lignes réglables, et ce qu'elles touchent sur la carte
+export const LIGNES_TYPO = {
+  titre: ['Nom de la carte', '.entete-carte h1'],
+  rubrique: ['Titres des rubriques', '.rubrique h2'],
+  nom: ['Nom des plats et des vins', '.ligne-plat .nom'],
+  prix: ['Prix', '.ligne-plat .prix, .formats, .formule b'],
+  description: ['Descriptions', '.desc'],
+  infos: ['Petites infos (vin, origine, allergènes)', '.vin, .origine, .allerg, .contient'],
+};
+const couleurOk = c => /^#[0-9a-f]{6}$/i.test(c || '');
+// CSS à ajouter à la page client pour appliquer les réglages (la taille passe par des variables --k-…)
+export function cssTypo(typo = {}) {
+  let css = '';
+  const vars = [];
+  for (const [k, [, sel]] of Object.entries(LIGNES_TYPO)) {
+    const t = typo[k]; if (!t || typeof t !== 'object') continue;
+    const taille = Number(t.taille);
+    if (taille && taille !== 1) vars.push(`--k-${k}: ${Math.min(2, Math.max(0.6, taille))}`);
+    const r = [];
+    if (POLICES[t.police]?.[1]) r.push(`font-family: ${POLICES[t.police][1]}`);
+    if (couleurOk(t.couleur)) r.push(`color: ${t.couleur}`);
+    if (t.italique === 'oui' || t.italique === 'non') r.push(`font-style: ${t.italique === 'oui' ? 'italic' : 'normal'}`);
+    if (t.gras === 'oui' || t.gras === 'non') r.push(`font-weight: ${t.gras === 'oui' ? 700 : 400}`);
+    if (t.majuscules === 'oui' || t.majuscules === 'non') r.push(`text-transform: ${t.majuscules === 'oui' ? 'uppercase' : 'none'}; letter-spacing: ${t.majuscules === 'oui' ? '.06em' : 'normal'}`);
+    if (r.length) css += sel.split(',').map(x => `body.voir ${x.trim()}`).join(', ') + ` { ${r.map(x => x + ' !important').join('; ')}; }\n`;
+  }
+  return (vars.length ? `body.voir { ${vars.join('; ')}; }\n` : '') + css;
+}
+
 // Dénomination légale du vin, telle qu'elle doit figurer sur la carte
 export function denominationVin(v = {}) {
   const a = (v.appellation || '').trim();
@@ -79,15 +120,18 @@ export function periodeTexte(s) {
 // HTML de la carte (page client, aperçu, papier)
 export function htmlCarte(c, { papier = false } = {}) {
   const fm = c.rubriques.some(r => r.plats.some(p => p.fait_maison));
-  // Allergènes : pour la nourriture. Boissons : seulement ce qui est coché ; vins : sulfites affichés d'office (obligatoires au-delà de 10 mg/l, soit presque tous les vins)
+  // Allergènes : pictogrammes pour la nourriture seulement.
+  // Vins : « Contient des sulfites » d'office (obligatoire au-delà de 10 mg/l, soit presque tous les vins).
+  // Autres boissons : rien, sauf ce que le gérant a choisi d'indiquer (ex. bière : gluten), écrit en toutes lettres.
   const ligneAllerg = (p, genre = 'cuisine') => {
+    if (genre === 'vins') return '<p class="contient">Contient des sulfites</p>';
+    if (genre !== 'cuisine') return p.allergenes?.length ? `<p class="contient">Contient : ${p.allergenes.map(a => echap((ALLERGENES[a] || a).toLowerCase())).join(', ')}</p>` : '';
     const liste = [...(p.allergenes || [])];
-    if (genre === 'vins' && !liste.includes('sulfites')) liste.push('sulfites');
     if (liste.length) {
       const noms = liste.map(a => ALLERGENES[a] || a);
-      return `<a class="allerg-icones" href="#legende-allergenes" aria-label="${genre === 'cuisine' ? 'Allergènes' : 'Contient'} : ${echap(noms.join(', '))} (voir la légende)">${liste.map(a => picto(a, echap(ALLERGENES[a] || a))).join('')}</a>`;
+      return `<a class="allerg-icones" href="#legende-allergenes" aria-label="Allergènes : ${echap(noms.join(', '))} (voir la légende)">${liste.map(a => picto(a, echap(ALLERGENES[a] || a))).join('')}</a>`;
     }
-    return genre === 'cuisine' && !p.allergenes_verifies ? '<p class="allerg">Allergènes : nous consulter</p>' : '';
+    return p.allergenes_verifies ? '' : '<p class="allerg">Allergènes : nous consulter</p>';
   };
   const unPrix = f => `${f.detail ? `<small>${echap(f.detail)}</small> ` : ''}${echap(prixTexte(f.prix))}`;
   const plat = (p, genre) => {
@@ -113,14 +157,14 @@ export function htmlCarte(c, { papier = false } = {}) {
       <ul>${r.plats.map(p => plat(p, r.genre || 'cuisine')).join('')}</ul>
     </section>`).join('');
   // Légende des pictogrammes : seulement les allergènes présents sur cette carte
-  const presents = Object.keys(ALLERGENES).filter(a => c.rubriques.some(r => r.plats.some(p => (p.allergenes || []).includes(a) || (a === 'sulfites' && r.genre === 'vins'))));
+  const presents = Object.keys(ALLERGENES).filter(a => c.rubriques.some(r => (r.genre || 'cuisine') === 'cuisine' && r.plats.some(p => (p.allergenes || []).includes(a))));
   const legendeAllerg = presents.length ? `<section class="legende-allergenes" id="legende-allergenes"><h3>Allergènes</h3>
     <ul>${presents.map(a => `<li>${picto(a, echap(ALLERGENES[a]))}<span>${echap(ALLERGENES[a])}</span></li>`).join('')}</ul></section>` : '';
   const legendes = [
     fm ? `<p><span class="badge fm">⌂</span> ${MENTION_FAIT_MAISON}</p>` : '',
     c.rubriques.some(r => r.plats.some(p => p.vegetarien)) ? '<p><span class="badge veg">V</span> Plat végétarien.</p>' : '',
     c.mention_viandes ? `<p>${echap(c.mention_viandes)}</p>` : '',
-    `<p>${MENTION_ALLERGENES}</p>`,
+    c.rubriques.some(r => (r.genre || 'cuisine') === 'cuisine') ? `<p>${MENTION_ALLERGENES}</p>` : '',
     c.mention_libre ? `<p>${echap(c.mention_libre)}</p>` : '',
     `<p class="prix-nets">${echap(c.mention_prix)}</p>`,
   ].join('');

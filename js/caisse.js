@@ -2856,8 +2856,11 @@ function ficheDescriptive(id) {
   const f = S.fiches?.[id];
   const formats = f?.formats?.filter(x => x.prix !== null || x.detail) || [];
   const den = f ? denominationVin(f.vin) : '', det = f ? detailsVin(f.vin) : [];
-  const allerg = f?.allergenes?.length
-    ? html`<div class="fp-allerg">${f.allergenes.map(x => html`<span>${ALLERGENES[x] || x}</span>`)}</div>`
+  // Allergènes : nourriture seulement ; vins : sulfites d'office ; autres boissons : seulement ce que le gérant a indiqué
+  const genreF = f?.genre || 'cuisine';
+  const allerg = genreF === 'vins' ? html`<p class="fp-ok">Contient des sulfites.</p>`
+    : genreF !== 'cuisine' ? (f?.allergenes?.length ? html`<p class="fp-ok">Contient : ${f.allergenes.map(x => (ALLERGENES[x] || x).toLowerCase()).join(', ')}.</p>` : null)
+    : f?.allergenes?.length ? html`<div class="fp-allerg">${f.allergenes.map(x => html`<span>${ALLERGENES[x] || x}</span>`)}</div>`
     : f?.allergenes_verifies ? html`<p class="fp-ok">Aucun des 14 allergènes majeurs.</p>`
     : html`<p class="fp-alerte">⚠ Allergènes non renseignés : vérifier en cuisine avant de répondre au client.</p>`;
   const st = S.stockArt?.[id];
@@ -2872,12 +2875,12 @@ function ficheDescriptive(id) {
         ? formats.map(x => html`<span class="${x.caisse_article_id === id ? 'ici' : ''}"><small>${x.detail}</small> ${x.prix === null ? '—' : eur(x.prix)}</span>`)
         : html`<span class="ici">${formats[0]?.detail ? html`<small>${formats[0].detail}</small> ` : ''}${eur(a.prix)}</span>`}</div>
       ${f?.description ? html`<p class="fp-desc">${f.description}</p>` : ''}
-      ${f ? html`<h4>Allergènes</h4>${allerg}` : ''}
+      ${f && allerg ? html`<h4>${genreF === 'cuisine' ? 'Allergènes' : 'Composition'}</h4>${allerg}` : ''}
       ${f?.origine ? html`<p><b>Origine :</b> ${f.origine}</p>` : ''}
       ${f?.fait_maison || f?.vegetarien ? html`<p class="fp-badges">${f.fait_maison ? html`<span>⌂ Fait maison</span>` : ''}${f.vegetarien ? html`<span>V Végétarien</span>` : ''}</p>` : ''}
       ${f?.note_equipe ? html`<div class="fp-equipe"><b>Pour l'équipe</b><p>${f.note_equipe}</p></div>` : ''}
       ${f && !f.visible ? html`<p class="fp-note">Ce produit n'apparaît pas sur la carte des clients.</p>` : ''}
-      ${!f ? html`<p class="fp-note">Pas encore de fiche pour ce produit. Le gérant la complète dans l'appli « La Carte » (description, allergènes, origine, appellation des vins…).</p>` : ''}
+      ${!f ? html`<p class="fp-note">Pas encore de fiche pour ce produit. Le gérant la complète dans l'appli « La Carte » (description, allergènes des plats, origine, appellation des vins…).</p>` : ''}
       ${st ? html`<p class="fp-note">Stock : ${st.reste <= 0 ? 'épuisé' : `reste ${st.reste}`}</p>` : ''}
     </div>
     <div class="actions"><button class="btn" data-fermer>Fermer</button>${peutAjouter ? html`<button class="btn primary" data-ajouter>＋ Ajouter</button>` : ''}</div>`);

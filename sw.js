@@ -1,10 +1,10 @@
 // Cache de l'interface pour un chargement rapide ; les données passent toujours par le réseau.
-const CACHE = 'caisse-v41';
+const CACHE = 'caisse-v42';
 const FICHIERS = ['./', 'index.html', 'caisse.html', 'cuisine.html', 'css/cuisine.css', 'js/cuisine.js', 'manifest-cuisine.webmanifest', 'css/commun.css', 'css/caisse.css', 'css/gestion.css', 'css/theme.css', 'css/commande.css', 'css/marge.css', 'css/salle.css', 'js/icones.js', 'js/paiement.js', 'js/config.js', 'js/outils.js',
   'js/impression.js', 'js/zip.js', 'js/dossier-controle.js', 'js/caisse.js', 'js/gestion.js', 'js/plan-editeur.js', 'js/vendor/supabase.js', 'js/vendor/qrcode.js', 'manifest.webmanifest', 'manifest-caisse.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/apple-touch-icon.png', 'icons/icon-cuisine.svg', 'css/bistrot.css', 'css/applis.css', 'js/applis.js',
   'brigade/', 'brigade/index.html', 'brigade/runtime.js', 'brigade/connexion.js', 'brigade/brigade.css', 'brigade/bistrot-brigade.css', 'brigade/manifest.webmanifest', 'brigade/icons/icon.svg', 'brigade/icons/apple-touch-icon.png', 'brigade/icons/icon-192.png',
   'macom/', 'macom/index.html', 'macom/macom.js', 'macom/macom.css', 'macom/manifest.webmanifest', 'macom/icons/icon.svg', 'macom/icons/apple-touch-icon.png', 'macom/icons/icon-192.png',
-  'carte/', 'carte/index.html', 'carte/carte.js', 'carte/carte.css', 'carte/commun.js', 'carte/voir.html', 'carte/voir.js', 'carte/voir.css', 'carte/manifest.webmanifest', 'carte/icons/icon.svg', 'carte/icons/apple-touch-icon.png', 'carte/icons/icon-192.png'];
+  'carte/', 'carte/index.html', 'carte/carte.js', 'carte/carte.css', 'carte/commun.js', 'carte/voir.html', 'carte/voir.js', 'carte/voir.css', 'carte/polices.css', 'carte/manifest.webmanifest', 'carte/icons/icon.svg', 'carte/icons/apple-touch-icon.png', 'carte/icons/icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHIERS)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

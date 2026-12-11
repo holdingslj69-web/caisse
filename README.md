@@ -193,3 +193,8 @@ Même thème que Les Fidèles du Bistrot : bandeau vert bouteille, fond crème, 
 - **IA** : Worker Cloudflare `brigade-ia` (gratuit).
 - **Importer une carte** (photo ou PDF, 6 pages au plus ; PDF transformé en images par pdf.js comme dans Brigade) : l'assistant la recopie. Vers Ma carte : descriptions et origines pour les plats existants, plats et rubriques manquants, prix seulement pour les plats non reliés à la caisse ; vers Cartes spéciales : nouvelle carte. Style « Ma carte » repris des couleurs de la carte importée (contraste du texte vérifié, au moins 4,5). Jamais d'allergènes repris automatiquement.
 - **Allergènes** : seulement pour la nourriture (alertes et « nous consulter ») ; les vins affichent d'office les sulfites. Pictogrammes maison (14 allergènes, `PICTOS` dans `carte/commun.js`) sous chaque plat, légende des allergènes présents en bas de la carte et raccourci « ⓘ Allergènes » dans le sommaire.
+
+### La Carte : réglages du texte et vins (`supabase/carte_v3.sql`, après v2)
+- **Réglages › Mise en forme du texte** : pour chaque ligne (titre, rubriques, noms des plats et vins, prix, descriptions, infos) : police (Georgia, Playfair, Cormorant, Lora, Montserrat, Caveat, machine à écrire), taille 60–160 %, couleur, italique, gras, majuscules. Aperçu en direct téléphone et papier A4. Polices libres (OFL/Apache) hébergées dans `carte/polices/`.
+- **Allergènes** : nourriture seulement. Vins : « Contient des sulfites » d'office. Boissons : « Contient » facultatif (la bière contient du gluten).
+- **Vins** : catégorie (AOC/AOP, IGP, Vin de France…), appellation, contenance et prix obligatoires ; la fiche ne s'enregistre pas et la carte (ou carte spéciale) ne se publie pas sans eux.
