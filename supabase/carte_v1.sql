@@ -60,6 +60,33 @@ create table if not exists public.carte_plats (
 );
 create index if not exists carte_plats_rubrique on public.carte_plats (owner_id, rubrique_id, ordre);
 
+-- ------------------------------------------------------------------ Vins, boissons, fiche descriptive
+-- Genre de rubrique : cuisine (plats), vins (mentions des vins), boissons (contenance obligatoire)
+alter table public.carte_rubriques add column if not exists genre text not null default 'cuisine';
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'carte_rubriques_genre') then
+    alter table public.carte_rubriques add constraint carte_rubriques_genre check (genre in ('cuisine','vins','boissons'));
+  end if;
+end $$;
+-- Vin : { categorie: aop|igp|vdf|ue|autre, appellation, couleur, domaine, cuvee, millesime, cepages, degre, region, bio }
+alter table public.carte_plats add column if not exists vin jsonb not null default '{}'::jsonb;
+-- Autres contenances : [{ detail: "75 cl", prix: 38, caisse_article_id: "…" }] (la première contenance : detail / prix / caisse_article_id)
+alter table public.carte_plats add column if not exists formats jsonb not null default '[]'::jsonb;
+-- Pour l'équipe seulement (fiche de la caisse) : accords, cuisson, argumentaire… jamais sur la carte des clients
+alter table public.carte_plats add column if not exists note_equipe text not null default '';
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'carte_plats_vin_ok') then
+    alter table public.carte_plats add constraint carte_plats_vin_ok check (jsonb_typeof(vin) = 'object' and length(vin::text) <= 2000
+      and coalesce(vin->>'categorie', '') in ('', 'aop', 'igp', 'vdf', 'ue', 'autre'));
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'carte_plats_formats_ok') then
+    alter table public.carte_plats add constraint carte_plats_formats_ok check (jsonb_typeof(formats) = 'array' and jsonb_array_length(formats) <= 6 and length(formats::text) <= 1500);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'carte_plats_note_ok') then
+    alter table public.carte_plats add constraint carte_plats_note_ok check (char_length(note_equipe) <= 600);
+  end if;
+end $$;
+
 -- ------------------------------------------------------------------ Droits : gérant et responsables seulement
 alter table public.carte_reglages enable row level security;
 alter table public.carte_rubriques enable row level security;
@@ -129,14 +156,18 @@ begin
     select id into rid from carte_rubriques where owner_id = o and caisse_categorie_id = c.id;
     if rid is null then
       base := base + 1;
-      insert into carte_rubriques (owner_id, nom, ordre, caisse_categorie_id) values (o, left(c.nom, 40), base, c.id) returning id into rid;
+      insert into carte_rubriques (owner_id, nom, ordre, caisse_categorie_id, genre) values (o, left(c.nom, 40), base, c.id,
+        case when c.nom ~* '(vin|rouge|blanc|ros[eé]|champagne|bulles|effervescent|cave|cr[eé]mant)' then 'vins'
+             when c.nom ~* '(boisson|bi[eè]re|soft|cocktail|caf[eé]|th[eé]|ap[eé]ritif|digestif|jus|sirop|eau|bar|spiritueux|alcool)' then 'boissons'
+             else 'cuisine' end) returning id into rid;
       nr := nr + 1;
     end if;
   end loop;
   for a in select x.*, r.id as rid from public.carte_articles_caisse(o) x
            join carte_rubriques r on r.owner_id = o and r.caisse_categorie_id = x.categorie_id
            where x.actif order by x.ordre, x.nom loop
-    if not exists (select 1 from carte_plats where owner_id = o and caisse_article_id = a.id) then
+    if not exists (select 1 from carte_plats where owner_id = o
+                   and (caisse_article_id = a.id or formats @> jsonb_build_array(jsonb_build_object('caisse_article_id', a.id::text)))) then
       insert into carte_plats (owner_id, rubrique_id, nom, prix, ordre, caisse_article_id)
       values (o, a.rid, left(a.nom, 60), a.prix,
               coalesce((select max(ordre) from carte_plats where rubrique_id = a.rid), 0) + 1, a.id);
@@ -160,6 +191,18 @@ end $$;
 revoke all on function public.carte_etat_caisse() from public, anon;
 grant execute on function public.carte_etat_caisse() to authenticated;
 
+-- ------------------------------------------------------------------ Autres contenances avec le prix et la disponibilité de la caisse
+create or replace function public.carte_formats(p_formats jsonb, p_owner uuid, p_suivre boolean) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('detail', f->>'detail',
+           'prix', case when p_suivre and x.id is not null then x.prix else (f->>'prix')::numeric end,
+           'caisse_article_id', f->>'caisse_article_id') order by n), '[]'::jsonb)
+  from jsonb_array_elements(p_formats) with ordinality as e(f, n)
+  left join public.carte_articles_caisse(p_owner) x on x.id::text = f->>'caisse_article_id'
+  where not (p_suivre and x.id is not null and not x.actif);
+$$;
+revoke all on function public.carte_formats(jsonb, uuid, boolean) from public, anon, authenticated;
+
 -- ------------------------------------------------------------------ Contenu de la carte (page client, aperçu, version papier)
 -- Ne renvoie que ce qui est imprimé sur une carte : aucune donnée personnelle.
 create or replace function public.carte_contenu(p_owner uuid) returns json
@@ -173,14 +216,16 @@ begin
     'mention_prix', g.mention_prix, 'mention_viandes', g.mention_viandes, 'mention_libre', g.mention_libre,
     'maj_le', greatest(g.maj_le, (select max(maj_le) from carte_plats where owner_id = g.owner_id)),
     'rubriques', coalesce((
-      select json_agg(json_build_object('nom', r.nom, 'plats', r.plats) order by r.ordre, r.nom)
+      select json_agg(json_build_object('nom', r.nom, 'genre', r.genre, 'plats', r.plats) order by r.ordre, r.nom)
       from (
-        select ru.nom, ru.ordre, (
+        select ru.nom, ru.genre, ru.ordre, (
           select json_agg(json_build_object(
                    'nom', p.nom, 'description', p.description,
                    'prix', case when g.suivre_caisse and x.id is not null then x.prix else p.prix end,
                    'detail', p.detail, 'allergenes', p.allergenes, 'allergenes_verifies', p.allergenes_verifies,
-                   'fait_maison', p.fait_maison, 'vegetarien', p.vegetarien, 'origine', p.origine)
+                   'fait_maison', p.fait_maison, 'vegetarien', p.vegetarien, 'origine', p.origine,
+                   'vin', case when ru.genre = 'vins' then p.vin else '{}'::jsonb end,
+                   'formats', public.carte_formats(p.formats, g.owner_id, g.suivre_caisse))
                  order by p.ordre, p.nom)
           from carte_plats p
           left join public.carte_articles_caisse(g.owner_id) x on x.id = p.caisse_article_id
@@ -211,3 +256,37 @@ begin
 end $$;
 revoke all on function public.carte_apercu() from public, anon;
 grant execute on function public.carte_apercu() to authenticated;
+
+-- ------------------------------------------------------------------ Fiche descriptive dans la caisse (appui long sur la touche d'un produit)
+-- Facultatif : la caisse marche sans. Renvoie { id_article_caisse: fiche } pour tous les articles reliés à La Carte.
+-- Lit le jeton de l'appareil de caisse (fonction caisse_appareil de la caisse maison).
+create or replace function public.carte_fiches_caisse(p_token text) returns json
+language plpgsql stable security definer set search_path = public, extensions as $$
+declare o uuid; s boolean;
+begin
+  if to_regprocedure('public.caisse_appareil(text)') is null then return '{}'::json; end if;
+  execute 'select owner_id from public.caisse_appareil($1)' into o using p_token;
+  if o is null then raise exception 'APPAREIL: Cet appareil n''est plus autorisé comme caisse.'; end if;
+  select suivre_caisse into s from carte_reglages where owner_id = o;
+  return (select coalesce(json_object_agg(k.article, k.fiche), '{}'::json) from (
+    select distinct on (art.article) art.article, json_build_object(
+      'nom', p.nom, 'description', p.description, 'genre', r.genre, 'rubrique', r.nom, 'visible', p.visible and r.visible,
+      'allergenes', p.allergenes, 'allergenes_verifies', p.allergenes_verifies, 'origine', p.origine,
+      'fait_maison', p.fait_maison, 'vegetarien', p.vegetarien, 'note_equipe', p.note_equipe,
+      'vin', case when r.genre = 'vins' then p.vin else '{}'::jsonb end,
+      'formats', jsonb_build_array(jsonb_build_object('detail', p.detail,
+                   'prix', case when coalesce(s, true) and x.id is not null then x.prix else p.prix end,
+                   'caisse_article_id', p.caisse_article_id)) || public.carte_formats(p.formats, o, coalesce(s, true))) as fiche
+    from carte_plats p
+    join carte_rubriques r on r.id = p.rubrique_id
+    left join public.carte_articles_caisse(o) x on x.id = p.caisse_article_id
+    cross join lateral (
+      select p.caisse_article_id::text as article where p.caisse_article_id is not null
+      union all select f->>'caisse_article_id' from jsonb_array_elements(p.formats) f where f->>'caisse_article_id' is not null
+    ) art
+    where p.owner_id = o
+    order by art.article, (p.caisse_article_id::text = art.article) desc
+  ) k);
+end $$;
+revoke all on function public.carte_fiches_caisse(text) from public;
+grant execute on function public.carte_fiches_caisse(text) to anon, authenticated;

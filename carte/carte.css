@@ -102,3 +102,17 @@ body.lacarte { font-size: 16px; }
   .ch-texte { font-size: 13pt; margin: 0; }
   .ch-petit { font-family: sans-serif; font-size: 8pt; color: #5a6660; margin: 0; }
 }
+
+/* Fiche : ce qui ne concerne qu'un genre de rubrique */
+.lacarte .form-plat:not([data-genre="vins"]) .seul-vins,
+.lacarte .form-plat[data-genre="cuisine"] .seul-boire,
+.lacarte .form-plat:not([data-genre="cuisine"]) .seul-cuisine { display: none; }
+.lacarte .bloc-vin { border: 1px solid var(--f-ligne); border-radius: 12px; padding: .5rem .7rem; margin: .6rem 0; background: var(--f-creme); }
+.lacarte .bloc-vin legend { font-weight: 600; padding: 0 .3rem; }
+.lacarte .apercu-denomination { margin: -.2rem 0 .4rem; color: var(--f-vert); }
+.lacarte .format { display: grid; grid-template-columns: 6.5rem 1fr 2.3rem; gap: .4rem; align-items: center; margin: .35rem 0; }
+.lacarte .format [data-f="prix"]:not([hidden]) { grid-column: 2; }
+.lacarte .format select + [data-f="prix"]:not([hidden]) { grid-column: 2; grid-row: 2; }
+.lacarte .format button { grid-column: 3; grid-row: 1; }
+.lacarte .format input, .lacarte .format select { margin: 0; min-width: 0; }
+.lacarte .plat-g .prix small { display: inline; font-weight: 400; font-size: .78rem; }

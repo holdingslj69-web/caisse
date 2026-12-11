@@ -5,7 +5,7 @@
 import { CONFIG } from '../js/config.js';
 import { sb, rpc, traduire } from '../js/outils.js';
 import { brancherMenuApplis } from '../js/applis.js';
-import { ALLERGENES, echap, prixTexte, sembleViande } from './commun.js';
+import { ALLERGENES, CATEGORIES_VIN, COULEURS_VIN, echap, prixTexte, sembleViande, denominationVin } from './commun.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -42,6 +42,9 @@ const lienPublic = () => new URL(`voir.html?c=${encodeURIComponent(R.lien)}`, lo
 const lie = p => !!p.caisse_article_id && R.suivre_caisse && !!caisse[p.caisse_article_id];
 const prixDe = p => lie(p) ? caisse[p.caisse_article_id].prix : p.prix;
 const retireEnCaisse = p => lie(p) && !caisse[p.caisse_article_id].actif;
+const genreDe = p => rubriques.find(r => r.id === p.rubrique_id)?.genre || 'cuisine';
+const prixFormat = f => R.suivre_caisse && f.caisse_article_id && caisse[f.caisse_article_id] ? caisse[f.caisse_article_id].prix : f.prix;
+const GENRES = { cuisine: 'Cuisine (entrées, plats, desserts…)', vins: 'Vins', boissons: 'Autres boissons (bières, softs, cafés, apéritifs…)' };
 function qrSvg(texte, taille = 4) {
   if (!window.qrcode) return '';
   const q = window.qrcode(0, 'M'); q.addData(texte); q.make();
@@ -135,7 +138,14 @@ function alertes() {
     if (!p.visible || !ru?.visible || retireEnCaisse(p)) continue;
     if (prixDe(p) === null || prixDe(p) === undefined) a.push({ p, t: 'prix manquant' });
     if (!p.allergenes.length && !p.allergenes_verifies) a.push({ p, t: 'allergènes à renseigner' });
-    if (sembleViande(`${p.nom} ${p.description}`) && !p.origine && !R.mention_viandes) a.push({ p, t: 'origine de la viande à indiquer' });
+    const g = ru.genre || 'cuisine';
+    if (g === 'cuisine' && sembleViande(`${p.nom} ${p.description}`) && !p.origine && !R.mention_viandes) a.push({ p, t: 'origine de la viande à indiquer' });
+    if (g !== 'cuisine' && (!p.detail || (p.formats || []).some(f => !f.detail))) a.push({ p, t: 'contenance à indiquer (ex. : 12 cl, 75 cl)' });
+    if (g === 'vins') {
+      const v = p.vin || {};
+      if (!v.categorie) a.push({ p, t: 'catégorie du vin à choisir (AOC, IGP, Vin de France…)' });
+      else if (!denominationVin(v)) a.push({ p, t: v.categorie === 'autre' ? 'pays ou appellation à indiquer' : 'nom de l\'appellation à indiquer' });
+    }
   }
   return a;
 }
@@ -177,11 +187,14 @@ function vueCarte() {
             return `<button class="plat-g ${p.visible && !retireEnCaisse(p) ? '' : 'masque'}" data-plat="${p.id}">
               <span class="nom">${echap(p.nom)}
                 ${p.fait_maison ? '<span class="pastille fm" title="Fait maison">⌂</span>' : ''}${p.vegetarien ? '<span class="pastille veg" title="Végétarien">V</span>' : ''}
+                ${denominationVin(p.vin) && genreDe(p) === 'vins' ? `<small>${echap(denominationVin(p.vin))}${p.vin.domaine ? ' · ' + echap(p.vin.domaine) : ''}${p.vin.millesime ? ' · ' + echap(p.vin.millesime) : ''}</small>` : ''}
                 ${p.description ? `<small>${echap(p.description)}</small>` : ''}
                 <small class="etat">${[
                   !p.visible ? 'masqué' : '', retireEnCaisse(p) ? 'retiré de la vente en caisse' : '',
                   lie(p) ? 'prix de la caisse' : '', ...pb.map(t => `⚠ ${t}`)].filter(Boolean).join(' · ')}</small></span>
-              <span class="prix">${echap(prixTexte(prixDe(p))) || '—'}</span>
+              <span class="prix">${(p.formats || []).length
+                ? [{ detail: p.detail, prix: prixDe(p) }, ...p.formats.map(f => ({ detail: f.detail, prix: prixFormat(f) }))].map(f => `<small>${echap(f.detail)}</small> ${echap(prixTexte(f.prix)) || '—'}`).join('<br>')
+                : (echap(prixTexte(prixDe(p))) || '—')}</span>
             </button>`;
           }).join('') || '<p class="vide">Aucun plat dans cette rubrique.</p>'}
           <button class="btn ajout" data-a="plat-ajouter">＋ Ajouter dans « ${echap(r.nom)} »</button>
@@ -234,6 +247,8 @@ function editerRubrique(r) {
     <h3>${r ? 'Modifier la rubrique' : 'Nouvelle rubrique'}</h3>
     <form>
       <label>Nom<input name="nom" maxlength="40" required value="${echap(r?.nom || '')}" placeholder="Entrées, Plats, Desserts, Vins…"></label>
+      <label>Genre<select name="genre">${Object.entries(GENRES).map(([k, v]) => `<option value="${k}" ${(r?.genre || 'cuisine') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+      <p class="small muted">Vins : appellation, domaine, millésime et contenances. Boissons : contenance obligatoire.</p>
       ${r ? `<label class="case"><input type="checkbox" name="visible" ${r.visible ? 'checked' : ''}> Visible sur la carte des clients</label>` : ''}
       <div class="actions">
         ${r && !r.caisse_categorie_id ? `<button type="button" class="btn danger" data-suppr>Supprimer${n ? ` (et ses ${n} plats)` : ''}</button>` : ''}
@@ -246,8 +261,8 @@ function editerRubrique(r) {
   f.addEventListener('submit', async e => {
     e.preventDefault();
     try {
-      if (r) await ecrire(sb.from('carte_rubriques').update({ nom: f.nom.value.trim(), visible: f.visible.checked }).eq('id', r.id));
-      else await ecrire(sb.from('carte_rubriques').insert({ nom: f.nom.value.trim(), ordre: Math.max(0, ...rubriques.map(x => x.ordre)) + 1 }));
+      if (r) await ecrire(sb.from('carte_rubriques').update({ nom: f.nom.value.trim(), visible: f.visible.checked, genre: f.genre.value }).eq('id', r.id));
+      else await ecrire(sb.from('carte_rubriques').insert({ nom: f.nom.value.trim(), genre: f.genre.value, ordre: Math.max(0, ...rubriques.map(x => x.ordre)) + 1 }));
       m.fermer(); await charger(); rendre();
     } catch (ex) { toast(ex.message, true); }
   });
@@ -261,29 +276,69 @@ function editerRubrique(r) {
 function editerPlat(p) {
   const nouveau = !p.id;
   const viaCaisse = !nouveau && lie(p);
+  const v = p.vin || {};
+  const optionsCaisse = sel => Object.entries(caisse).sort((a, b) => a[1].nom.localeCompare(b[1].nom, 'fr'))
+    .map(([id, a]) => `<option value="${id}" ${id === sel ? 'selected' : ''}>${echap(a.nom)} — ${prixTexte(a.prix)}${a.actif ? '' : ' (retiré de la vente)'}</option>`).join('');
+  const ligneFormat = (f = {}) => `
+    <div class="format">
+      <input data-f="detail" maxlength="40" value="${echap(f.detail || '')}" placeholder="75 cl" aria-label="Contenance">
+      ${moi.caisse ? `<select data-f="article" aria-label="Article de la caisse"><option value="">Prix saisi ici</option>${optionsCaisse(f.caisse_article_id)}</select>` : ''}
+      <input data-f="prix" inputmode="decimal" value="${f.caisse_article_id ? '' : (f.prix ?? '')}" placeholder="Prix €" aria-label="Prix TTC" ${f.caisse_article_id ? 'hidden' : ''}>
+      <button type="button" class="icone" data-retirer-format aria-label="Retirer cette contenance">✕</button>
+    </div>`;
   const m = modale(`
-    <h3>${nouveau ? 'Nouveau plat' : 'Modifier le plat'}</h3>
-    <form class="form-plat">
+    <h3>${nouveau ? 'Nouveau' : 'Modifier'}</h3>
+    <form class="form-plat" data-genre="${genreDe(p)}">
       <label>Nom sur la carte<input name="nom" maxlength="60" required value="${echap(p.nom || '')}"></label>
+      <label>Rubrique<select name="rubrique_id">${rubriques.map(r => `<option value="${r.id}" ${r.id === p.rubrique_id ? 'selected' : ''}>${echap(r.nom)}</option>`).join('')}</select></label>
+
+      <fieldset class="bloc-vin seul-vins"><legend>Le vin</legend>
+        <p class="small muted">Obligatoire sur la carte : la catégorie et l'appellation, la contenance et le prix. Le reste est facultatif mais doit être exact.</p>
+        <label>Catégorie <small class="muted">(obligatoire)</small><select name="vin_categorie"><option value="">— choisir —</option>${Object.entries(CATEGORIES_VIN).map(([k, t]) => `<option value="${k}" ${v.categorie === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label class="lbl-appellation">Appellation / indication géographique<input name="vin_appellation" maxlength="80" value="${echap(v.appellation || '')}" placeholder="Morgon, Côtes du Rhône, Pays d'Oc, Champagne…"></label>
+        <p class="small apercu-denomination"></p>
+        <div class="deux">
+          <label>Domaine ou producteur<input name="vin_domaine" maxlength="80" value="${echap(v.domaine || '')}" placeholder="Domaine…, Château…"></label>
+          <label>Cuvée<input name="vin_cuvee" maxlength="80" value="${echap(v.cuvee || '')}"></label>
+          <label>Millésime<input name="vin_millesime" maxlength="4" inputmode="numeric" pattern="(19|20)[0-9]{2}" value="${echap(v.millesime || '')}" placeholder="2022 (vide = non millésimé)"></label>
+          <label>Couleur<select name="vin_couleur"><option value="">—</option>${Object.entries(COULEURS_VIN).map(([k, t]) => `<option value="${k}" ${v.couleur === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+          <label>Cépage(s)<input name="vin_cepages" maxlength="120" value="${echap(v.cepages || '')}" placeholder="Gamay"></label>
+          <label>Degré d'alcool (% vol.)<input name="vin_degre" maxlength="5" inputmode="decimal" value="${echap(v.degre || '')}" placeholder="13"></label>
+          <label>Région<input name="vin_region" maxlength="60" value="${echap(v.region || '')}" placeholder="Beaujolais"></label>
+        </div>
+        <label class="case"><input type="checkbox" name="vin_bio" ${v.bio ? 'checked' : ''}> <span>Agriculture biologique <small class="muted">(seulement si le vin est certifié : logo AB ou européen sur l'étiquette)</small></span></label>
+      </fieldset>
+
       <label>Description <small class="muted">(facultatif)</small><textarea name="description" rows="2" maxlength="200" placeholder="Ex. : bœuf charolais, cheddar affiné, frites maison">${echap(p.description || '')}</textarea></label>
+      <p class="small muted seul-vins">Loi Évin : décris le vin de façon objective (origine, cépage, goût, élevage, accords), sans l'associer à la fête, à la réussite ou à la séduction.</p>
+
       <div class="deux">
         ${viaCaisse
           ? `<div class="prix-caisse"><span>Prix TTC</span><b>${prixTexte(prixDe(p))}</b><small>repris de la caisse</small></div>`
           : `<label>Prix TTC (€)<input name="prix" inputmode="decimal" value="${p.prix ?? ''}" placeholder="Vide = selon arrivage"></label>`}
-        <label>Précision <small class="muted">(facultatif)</small><input name="detail" maxlength="40" value="${echap(p.detail || '')}" placeholder="12 cl, pour 2…"></label>
+        <label><span class="lbl-detail">Précision <small class="muted">(facultatif)</small></span><input name="detail" maxlength="40" value="${echap(p.detail || '')}" placeholder="12 cl, pour 2…"></label>
       </div>
-      <label>Rubrique<select name="rubrique_id">${rubriques.map(r => `<option value="${r.id}" ${r.id === p.rubrique_id ? 'selected' : ''}>${echap(r.nom)}</option>`).join('')}</select></label>
+      <div class="seul-boire">
+        <p class="small muted">Autres contenances du même vin ou de la même boisson (verre, pot lyonnais 46 cl, carafe, bouteille 75 cl, magnum…)${moi.caisse ? ' : choisis l\'article de la caisse pour que le prix suive tout seul' : ''}.</p>
+        <div class="formats-liste">${(p.formats || []).map(ligneFormat).join('')}</div>
+        <button type="button" class="btn" data-ajout-format>＋ Autre contenance</button>
+      </div>
+
       <fieldset class="allergenes"><legend>Allergènes présents</legend>
-        <div class="grille-allerg">${Object.entries(ALLERGENES).map(([k, v]) =>
-          `<label class="puce-case"><input type="checkbox" name="allerg" value="${k}" ${p.allergenes?.includes(k) ? 'checked' : ''}><span>${v}</span></label>`).join('')}</div>
+        <div class="grille-allerg">${Object.entries(ALLERGENES).map(([k, t]) =>
+          `<label class="puce-case"><input type="checkbox" name="allerg" value="${k}" ${p.allergenes?.includes(k) ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div>
         <label class="case"><input type="checkbox" name="aucun" ${p.allergenes_verifies ? 'checked' : ''}> Vérifié : aucun des 14 allergènes</label>
+        <p class="small muted seul-boire">Vin et la plupart des bières : coche « Sulfites » (plus de 10 mg/l).</p>
       </fieldset>
-      <label>Origine de la viande <small class="muted">(bœuf, porc, volaille, agneau)</small><input name="origine" maxlength="80" value="${echap(p.origine || '')}" placeholder="Ex. : bœuf né, élevé et abattu en France"></label>
-      <label class="case"><input type="checkbox" name="fait_maison" ${p.fait_maison ? 'checked' : ''}> <span>Fait maison <small class="muted">(cuisiné sur place à partir de produits bruts)</small></span></label>
-      <label class="case"><input type="checkbox" name="vegetarien" ${p.vegetarien ? 'checked' : ''}> Végétarien</label>
+      <div class="seul-cuisine">
+        <label>Origine de la viande <small class="muted">(bœuf, porc, volaille, agneau)</small><input name="origine" maxlength="80" value="${echap(p.origine || '')}" placeholder="Ex. : bœuf né, élevé et abattu en France"></label>
+        <label class="case"><input type="checkbox" name="fait_maison" ${p.fait_maison ? 'checked' : ''}> <span>Fait maison <small class="muted">(cuisiné sur place à partir de produits bruts)</small></span></label>
+        <label class="case"><input type="checkbox" name="vegetarien" ${p.vegetarien ? 'checked' : ''}> Végétarien</label>
+      </div>
+      <label>Pour l'équipe <small class="muted">(seulement dans la fiche de la caisse, jamais sur la carte des clients)</small><textarea name="note_equipe" rows="2" maxlength="600" placeholder="Accords, température de service, cuisson, ce qu'il faut dire au client…">${echap(p.note_equipe || '')}</textarea></label>
       ${nouveau ? '' : `<label class="case"><input type="checkbox" name="visible" ${p.visible ? 'checked' : ''}> Visible sur la carte des clients</label>`}
       ${nouveau ? '' : `<div class="ordre-plat"><span>Place dans la rubrique</span><button type="button" class="btn" data-ordre="-1">↑ Monter</button><button type="button" class="btn" data-ordre="1">↓ Descendre</button></div>`}
-      ${p.caisse_article_id ? '<p class="small muted">Plat venu de la caisse : le prix se change dans la caisse. Pour l\'enlever de la carte, décoche « Visible ».</p>' : ''}
+      ${p.caisse_article_id ? '<p class="small muted">Venu de la caisse : le prix se change dans la caisse. Pour l\'enlever de la carte, décoche « Visible ».</p>' : ''}
       <div class="actions">
         ${!nouveau && !p.caisse_article_id ? '<button type="button" class="btn danger" data-suppr>Supprimer</button>' : ''}
         <button type="button" class="btn" data-fermer>Annuler</button><button class="btn primary">Enregistrer</button>
@@ -291,30 +346,74 @@ function editerPlat(p) {
     </form>`, 'large');
   const f = m.el.querySelector('form');
   if (nouveau) f.nom.focus();
-  // « aucun allergène » et allergènes cochés s'excluent
+  // Le formulaire s'adapte au genre de la rubrique (cuisine, vins, boissons)
+  const adapter = () => {
+    const g = rubriques.find(r => r.id === f.rubrique_id.value)?.genre || 'cuisine';
+    f.dataset.genre = g;
+    f.querySelector('.lbl-detail').innerHTML = g === 'cuisine' ? 'Précision <small class="muted">(facultatif)</small>' : 'Contenance <small class="muted">(obligatoire)</small>';
+    f.detail.placeholder = g === 'cuisine' ? 'pour 2, la pièce…' : '12 cl, 46 cl, 75 cl…';
+    const cat = f.vin_categorie.value;
+    f.querySelector('.lbl-appellation').firstChild.textContent = cat === 'autre' ? 'Pays ou appellation ' : cat === 'igp' ? 'Nom de l\'IGP ' : 'Appellation ';
+    f.vin_appellation.disabled = cat === 'vdf' || cat === 'ue';
+    const d = denominationVin({ categorie: cat, appellation: f.vin_appellation.value });
+    f.querySelector('.apercu-denomination').innerHTML = d ? `Sur la carte : <b>${echap(d)}</b>` : '';
+  };
+  adapter();
+  f.addEventListener('input', e => { if (e.target.name?.startsWith('vin_')) adapter(); });
   f.addEventListener('change', e => {
+    if (e.target.name === 'rubrique_id' || e.target.name === 'vin_categorie') adapter();
     if (e.target.name === 'aucun' && e.target.checked) f.querySelectorAll('[name=allerg]').forEach(c => c.checked = false);
     if (e.target.name === 'allerg' && e.target.checked) f.aucun.checked = false;
+    if (e.target.dataset.f === 'article') e.target.closest('.format').querySelector('[data-f=prix]').hidden = !!e.target.value;
   });
+  f.addEventListener('click', e => {
+    if (e.target.closest('[data-ajout-format]')) {
+      if (f.querySelectorAll('.format').length >= 6) return toast('6 contenances au plus', true);
+      f.querySelector('.formats-liste').insertAdjacentHTML('beforeend', ligneFormat());
+      f.querySelector('.format:last-child [data-f=detail]').focus();
+    }
+    if (e.target.closest('[data-retirer-format]')) e.target.closest('.format').remove();
+  });
+  const lirePrix = t => { t = String(t || '').trim().replace(/\s|€/g, '').replace(',', '.'); if (!t) return null; if (!/^\d+(\.\d{1,2})?$/.test(t)) throw new Error('Prix : écris un nombre, par exemple 12,50'); return Number(t); };
   f.addEventListener('submit', async e => {
     e.preventDefault();
     const allergenes = [...f.querySelectorAll('[name=allerg]:checked')].map(c => c.value);
-    const v = {
+    const g = f.dataset.genre;
+    const val = {
       nom: f.nom.value.trim(), description: f.description.value.trim(), detail: f.detail.value.trim(),
       rubrique_id: f.rubrique_id.value, allergenes, allergenes_verifies: !allergenes.length && f.aucun.checked,
-      origine: f.origine.value.trim(), fait_maison: f.fait_maison.checked, vegetarien: f.vegetarien.checked,
+      origine: g === 'cuisine' ? f.origine.value.trim() : '', fait_maison: g === 'cuisine' && f.fait_maison.checked, vegetarien: g === 'cuisine' && f.vegetarien.checked,
+      note_equipe: f.note_equipe.value.trim(), vin: {}, formats: [],
     };
-    if (!viaCaisse) {
-      const t = f.prix.value.trim().replace(/\s|€/g, '').replace(',', '.');
-      if (t && !/^\d+(\.\d{1,2})?$/.test(t)) { toast('Prix : écris un nombre, par exemple 12,50', true); return; }
-      v.prix = t ? Number(t) : null;
-    }
-    if (!nouveau) v.visible = f.visible.checked;
+    try {
+      if (!viaCaisse) val.prix = lirePrix(f.prix.value);
+      if (g === 'vins') {
+        const deg = f.vin_degre.value.trim().replace(',', '.');
+        if (deg && !/^\d{1,2}(\.\d{1,2})?$/.test(deg)) throw new Error('Degré : écris un nombre, par exemple 12,5');
+        if (f.vin_millesime.value && !/^(19|20)\d{2}$/.test(f.vin_millesime.value)) throw new Error('Millésime : une année, par exemple 2022');
+        val.vin = Object.fromEntries(Object.entries({ categorie: f.vin_categorie.value, appellation: f.vin_appellation.disabled ? '' : f.vin_appellation.value.trim(),
+          domaine: f.vin_domaine.value.trim(), cuvee: f.vin_cuvee.value.trim(), millesime: f.vin_millesime.value.trim(), couleur: f.vin_couleur.value,
+          cepages: f.vin_cepages.value.trim(), degre: deg, region: f.vin_region.value.trim(), bio: f.vin_bio.checked || '' }).filter(([, x]) => x));
+      }
+      if (g !== 'cuisine') {
+        val.formats = [...f.querySelectorAll('.format')].map(el => {
+          const art = el.querySelector('[data-f=article]')?.value || '';
+          const x = { detail: el.querySelector('[data-f=detail]').value.trim() };
+          if (art) x.caisse_article_id = art; else x.prix = lirePrix(el.querySelector('[data-f=prix]').value);
+          return x;
+        }).filter(x => x.detail || x.caisse_article_id || x.prix !== null);
+      }
+    } catch (ex) { toast(ex.message, true); return; }
+    if (!nouveau) val.visible = f.visible.checked;
+    // Un article de la caisse choisi comme contenance et déjà présent seul sur la carte : on le regroupe ici
+    const doublons = plats.filter(x => x.id !== p.id && val.formats.some(fo => fo.caisse_article_id && fo.caisse_article_id === x.caisse_article_id));
+    if (doublons.length && !await confirmer(`${doublons.map(x => `« ${echap(x.nom)} »`).join(', ')} ${doublons.length > 1 ? 'sont déjà des lignes' : 'est déjà une ligne'} de la carte. Les regrouper ici ? (${doublons.length > 1 ? 'elles seront retirées' : 'elle sera retirée'} de la liste)`, 'Regrouper')) return;
     try {
       if (nouveau) {
-        v.ordre = Math.max(0, ...plats.filter(x => x.rubrique_id === v.rubrique_id).map(x => x.ordre)) + 1;
-        await ecrire(sb.from('carte_plats').insert(v));
-      } else await ecrire(sb.from('carte_plats').update(v).eq('id', p.id));
+        val.ordre = Math.max(0, ...plats.filter(x => x.rubrique_id === val.rubrique_id).map(x => x.ordre)) + 1;
+        await ecrire(sb.from('carte_plats').insert(val));
+      } else await ecrire(sb.from('carte_plats').update(val).eq('id', p.id));
+      for (const x of doublons) await ecrire(sb.from('carte_plats').delete().eq('id', x.id));
       m.fermer(); await charger(); rendre(); toast('Enregistré');
     } catch (ex) { toast(ex.message, true); }
   });

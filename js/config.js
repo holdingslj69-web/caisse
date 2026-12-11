@@ -1,7 +1,7 @@
 // Paramètres de la caisse. Même projet Supabase que Schedule : l'équipe et ses codes sont partagés.
 export const CONFIG = {
   logiciel: 'Caisse du Bistrot',
-  version: '15.13',   // racine majeure 15 = mécanismes fiscaux de caisse_v15.sql ; 15.x = évolutions sans effet sur l'inaltérabilité, la sécurisation, la conservation et l'archivage
+  version: '15.14',   // racine majeure 15 = mécanismes fiscaux de caisse_v15.sql ; 15.x = évolutions sans effet sur l'inaltérabilité, la sécurisation, la conservation et l'archivage
   supabaseUrl: 'https://hgxpvmviywaudtrhosdl.supabase.co',
   // Clé publique : faite pour être dans le navigateur, la sécurité est assurée par les règles de la base.
   supabaseKey: 'sb_publishable_sA5e3dexYC4CpD461MWGPQ_NGA6YTee',

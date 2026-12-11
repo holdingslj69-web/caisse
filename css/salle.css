@@ -214,3 +214,25 @@ main.salle { flex: 1; min-height: 0; display: grid !important; grid-template-col
   .salle-cote .recherche { flex: none; }
   .salle-cote .sans-table { flex-direction: column; overflow: visible; }
 }
+
+/* Fiche descriptive d'un produit (appui long sur sa touche) */
+.tuile[data-a="art"] { -webkit-touch-callout: none; }
+.fiche-produit h3 { font-family: var(--b-titre, Georgia, serif); font-weight: 400; font-size: 1.45rem; margin: .1rem 0 .3rem; }
+.fiche-produit h4 { margin: .9rem 0 .35rem; font-size: .9rem; text-transform: uppercase; letter-spacing: .06em; color: var(--f-gris, #5a6660); }
+.fiche-produit p { margin: .35rem 0; line-height: 1.4; }
+.fp-rubrique { color: var(--f-or, #c8a45c); text-transform: uppercase; letter-spacing: .12em; font-size: .72rem; font-weight: 700; margin: 0 !important; }
+.fp-touche, .fp-note { color: var(--f-gris, #5a6660); font-size: .86rem; }
+.fp-vin { font-size: .95rem; }
+.fp-prix { display: flex; flex-wrap: wrap; gap: .4rem; margin: .5rem 0; }
+.fp-prix span { border: 1.5px solid var(--f-ligne, #ddd2c0); border-radius: 10px; padding: .3rem .6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.fp-prix span.ici { border-color: var(--f-vert, #1f2a24); background: var(--f-vert, #1f2a24); color: var(--f-creme, #f5efe4); }
+.fp-prix small { font-weight: 400; opacity: .8; }
+.fp-desc { font-style: italic; }
+.fp-allerg { display: flex; flex-wrap: wrap; gap: .35rem; }
+.fp-allerg span { background: var(--f-ko-fond, #f6e2dc); color: var(--f-ko, #b3402e); border-radius: 99px; padding: .25rem .65rem; font-weight: 700; font-size: .9rem; }
+.fp-ok { color: var(--f-ok, #2e7d4f); font-weight: 600; }
+.fp-alerte { background: var(--f-or-fond, #f3e8cf); border-radius: 10px; padding: .5rem .7rem; font-weight: 600; }
+.fp-badges { display: flex; gap: .4rem; flex-wrap: wrap; }
+.fp-badges span { background: var(--f-papier, #ece4d6); border-radius: 99px; padding: .2rem .6rem; font-size: .88rem; font-weight: 600; }
+.fp-equipe { background: var(--f-papier, #ece4d6); border-left: 4px solid var(--f-or, #c8a45c); border-radius: 10px; padding: .5rem .7rem; margin-top: .8rem; }
+.fp-equipe p { margin: .2rem 0 0; white-space: pre-wrap; }

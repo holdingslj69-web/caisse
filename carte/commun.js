@@ -6,6 +6,32 @@ export const ALLERGENES = {
 export const MENTION_FAIT_MAISON = 'Plat « fait maison » : élaboré sur place à partir de produits bruts.';
 export const MENTION_ALLERGENES = 'Allergènes : la liste des 14 allergènes majeurs présents dans chaque plat est indiquée sous le plat. Pour toute question, demandez-nous.';
 
+export const CATEGORIES_VIN = {
+  aop: 'AOC / AOP (appellation d\'origine)', igp: 'IGP (indication géographique protégée)', vdf: 'Vin de France (sans indication géographique)',
+  ue: 'Vin de l\'Union européenne (assemblage de pays)', autre: 'Vin d\'un autre pays',
+};
+export const COULEURS_VIN = { rouge: 'Rouge', blanc: 'Blanc', rose: 'Rosé', effervescent: 'Effervescent', orange: 'Orange (macération)', doux: 'Doux / liquoreux' };
+
+// Dénomination légale du vin, telle qu'elle doit figurer sur la carte
+export function denominationVin(v = {}) {
+  const a = (v.appellation || '').trim();
+  switch (v.categorie) {
+    case 'aop': return /^champagne$/i.test(a) ? 'Champagne' : (a ? `AOC ${a}` : '');
+    case 'igp': return a ? `IGP ${a}` : '';
+    case 'vdf': return 'Vin de France';
+    case 'ue': return 'Vin de l\'Union européenne';
+    case 'autre': return a;
+    default: return '';
+  }
+}
+// Mentions facultatives (exactes si indiquées) : domaine, cuvée, millésime, couleur, cépages, degré, région, bio
+export function detailsVin(v = {}) {
+  return [v.domaine, v.cuvee, v.millesime, COULEURS_VIN[v.couleur], v.cepages, v.degre ? `${String(v.degre).replace('.', ',')}\u00a0% vol.` : '', v.region,
+    v.bio ? 'Agriculture biologique' : ''].map(x => String(x || '').trim()).filter(Boolean);
+}
+// Toutes les contenances d'un plat (la principale + les autres)
+export const contenances = p => [{ detail: p.detail, prix: p.prix }, ...(p.formats || [])];
+
 export const echap = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const prixTexte = p => (p === null || p === undefined || p === '') ? '' : fmt.format(Number(p)) + ' €';
@@ -20,17 +46,24 @@ export function htmlCarte(c, { papier = false } = {}) {
   const ligneAllerg = p => p.allergenes?.length
     ? `<p class="allerg">Allergènes : ${p.allergenes.map(a => echap(ALLERGENES[a] || a)).join(', ')}</p>`
     : (p.allergenes_verifies ? '' : '<p class="allerg">Allergènes : nous consulter</p>');
-  const plat = p => `
+  const unPrix = f => `${f.detail ? `<small>${echap(f.detail)}</small> ` : ''}${echap(prixTexte(f.prix))}`;
+  const plat = p => {
+    const cont = contenances(p);
+    const den = denominationVin(p.vin), det = detailsVin(p.vin);
+    return `
     <li class="plat">
       <div class="ligne-plat">
         <span class="nom">${echap(p.nom)}${p.fait_maison ? ' <span class="badge fm" title="Fait maison">⌂</span>' : ''}${p.vegetarien ? ' <span class="badge veg" title="Végétarien">V</span>' : ''}</span>
         <span class="points" aria-hidden="true"></span>
-        <span class="prix">${p.detail ? `<small>${echap(p.detail)}</small> ` : ''}${echap(prixTexte(p.prix))}</span>
+        ${cont.length === 1 ? `<span class="prix">${unPrix(cont[0])}</span>` : ''}
       </div>
+      ${den || det.length ? `<p class="vin">${den ? `<b>${echap(den)}</b>` : ''}${den && det.length ? ' · ' : ''}${det.map(echap).join(' · ')}</p>` : ''}
+      ${cont.length > 1 ? `<p class="formats">${cont.map(f => `<span>${unPrix(f)}</span>`).join('')}</p>` : ''}
       ${p.description ? `<p class="desc">${echap(p.description)}</p>` : ''}
       ${p.origine ? `<p class="origine">${/:/.test(p.origine) ? '' : 'Origine : '}${echap(p.origine)}</p>` : ''}
       ${ligneAllerg(p)}
     </li>`;
+  };
   const rubriques = c.rubriques.map((r, i) => `
     <section class="rubrique" id="r${i}">
       <h2>${echap(r.nom)}</h2>
