@@ -96,3 +96,26 @@ body.style-epure .entete-carte h1 { text-transform: uppercase; letter-spacing: .
 body.style-epure .desc { font-style: normal; }
 body.style-epure .ligne-plat .points { border-bottom-style: solid; border-bottom-color: #ededed; }
 body.style-epure .formule { border-color: #151515; border-radius: 0; }
+/* Ma carte (couleurs importées) */
+body.style-perso.papier .carte-client { background: var(--creme); }
+body.style-perso .rubrique h2 { border-bottom-color: var(--or); }
+body.style-perso .badge.fm { background: var(--or); color: var(--creme); }
+body.titres-manuscrit .entete-carte h1, body.titres-manuscrit .rubrique h2 { font-family: "Chalkboard SE", "Comic Neue", "Segoe Print", "Bradley Hand", Georgia, serif; }
+body.titres-sans .entete-carte h1, body.titres-sans .rubrique h2 { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; font-weight: 300; letter-spacing: .04em; }
+
+/* ---------- Pictogrammes des allergènes et légende ---------- */
+.picto { width: 1.45em; height: 1.45em; display: block; flex: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.allerg-icones { display: flex; flex-wrap: wrap; gap: .3rem; margin: .3rem 0 0; text-decoration: none; width: fit-content; }
+.sommaire .lien-allergenes { background: var(--vert); color: var(--creme); border-color: var(--vert); }
+.legende-allergenes { scroll-margin-top: 3.4rem; background: var(--carte); border: 1px solid var(--ligne); border-radius: 12px; padding: .7rem .8rem; margin: 0 0 .8rem; color: var(--vert); }
+.legende-allergenes h3 { margin: 0 0 .5rem; font-family: Georgia, serif; font-weight: 400; font-size: 1.05rem; }
+.legende-allergenes ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: .4rem .8rem; }
+.legende-allergenes li { display: flex; align-items: center; gap: .45rem; font-size: .86rem; }
+.legende-allergenes .picto { width: 1.6em; height: 1.6em; }
+body.papier .picto { width: 1.25em; height: 1.25em; }
+body.papier .allerg-icones { gap: .2em; margin-top: .15em; }
+body.papier .legende-allergenes { padding: .4em .6em; margin-bottom: .5em; border-radius: 6px; }
+body.papier .legende-allergenes h3 { font-size: 1.1em; margin-bottom: .3em; }
+body.papier .legende-allergenes ul { grid-template-columns: repeat(7, 1fr); gap: .25em .5em; }
+body.papier .legende-allergenes li { font-size: .95em; gap: .3em; }
+@media print { .picto { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }

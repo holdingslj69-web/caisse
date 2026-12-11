@@ -5,7 +5,7 @@
 import { CONFIG } from '../js/config.js';
 import { sb, rpc, traduire } from '../js/outils.js';
 import { brancherMenuApplis } from '../js/applis.js';
-import { ALLERGENES, CATEGORIES_VIN, COULEURS_VIN, STYLES, echap, prixTexte, sembleViande, denominationVin, periodeTexte } from './commun.js';
+import { ALLERGENES, CATEGORIES_VIN, COULEURS_VIN, STYLES, picto, echap, prixTexte, sembleViande, denominationVin, periodeTexte } from './commun.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -139,8 +139,8 @@ function alertes() {
     const ru = rubriques.find(r => r.id === p.rubrique_id);
     if (!p.visible || !ru?.visible || retireEnCaisse(p)) continue;
     if (prixDe(p) === null || prixDe(p) === undefined) a.push({ p, t: 'prix manquant' });
-    if (!p.allergenes.length && !p.allergenes_verifies) a.push({ p, t: 'allergènes à renseigner' });
     const g = ru.genre || 'cuisine';
+    if (g === 'cuisine' && !p.allergenes.length && !p.allergenes_verifies) a.push({ p, t: 'allergènes à renseigner' });   // les boissons : rien à cocher (vins : sulfites affichés d'office)
     if (g === 'cuisine' && sembleViande(`${p.nom} ${p.description}`) && !p.origine && !R.mention_viandes) a.push({ p, t: 'origine de la viande à indiquer' });
     if (g !== 'cuisine' && (!p.detail || (p.formats || []).some(f => !f.detail))) a.push({ p, t: 'contenance à indiquer (ex. : 12 cl, 75 cl)' });
     if (g === 'vins') {
@@ -162,6 +162,7 @@ function vueCarte() {
     <div class="titre-ligne"><h2>Ma carte</h2>
       <div class="actions-tete">
         <button class="btn ia" data-a="assistant">✦ Assistant mise en page</button>
+        <button class="btn" data-a="importer">📄 Importer une carte</button>
         <button class="btn" data-a="apercu">👁 Aperçu client</button>
         ${moi.caisse ? '<button class="btn" data-a="reprendre">↻ Reprendre la caisse</button>' : ''}
       </div></div>
@@ -217,6 +218,7 @@ $('#vue-carte').addEventListener('click', async e => {
     switch (b.dataset.a) {
       case 'apercu': return window.open('voir.html?apercu=1', '_blank');
       case 'assistant': return assistantCarte();
+      case 'importer': return importerCarte('principale');
       case 'reprendre': {
         b.disabled = true;
         const x = await rpc('carte_reprendre_caisse');
@@ -330,7 +332,7 @@ function editerPlat(p) {
 
       <fieldset class="allergenes"><legend>Allergènes présents</legend>
         <div class="grille-allerg">${Object.entries(ALLERGENES).map(([k, t]) =>
-          `<label class="puce-case"><input type="checkbox" name="allerg" value="${k}" ${p.allergenes?.includes(k) ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div>
+          `<label class="puce-case"><input type="checkbox" name="allerg" value="${k}" ${p.allergenes?.includes(k) ? 'checked' : ''}><span>${picto(k, t)}${t}</span></label>`).join('')}</div>
         <label class="case"><input type="checkbox" name="aucun" ${p.allergenes_verifies ? 'checked' : ''}> Vérifié : aucun des 14 allergènes</label>
         <p class="small muted seul-boire">Vin et la plupart des bières : coche « Sulfites » (plus de 10 mg/l).</p>
       </fieldset>
@@ -552,9 +554,10 @@ const REGLES_CARTE = `Règles obligatoires (droit français, carte de restaurant
 - Les allergènes ne sont jamais écrits dans le texte : le restaurateur les renseigne lui-même plat par plat.
 - Français simple, appétissant, sans fautes.`;
 const contexteResto = () => `Restaurant : ${R.titre}${R.sous_titre ? ' (' + R.sous_titre + ')' : ''}, ${R.adresse || 'Lyon'}.`;
-const styleDe = mp => STYLES[mp?.style] ? mp.style : 'bistrot';
-function choixStyles(actuel) {
-  return `<div class="styles">${Object.entries(STYLES).map(([k, x]) => `<button type="button" class="style-choix ${k === actuel ? 'actif' : ''}" data-style="${k}">
+const styleDe = mp => STYLES[mp?.style] || (mp?.style === 'perso' && mp.couleurs) ? mp.style : 'bistrot';
+function choixStyles(actuel, perso = null) {
+  const liste = { ...(perso?.couleurs ? { perso: { nom: 'Ma carte', texte: 'Les couleurs de ta carte importée.', couleurs: [perso.couleurs.fond, perso.couleurs.texte, perso.couleurs.accent] } } : {}), ...STYLES };
+  return `<div class="styles">${Object.entries(liste).map(([k, x]) => `<button type="button" class="style-choix ${k === actuel ? 'actif' : ''}" data-style="${k}">
     <span class="nuancier">${x.couleurs.map(c => `<i style="background:${c}"></i>`).join('')}</span><b>${x.nom}</b><small>${x.texte}</small></button>`).join('')}</div>`;
 }
 
@@ -566,7 +569,7 @@ function assistantCarte() {
     <div class="titre-ligne"><h3>✦ Assistant mise en page</h3><button type="button" class="btn ghost" data-fermer>Fermer</button></div>
     <p class="small muted">Choisis un style pour la page des clients et la carte papier, ou demande conseil à l'assistant : il propose un style,
       l'ordre des rubriques et des descriptions plus appétissantes. Tu coches ce que tu gardes.</p>
-    <h4>Style</h4>${choixStyles(style)}
+    <h4>Style</h4>${choixStyles(style, R.mise_en_page)}
     <label class="case"><input type="checkbox" name="une" ${colonnes === 1 ? 'checked' : ''}> Carte papier sur une seule colonne (petites cartes)</label>
     <div class="actions gauche">
       <button type="button" class="btn primary" data-appliquer-style>Appliquer ce style</button>
@@ -585,7 +588,7 @@ function assistantCarte() {
     R = await ecrire(sb.from('carte_reglages').update({ mise_en_page: { ...(R.mise_en_page || {}), style, colonnes } }).eq('owner_id', R.owner_id).select().single());
   };
   m.el.querySelector('[data-appliquer-style]').addEventListener('click', async () => {
-    try { await enregistrerStyle(); toast(`Style « ${STYLES[style].nom} » appliqué`); } catch (ex) { err.textContent = ex.message; }
+    try { await enregistrerStyle(); toast(`Style « ${STYLES[style]?.nom || 'Ma carte'} » appliqué`); } catch (ex) { err.textContent = ex.message; }
   });
   m.el.querySelector('[data-voir]').addEventListener('click', async () => {
     try { await enregistrerStyle(); window.open('voir.html?apercu=1', '_blank'); } catch (ex) { err.textContent = ex.message; }
@@ -609,7 +612,7 @@ ${REGLES_CARTE}
 Réponds uniquement avec un objet JSON : {"style": "...", "colonnes": 1 ou 2, "pourquoi": "une phrase", "ordre_rubriques": ["noms exacts"], "descriptions": [{"nom": "nom exact du plat", "description": "..."}], "conseils": ["..."]}`;
       const x = lireJSON(await demanderIA(consigne));
       const props = [];
-      if (STYLES[x.style] && (x.style !== styleDe(R.mise_en_page) || (Number(x.colonnes) === 1) !== (Number(R.mise_en_page?.colonnes) === 1)))
+      if (STYLES[x.style] && R.mise_en_page?.style !== 'perso' && (x.style !== styleDe(R.mise_en_page) || (Number(x.colonnes) === 1) !== (Number(R.mise_en_page?.colonnes) === 1)))
         props.push({ type: 'style', style: x.style, colonnes: Number(x.colonnes) === 1 ? 1 : 2,
           html: `Style <ins>${STYLES[x.style].nom}</ins>${Number(x.colonnes) === 1 ? ', une colonne sur papier' : ''}${x.pourquoi ? ` — <small>${echap(x.pourquoi)}</small>` : ''}` });
       const ordre = (x.ordre_rubriques || []).map(n => visibles.find(r => r.nom.toLowerCase() === String(n).toLowerCase())).filter(Boolean);
@@ -664,14 +667,15 @@ const platVide = (x = {}) => ({ nom: String(x.nom || '').slice(0, 60), descripti
   detail: String(x.detail || '').slice(0, 40), allergenes: Array.isArray(x.allergenes) ? x.allergenes.filter(a => a in ALLERGENES) : [],
   allergenes_verifies: !!x.allergenes_verifies, fait_maison: !!x.fait_maison, vegetarien: !!x.vegetarien, origine: String(x.origine || '').slice(0, 80),
   vin: {}, formats: [] });
-const normaliser = rubs => (Array.isArray(rubs) ? rubs : []).slice(0, 12).map(r => ({ nom: String(r.nom || 'Rubrique').slice(0, 40), genre: 'cuisine',
+const normaliser = rubs => (Array.isArray(rubs) ? rubs : []).slice(0, 20).map(r => ({ nom: String(r.nom || 'Rubrique').slice(0, 40), genre: ['vins', 'boissons'].includes(r.genre) ? r.genre : 'cuisine',
   plats: (Array.isArray(r.plats) ? r.plats : []).slice(0, 20).map(platVide).filter(p => p.nom) }));
 function alertesSpeciale(sp) {
   const a = [], formule = sp.formule?.prix;
   for (const r of sp.rubriques || []) for (const p of r.plats || []) {
+    const cuisine = !r.genre || r.genre === 'cuisine';
     if ((p.prix === null || p.prix === undefined) && !formule) a.push(`${p.nom} : prix manquant (ou prix de la formule)`);
-    if (!p.allergenes?.length && !p.allergenes_verifies) a.push(`${p.nom} : allergènes à renseigner`);
-    if (sembleViande(`${p.nom} ${p.description}`) && !p.origine && !R.mention_viandes) a.push(`${p.nom} : origine de la viande à indiquer`);
+    if (cuisine && !p.allergenes?.length && !p.allergenes_verifies) a.push(`${p.nom} : allergènes à renseigner`);
+    if (cuisine && sembleViande(`${p.nom} ${p.description}`) && !p.origine && !R.mention_viandes) a.push(`${p.nom} : origine de la viande à indiquer`);
   }
   return a;
 }
@@ -679,7 +683,7 @@ function alertesSpeciale(sp) {
 function vueSpeciales() {
   const el = $('#vue-speciales');
   el.innerHTML = `
-    <div class="titre-ligne"><h2>Cartes spéciales</h2><button class="btn primary" data-a="sp-nouvelle">＋ Nouvelle carte</button></div>
+    <div class="titre-ligne"><h2>Cartes spéciales</h2><div class="actions-tete"><button class="btn" data-a="sp-importer">📄 Importer une carte</button><button class="btn primary" data-a="sp-nouvelle">＋ Nouvelle carte</button></div></div>
     <p class="aide">Un menu de la Saint-Valentin, une carte d'été, une soirée spéciale… Chaque carte spéciale a son propre QR code et ses dates :
       avant ou après, les clients voient un message à la place. L'assistant peut l'écrire pour toi.</p>
     ${speciales.length ? speciales.map(sp => {
@@ -693,6 +697,7 @@ $('#vue-speciales').addEventListener('click', e => {
   const b = e.target.closest('[data-a], [data-sp]'); if (!b) return;
   if (b.dataset.sp) return editerSpeciale(speciales.find(x => x.id === b.dataset.sp));
   if (b.dataset.a === 'sp-nouvelle') nouvelleSpeciale();
+  if (b.dataset.a === 'sp-importer') importerCarte('speciale');
 });
 
 function nouvelleSpeciale() {
@@ -772,7 +777,7 @@ function editerSpeciale(sp0) {
         <label>Formule <small class="muted">(facultatif)</small><input name="formule_texte" maxlength="150" value="${echap(sp.formule.texte || '')}" placeholder="Entrée, plat et dessert"></label>
         <label>Prix de la formule (€)<input name="formule_prix" inputmode="decimal" value="${sp.formule.prix ?? ''}" placeholder="45"></label>
       </div>
-      <h4>Style</h4>${choixStyles(style)}
+      <h4>Style</h4>${choixStyles(style, sp.mise_en_page.couleurs ? sp.mise_en_page : R.mise_en_page)}
       <label class="case"><input type="checkbox" name="une" ${Number(sp.mise_en_page.colonnes) === 1 ? 'checked' : ''}> Carte papier sur une seule colonne</label>
       <h4>Les plats</h4>
       <div data-rubs></div>
@@ -811,16 +816,17 @@ function editerSpeciale(sp0) {
         <button type="button" class="icone" data-r-haut ${i ? '' : 'disabled'} aria-label="Monter">↑</button>
         <button type="button" class="icone" data-r-suppr aria-label="Supprimer la rubrique">✕</button></div>
       ${r.plats.map((p, j) => {
-        const manque = [(p.prix === null && !sp.formule.prix) ? 'prix' : '', (!p.allergenes.length && !p.allergenes_verifies) ? 'allergènes' : '',
-          (sembleViande(`${p.nom} ${p.description}`) && !p.origine && !R.mention_viandes) ? 'origine de la viande' : ''].filter(Boolean);
+        const cuis = r.genre === 'cuisine';
+        const manque = [(p.prix === null && !sp.formule.prix) ? 'prix' : '', (cuis && !p.allergenes.length && !p.allergenes_verifies) ? 'allergènes' : '',
+          (cuis && sembleViande(`${p.nom} ${p.description}`) && !p.origine && !R.mention_viandes) ? 'origine de la viande' : ''].filter(Boolean);
         return `<div class="ed-plat" data-p="${j}">
         <div class="ligne1"><input data-champ="nom" maxlength="60" value="${echap(p.nom)}" placeholder="Nom du plat" aria-label="Nom du plat">
           <input data-champ="prix" inputmode="decimal" value="${p.prix ?? ''}" placeholder="${sp.formule.prix ? 'formule' : 'Prix €'}" aria-label="Prix TTC">
           <button type="button" class="icone" data-p-suppr aria-label="Retirer le plat">✕</button></div>
         <input data-champ="description" maxlength="200" value="${echap(p.description)}" placeholder="Description (facultatif)" aria-label="Description">
-        <details><summary>Allergènes : ${p.allergenes.length ? p.allergenes.map(a => ALLERGENES[a]).join(', ') : p.allergenes_verifies ? 'aucun (vérifié)' : '<span class="manque">à renseigner</span>'}
+        <details><summary>Allergènes : ${p.allergenes.length ? p.allergenes.map(a => ALLERGENES[a]).join(', ') : p.allergenes_verifies ? 'aucun (vérifié)' : cuis ? '<span class="manque">à renseigner</span>' : r.genre === 'vins' ? 'sulfites (affichés d\'office)' : 'rien à cocher'}
           · ${p.fait_maison ? 'fait maison' : ''}${p.vegetarien ? ' végétarien' : ''}${p.origine ? ' · ' + echap(p.origine) : ''}</summary>
-          <div class="grille-allerg">${Object.entries(ALLERGENES).map(([k, t]) => `<label class="puce-case"><input type="checkbox" data-allerg="${k}" ${p.allergenes.includes(k) ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div>
+          <div class="grille-allerg">${Object.entries(ALLERGENES).map(([k, t]) => `<label class="puce-case"><input type="checkbox" data-allerg="${k}" ${p.allergenes.includes(k) ? 'checked' : ''}><span>${picto(k, t)}${t}</span></label>`).join('')}</div>
           <div class="options"><label><input type="checkbox" data-champ="allergenes_verifies" ${p.allergenes_verifies ? 'checked' : ''}> Aucun des 14 (vérifié)</label>
             <label><input type="checkbox" data-champ="fait_maison" ${p.fait_maison ? 'checked' : ''}> Fait maison</label>
             <label><input type="checkbox" data-champ="vegetarien" ${p.vegetarien ? 'checked' : ''}> Végétarien</label></div>
@@ -876,7 +882,7 @@ function editerSpeciale(sp0) {
     const fp = lirePrix(f.formule_prix.value);
     const ligne = { nom: f.nom.value.trim(), sous_titre: f.sous_titre.value.trim(), type: f.type.value, du: f.du.value || null, au: f.au.value || null,
       formule: f.formule_texte.value.trim() || fp !== null ? { texte: f.formule_texte.value.trim(), prix: fp } : {},
-      mise_en_page: { ...sp.mise_en_page, style, colonnes: f.une.checked ? 1 : 2 }, mention_libre: f.mention_libre.value.trim(),
+      mise_en_page: { ...(style === 'perso' && !sp.mise_en_page.couleurs && R.mise_en_page?.couleurs ? { couleurs: R.mise_en_page.couleurs, titres: R.mise_en_page.titres } : {}), ...sp.mise_en_page, style, colonnes: f.une.checked ? 1 : 2 }, mention_libre: f.mention_libre.value.trim(),
       rubriques: sp.rubriques.map(r => ({ ...r, nom: r.nom.trim() || 'Rubrique', plats: r.plats.filter(p => p.nom.trim()).map(p => ({ ...p, nom: p.nom.trim(), description: p.description.trim(), origine: p.origine.trim() })) })),
       ...extra };
     const x = await ecrire(sb.from('carte_speciales').update(ligne).eq('id', sp.id).select().single());
@@ -955,6 +961,209 @@ Réponds uniquement avec le JSON complet modifié, même forme : {"nom", "sous_t
       toast('Retouché : relis, puis « Enregistrer »');
     } catch (ex) { err.textContent = ex.message; }
     finally { b.disabled = false; b.textContent = '✦ Retoucher'; }
+  });
+}
+
+// ====================================================================== Importer une carte existante (photo ou PDF)
+// L'assistant lit la carte (même IA gratuite que Brigade), on relit et on coche ce qu'on garde.
+// Jamais d'allergènes repris automatiquement : une lecture de photo peut se tromper, c'est au restaurateur de les cocher.
+let pdfLib = null;
+function chargerPdf() {
+  if (pdfLib) return Promise.resolve(pdfLib);
+  return new Promise((ok, ko) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    s.onload = () => { try { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; pdfLib = window.pdfjsLib; ok(pdfLib); } catch (e) { ko(e); } };
+    s.onerror = () => ko(new Error('Lecture des PDF impossible (pas de connexion ?).'));
+    document.head.appendChild(s);
+  });
+}
+// Chaque page devient une image JPEG d'au plus 1 600 px (6 pages au total : limite du lecteur)
+async function enImages(fichiers) {
+  const toile = async source => {
+    const c = document.createElement('canvas');
+    const k = Math.min(1, 1600 / Math.max(source.width, source.height));
+    c.width = Math.round(source.width * k); c.height = Math.round(source.height * k);
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(source, 0, 0, c.width, c.height);
+    const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+    return { type: 'image/jpeg', data: await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(',')[1]); fr.readAsDataURL(b); }), apercu: URL.createObjectURL(b) };
+  };
+  const out = [];
+  for (const f of fichiers) {
+    if (out.length >= 6) break;
+    if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name || '')) {
+      const lib = await chargerPdf(), doc = await lib.getDocument({ data: await f.arrayBuffer() }).promise;
+      for (let i = 1; i <= doc.numPages && out.length < 6; i++) {
+        const pg = await doc.getPage(i), vp = pg.getViewport({ scale: 2 }), c = document.createElement('canvas');
+        c.width = vp.width; c.height = vp.height;
+        await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+        out.push(await toile(c));
+      }
+    } else if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|heic)$/i.test(f.name || '')) {
+      out.push(await toile(await createImageBitmap(f)));
+    }
+  }
+  return out;
+}
+const cleNom = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/œ/g, 'oe').replace(/[^a-z0-9]+/g, ' ').trim();
+const memeNom = (a, b) => { const x = cleNom(a), y = cleNom(b); return x && y && (x === y || (Math.min(x.length, y.length) >= 5 && (x.includes(y) || y.includes(x)))); };
+const hexOk = h => /^#[0-9a-f]{6}$/i.test(String(h || '').trim()) ? String(h).trim().toLowerCase() : null;
+function luminance(h) {
+  const v = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(c => c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+}
+const contraste = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+// Style « Ma carte » à partir des couleurs lues ; on garantit un texte bien lisible (contraste ≥ 4,5)
+function stylePerso(s = {}) {
+  let fond = hexOk(s.fond) || '#f5efe4', texte = hexOk(s.texte) || '#1f2a24', accent = hexOk(s.accent) || '#c8a45c';
+  if (contraste(fond, texte) < 4.5) texte = luminance(fond) > 0.35 ? '#1a1a1a' : '#f4f1ea';
+  const titres = ['serif', 'manuscrit', 'sans'].includes(s.titres) ? s.titres : 'serif';
+  return { style: 'perso', couleurs: { fond, texte, accent }, titres };
+}
+
+async function lireCarte(images) {
+  const consigne = `Ces images sont une carte de restaurant (menu). Recopie-la fidèlement, telle qu'elle est écrite.
+- Rubriques dans l'ordre de la carte (Entrées, Plats, Desserts, Vins, Boissons…). "genre" : "cuisine", "vins" ou "boissons".
+- Pour chaque ligne : le nom exact, la description si elle est écrite, le prix en nombre (12.5) ou null s'il n'y en a pas, la contenance ou précision ("12 cl", "75 cl", "pour 2") si elle est écrite.
+- "origine" seulement si la provenance d'une viande est écrite. "fait_maison" et "vegetarien" à true seulement si c'est indiqué sur la carte (logo ou mention).
+- Si la carte a un prix de formule ou de menu (ex. « Menu entrée + plat + dessert 32 € »), mets-le dans "formule".
+- N'invente rien, ne corrige pas les plats. Ignore les allergènes (ils seront saisis à la main).
+- "style" décrit l'apparence de la carte : couleur du fond, du texte et d'accent (titres, traits) en hexadécimal, et l'allure des titres : "serif" (classique), "manuscrit" (écrit à la main, ardoise) ou "sans" (moderne).
+Réponds uniquement avec un objet JSON : {"titre": "nom du restaurant ou de la carte, ou vide", "formule": {"texte": "", "prix": null},
+"rubriques": [{"nom": "...", "genre": "cuisine", "plats": [{"nom": "...", "description": "", "prix": null, "detail": "", "origine": "", "fait_maison": false, "vegetarien": false}]}],
+"style": {"fond": "#rrggbb", "texte": "#rrggbb", "accent": "#rrggbb", "titres": "serif"}, "mentions": "phrase écrite en bas de la carte, ou vide"}`;
+  const s = (await sb.auth.getSession()).data.session;
+  if (!s) throw new Error('Session expirée, reconnecte-toi.');
+  let r;
+  try {
+    r = await fetch(CONFIG.iaUrl || `${CONFIG.supabaseUrl}/functions/v1/brigade-ia`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CONFIG.supabaseKey, Authorization: `Bearer ${s.access_token}` },
+      body: JSON.stringify({ prompt: consigne, images: images.map(({ type, data }) => ({ type, data })) }),
+    });
+  } catch { throw new Error('Pas de connexion internet.'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.erreur || 'L\'assistant ne répond pas pour le moment.');
+  const x = lireJSON(j.texte);
+  const rubs = (Array.isArray(x.rubriques) ? x.rubriques : []).slice(0, 20).map(ru => ({
+    nom: String(ru.nom || 'Rubrique').slice(0, 40), genre: ['cuisine', 'vins', 'boissons'].includes(ru.genre) ? ru.genre : 'cuisine',
+    plats: (Array.isArray(ru.plats) ? ru.plats : []).slice(0, 40).map(p => ({ ...platVide(p), allergenes: [], allergenes_verifies: false })).filter(p => p.nom),
+  })).filter(ru => ru.plats.length);
+  if (!rubs.length) throw new Error('L\'assistant n\'a pas réussi à lire de plats : essaie une photo plus nette, bien droite et en pleine lumière.');
+  const prixF = x.formule?.prix != null && !isNaN(Number(x.formule.prix)) ? Number(x.formule.prix) : null;
+  return { titre: String(x.titre || '').slice(0, 60), rubriques: rubs, style: stylePerso(x.style || {}), mentions: String(x.mentions || '').slice(0, 400),
+    formule: x.formule?.texte || prixF !== null ? { texte: String(x.formule?.texte || '').slice(0, 150), prix: prixF } : {} };
+}
+
+// Fenêtre d'import : vers la carte principale (« principale ») ou vers une nouvelle carte spéciale (« speciale »)
+function importerCarte(vers = 'principale') {
+  const m = modale(`
+    <div class="titre-ligne"><h3>📄 Importer une carte</h3><button type="button" class="btn ghost" data-fermer>Fermer</button></div>
+    <p class="small muted">Photo de ta carte (une page par photo) ou PDF, 6 pages au plus. L'assistant la lit, puis tu coches ce que tu gardes.
+      ${vers === 'principale' ? (moi.caisse ? 'Les plats déjà venus de la caisse reçoivent leur description ; les prix restent ceux de la caisse.' : '') : 'Elle devient une nouvelle carte spéciale, avec son QR code.'}
+      Les allergènes ne sont jamais repris : tu les cocheras plat par plat.</p>
+    <label class="btn primary grand" style="cursor:pointer;text-align:center">📷 Choisir les photos ou le PDF<input type="file" accept="image/*,application/pdf" multiple hidden data-fichiers></label>
+    <div class="apercus-import" data-apercus></div>
+    <p class="small muted" data-etat></p>
+    <p class="erreur" data-err></p>
+    <div data-resultat></div>`, 'large');
+  const err = m.el.querySelector('[data-err]'), etat = m.el.querySelector('[data-etat]');
+  m.el.querySelector('[data-fichiers]').addEventListener('change', async e => {
+    const fichiers = [...e.target.files]; e.target.value = '';
+    if (!fichiers.length) return;
+    err.textContent = ''; m.el.querySelector('[data-resultat]').innerHTML = '';
+    try {
+      etat.textContent = 'Préparation des pages…';
+      const images = await enImages(fichiers);
+      if (!images.length) throw new Error('Ce fichier n\'est ni une photo ni un PDF.');
+      m.el.querySelector('[data-apercus]').innerHTML = images.map(i => `<img src="${i.apercu}" alt="">`).join('');
+      etat.textContent = `L'assistant lit ${images.length > 1 ? 'les ' + images.length + ' pages' : 'la carte'}… (30 secondes à 1 minute)`;
+      const lu = await lireCarte(images);
+      etat.textContent = '';
+      (vers === 'principale' ? propositionsPrincipale : propositionsSpeciale)(m, lu);
+    } catch (ex) { etat.textContent = ''; err.textContent = ex.message; }
+  });
+}
+
+function apercuStyle(st) {
+  const c = st.couleurs;
+  return `<span class="nuancier" style="display:inline-flex;width:6rem;height:1rem;vertical-align:middle;border-radius:4px;overflow:hidden;border:1px solid var(--f-ligne)">
+    <i style="flex:1;background:${c.fond}"></i><i style="flex:1;background:${c.texte}"></i><i style="flex:1;background:${c.accent}"></i></span>`;
+}
+
+// Carte principale : descriptions pour les plats existants, plats et rubriques qui manquent, style « Ma carte »
+function propositionsPrincipale(m, lu) {
+  const props = [], err = m.el.querySelector('[data-err]');
+  props.push({ type: 'style', html: `Style <ins>« Ma carte »</ins> avec tes couleurs ${apercuStyle(lu.style)} (titres ${({ serif: 'classiques', manuscrit: 'écrits à la main', sans: 'modernes' })[lu.style.titres]})`, coche: false });
+  for (const ru of lu.rubriques) {
+    const rub = rubriques.find(r => memeNom(r.nom, ru.nom));
+    for (const p of ru.plats) {
+      const ex = plats.find(x => memeNom(x.nom, p.nom));
+      if (ex) {
+        if (p.description && cleNom(p.description) !== cleNom(ex.description))
+          props.push({ type: 'desc', plat: ex, texte: p.description, html: `<b>${echap(ex.nom)}</b> : description <ins>${echap(p.description)}</ins>${ex.description ? ` <small>(au lieu de « ${echap(ex.description)} »)</small>` : ''}`, coche: !ex.description });
+        if (p.origine && !ex.origine) props.push({ type: 'origine', plat: ex, texte: p.origine, html: `<b>${echap(ex.nom)}</b> : origine <ins>${echap(p.origine)}</ins>`, coche: true });
+        if (!lie(ex) && p.prix !== null && Number(p.prix) !== Number(ex.prix))
+          props.push({ type: 'prix', plat: ex, prix: p.prix, html: `<b>${echap(ex.nom)}</b> : prix <ins>${echap(prixTexte(p.prix))}</ins> <small>(actuellement ${echap(prixTexte(ex.prix)) || 'aucun'})</small>`, coche: false });
+      } else {
+        props.push({ type: 'ajout', rub: rub || null, rubNom: ru.nom, genre: ru.genre, plat: p,
+          html: `Ajouter <ins>${echap(p.nom)}</ins>${p.prix !== null ? ' · ' + echap(prixTexte(p.prix)) : ''} dans « ${echap(rub ? rub.nom : ru.nom)} »${rub ? '' : ' <small>(nouvelle rubrique)</small>'}${p.description ? `<br><small>${echap(p.description)}</small>` : ''}`, coche: true });
+      }
+    }
+  }
+  const zone = m.el.querySelector('[data-resultat]');
+  const nAjouts = props.filter(p => p.type === 'ajout').length;
+  zone.innerHTML = `<h4>L'assistant a lu ${lu.rubriques.reduce((t, r) => t + r.plats.length, 0)} lignes dans ${lu.rubriques.length} rubrique${lu.rubriques.length > 1 ? 's' : ''}</h4>
+    ${nAjouts && moi.caisse ? `<p class="small muted">${nAjouts} plat${nAjouts > 1 ? 's' : ''} introuvable${nAjouts > 1 ? 's' : ''} dans la caisse : s'ils y existent sous un autre nom, décoche-les pour éviter les doublons.</p>` : ''}
+    <div class="propositions">${props.map((p, i) => `<label class="proposition"><input type="checkbox" data-prop="${i}" ${p.coche ? 'checked' : ''}><span>${p.html}</span></label>`).join('')}</div>
+    <p class="small muted">Relis bien : une photo peut être mal lue. Les plats ajoutés devront recevoir leurs allergènes.</p>
+    <div class="actions"><button type="button" class="btn primary" data-garder>Appliquer la sélection</button></div>`;
+  zone.querySelector('[data-garder]').addEventListener('click', async e => {
+    const b = e.target; b.disabled = true; err.textContent = '';
+    try {
+      const choisis = props.filter((_, i) => zone.querySelector(`[data-prop="${i}"]`).checked);
+      const nouvellesRubs = new Map();
+      for (const p of choisis) {
+        if (p.type === 'style') R = await ecrire(sb.from('carte_reglages').update({ mise_en_page: { ...(R.mise_en_page || {}), ...lu.style } }).eq('owner_id', R.owner_id).select().single());
+        if (p.type === 'desc') await ecrire(sb.from('carte_plats').update({ description: p.texte }).eq('id', p.plat.id));
+        if (p.type === 'origine') await ecrire(sb.from('carte_plats').update({ origine: p.texte }).eq('id', p.plat.id));
+        if (p.type === 'prix') await ecrire(sb.from('carte_plats').update({ prix: p.prix }).eq('id', p.plat.id));
+        if (p.type === 'ajout') {
+          let rid = p.rub?.id || nouvellesRubs.get(cleNom(p.rubNom));
+          if (!rid) {
+            const r = await ecrire(sb.from('carte_rubriques').insert({ nom: p.rubNom, genre: p.genre, ordre: Math.max(0, ...rubriques.map(x => x.ordre)) + 1 + nouvellesRubs.size }).select().single());
+            rid = r.id; nouvellesRubs.set(cleNom(p.rubNom), rid);
+          }
+          const { nom, description, prix, detail, origine, fait_maison, vegetarien } = p.plat;
+          await ecrire(sb.from('carte_plats').insert({ rubrique_id: rid, nom, description, prix, detail, origine, fait_maison: p.genre === 'cuisine' && fait_maison,
+            vegetarien: p.genre === 'cuisine' && vegetarien, ordre: 100 + choisis.indexOf(p) }));
+        }
+      }
+      m.fermer(); await charger(); rendre();
+      toast(choisis.length ? `${choisis.length} changement${choisis.length > 1 ? 's' : ''} appliqué${choisis.length > 1 ? 's' : ''} : pense aux allergènes des plats ajoutés` : 'Rien n\'a été changé');
+    } catch (ex) { err.textContent = ex.message; b.disabled = false; }
+  });
+}
+
+// Carte spéciale : tout le contenu lu devient une nouvelle carte (style « Ma carte » ou un style existant)
+function propositionsSpeciale(m, lu) {
+  const zone = m.el.querySelector('[data-resultat]'), err = m.el.querySelector('[data-err]');
+  zone.innerHTML = `<h4>L'assistant a lu ${lu.rubriques.reduce((t, r) => t + r.plats.length, 0)} lignes</h4>
+    <div class="propositions">${lu.rubriques.map(r => `<div class="proposition"><span><b>${echap(r.nom)}</b> : ${r.plats.map(p => echap(p.nom) + (p.prix !== null ? ' ' + echap(prixTexte(p.prix)) : '')).join(' · ')}</span></div>`).join('')}</div>
+    ${lu.formule.prix ? `<p>Formule : <b>${echap(lu.formule.texte || 'menu')} ${echap(prixTexte(lu.formule.prix))}</b></p>` : ''}
+    <label>Nom de la carte<input name="nom_import" maxlength="60" value="${echap(lu.titre && !memeNom(lu.titre, R.titre) ? lu.titre : '')}" placeholder="Carte d'hiver, Menu du réveillon…"></label>
+    <label class="case"><input type="checkbox" name="style_import" checked> Garder l'allure de ma carte ${apercuStyle(lu.style)}</label>
+    <div class="actions"><button type="button" class="btn primary" data-creer>Créer la carte spéciale</button></div>`;
+  zone.querySelector('[data-creer]').addEventListener('click', async e => {
+    const b = e.target; err.textContent = '';
+    const nom = zone.querySelector('[name=nom_import]').value.trim();
+    if (!nom) return err.textContent = 'Donne un nom à la carte.';
+    b.disabled = true;
+    try {
+      const sp = await ecrire(sb.from('carte_speciales').insert({ nom, type: 'temporaire', rubriques: lu.rubriques, formule: lu.formule, mention_libre: lu.mentions,
+        mise_en_page: zone.querySelector('[name=style_import]').checked ? lu.style : { style: 'bistrot' } }).select().single());
+      m.fermer(); await charger(); allerA('speciales'); editerSpeciale(speciales.find(x => x.id === sp.id) || sp);
+      toast('Carte créée : relis-la et coche les allergènes de chaque plat');
+    } catch (ex) { err.textContent = ex.message; b.disabled = false; }
   });
 }
 

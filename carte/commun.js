@@ -4,13 +4,35 @@ export const ALLERGENES = {
   fruits_a_coque: 'Fruits à coque', celeri: 'Céleri', moutarde: 'Moutarde', sesame: 'Sésame', sulfites: 'Sulfites', lupin: 'Lupin', mollusques: 'Mollusques',
 };
 export const MENTION_FAIT_MAISON = 'Plat « fait maison » : élaboré sur place à partir de produits bruts.';
-export const MENTION_ALLERGENES = 'Allergènes : la liste des 14 allergènes majeurs présents dans chaque plat est indiquée sous le plat. Pour toute question, demandez-nous.';
+export const MENTION_ALLERGENES = 'Allergènes : les pictogrammes sous chaque plat indiquent les allergènes majeurs présents (voir la légende). Pour toute question, demandez-nous.';
 
 export const CATEGORIES_VIN = {
   aop: 'AOC / AOP (appellation d\'origine)', igp: 'IGP (indication géographique protégée)', vdf: 'Vin de France (sans indication géographique)',
   ue: 'Vin de l\'Union européenne (assemblage de pays)', autre: 'Vin d\'un autre pays',
 };
 export const COULEURS_VIN = { rouge: 'Rouge', blanc: 'Blanc', rose: 'Rosé', effervescent: 'Effervescent', orange: 'Orange (macération)', doux: 'Doux / liquoreux' };
+
+// Pictogrammes des 14 allergènes (dessins maison, libres de droits) : un rond de couleur avec un dessin blanc
+export const PICTOS = {
+  gluten: ['#b8862b', '<path d="M12 20V7"/><path d="M12 9c-2-1-3-3-3-5 2 0 3 2 3 4zM12 9c2-1 3-3 3-5-2 0-3 2-3 4zM12 13c-2-1-3-3-3-5 2 0 3 2 3 4zM12 13c2-1 3-3 3-5-2 0-3 2-3 4zM12 17c-2-1-3-3-3-5 2 0 3 2 3 4zM12 17c2-1 3-3 3-5-2 0-3 2-3 4z" fill="#fff"/>'],
+  crustaces: ['#d0573b', '<path d="M7 14c0-4 3-7 7-7 2 0 3 1 3 2-3 0-6 2-6 5 0 2 2 3 4 3l-2 2c-3 0-6-2-6-5z" fill="#fff"/><path d="M14 7l2-3M16 8l3-2"/><path d="M8 18l-2 2M10 19l-1 2"/>'],
+  oeufs: ['#e0a526', '<path d="M12 4c3 0 5.5 4.5 5.5 8.5S15 19 12 19s-5.5-2.5-5.5-6.5S9 4 12 4z" fill="#fff"/>'],
+  poissons: ['#2f7fae', '<path d="M4 12c2.5-3.5 5.5-5 9-5 3 0 5 2 6 5-1 3-3 5-6 5-3.5 0-6.5-1.5-9-5z" fill="#fff"/><path d="M4 12l-2-3v6z" fill="#fff"/><circle cx="15.5" cy="11" r="1" fill="#2f7fae" stroke="none"/>'],
+  arachides: ['#9c6b3c', '<path d="M12 4.5c2.2 0 3.6 1.7 3.6 3.6 0 1.4-.8 2.2-.8 3.9s.8 2.5.8 3.9c0 1.9-1.4 3.6-3.6 3.6s-3.6-1.7-3.6-3.6c0-1.4.8-2.2.8-3.9s-.8-2.5-.8-3.9c0-1.9 1.4-3.6 3.6-3.6z" fill="#fff"/>'],
+  soja: ['#6a9a3a', '<path d="M5 15c1-6 6-10 13-10-1 7-5 12-11 13z" fill="#fff"/><circle cx="10" cy="14" r="1.4" fill="#6a9a3a" stroke="none"/><circle cx="12.6" cy="11.2" r="1.4" fill="#6a9a3a" stroke="none"/><circle cx="15.2" cy="8.4" r="1.4" fill="#6a9a3a" stroke="none"/>'],
+  lait: ['#4f86c6', '<path d="M10 3h4v3l2 3v11H8V9l2-3z" fill="#fff"/><path d="M8 12h8" stroke="#4f86c6"/>'],
+  fruits_a_coque: ['#8a5a2b', '<path d="M6 10c0-3 3-5 6-5s6 2 6 5z" fill="#fff"/><path d="M7.5 10.5h9c0 4.5-2 8.5-4.5 8.5s-4.5-4-4.5-8.5z" fill="#fff"/><path d="M12 5V3"/>'],
+  celeri: ['#4a9a5a', '<path d="M9 21V10M12 21V8M15 21V10"/><path d="M9 10c-2-1-3-3-2-5 2 0 3 2 2 5zM12 8c-1-2-1-4 0-5 1 1 1 3 0 5zM15 10c2-1 3-3 2-5-2 0-3 2-2 5z" fill="#fff"/>'],
+  moutarde: ['#c9a400', '<path d="M8 9h8v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1z" fill="#fff"/><path d="M9 6h6v3H9z" fill="#fff"/><path d="M11 3h2v3h-2z" fill="#fff"/>'],
+  sesame: ['#b5893e', '<path d="M8 6c1.5 1 1.5 4 0 5-1.5-1-1.5-4 0-5zM16 6c1.5 1 1.5 4 0 5-1.5-1-1.5-4 0-5zM12 12c1.5 1 1.5 4 0 5-1.5-1-1.5-4 0-5z" fill="#fff"/>'],
+  sulfites: ['#8e2c48', '<path d="M7 4h10c0 4-2 7-5 7s-5-3-5-7z" fill="#fff"/><path d="M12 11v7M8.5 20h7"/>'],
+  lupin: ['#7d5ba6', '<circle cx="12" cy="5.5" r="1.6" fill="#fff"/><circle cx="10" cy="9" r="1.8" fill="#fff"/><circle cx="14" cy="9" r="1.8" fill="#fff"/><circle cx="10" cy="13" r="1.9" fill="#fff"/><circle cx="14" cy="13" r="1.9" fill="#fff"/><path d="M12 15v6"/>'],
+  mollusques: ['#4c7d8f', '<path d="M12 19L4.5 10c1-3.5 4-5.5 7.5-5.5s6.5 2 7.5 5.5z" fill="#fff"/><path d="M12 19V5M12 19L8 6M12 19l4-13" stroke="#4c7d8f"/>'],
+};
+export function picto(a, nom = '') {
+  const p = PICTOS[a]; if (!p) return '';
+  return `<svg class="picto" viewBox="0 0 24 24" role="img" aria-label="${nom || a}"><title>${nom || a}</title><circle cx="12" cy="12" r="12" fill="${p[0]}"/><g fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" transform="translate(2.4 2.4) scale(.8)">${p[1]}</g></svg>`;
+}
 
 // Dénomination légale du vin, telle qu'elle doit figurer sur la carte
 export function denominationVin(v = {}) {
@@ -57,11 +79,18 @@ export function periodeTexte(s) {
 // HTML de la carte (page client, aperçu, papier)
 export function htmlCarte(c, { papier = false } = {}) {
   const fm = c.rubriques.some(r => r.plats.some(p => p.fait_maison));
-  const ligneAllerg = p => p.allergenes?.length
-    ? `<p class="allerg">Allergènes : ${p.allergenes.map(a => echap(ALLERGENES[a] || a)).join(', ')}</p>`
-    : (p.allergenes_verifies ? '' : '<p class="allerg">Allergènes : nous consulter</p>');
+  // Allergènes : pour la nourriture. Boissons : seulement ce qui est coché ; vins : sulfites affichés d'office (obligatoires au-delà de 10 mg/l, soit presque tous les vins)
+  const ligneAllerg = (p, genre = 'cuisine') => {
+    const liste = [...(p.allergenes || [])];
+    if (genre === 'vins' && !liste.includes('sulfites')) liste.push('sulfites');
+    if (liste.length) {
+      const noms = liste.map(a => ALLERGENES[a] || a);
+      return `<a class="allerg-icones" href="#legende-allergenes" aria-label="${genre === 'cuisine' ? 'Allergènes' : 'Contient'} : ${echap(noms.join(', '))} (voir la légende)">${liste.map(a => picto(a, echap(ALLERGENES[a] || a))).join('')}</a>`;
+    }
+    return genre === 'cuisine' && !p.allergenes_verifies ? '<p class="allerg">Allergènes : nous consulter</p>' : '';
+  };
   const unPrix = f => `${f.detail ? `<small>${echap(f.detail)}</small> ` : ''}${echap(prixTexte(f.prix))}`;
-  const plat = p => {
+  const plat = (p, genre) => {
     const cont = contenances(p);
     const den = denominationVin(p.vin), det = detailsVin(p.vin);
     return `
@@ -75,14 +104,18 @@ export function htmlCarte(c, { papier = false } = {}) {
       ${cont.length > 1 ? `<p class="formats">${cont.map(f => `<span>${unPrix(f)}</span>`).join('')}</p>` : ''}
       ${p.description ? `<p class="desc">${echap(p.description)}</p>` : ''}
       ${p.origine ? `<p class="origine">${/:/.test(p.origine) ? '' : 'Origine : '}${echap(p.origine)}</p>` : ''}
-      ${ligneAllerg(p)}
+      ${ligneAllerg(p, genre)}
     </li>`;
   };
   const rubriques = c.rubriques.map((r, i) => `
     <section class="rubrique" id="r${i}">
       <h2>${echap(r.nom)}</h2>
-      <ul>${r.plats.map(plat).join('')}</ul>
+      <ul>${r.plats.map(p => plat(p, r.genre || 'cuisine')).join('')}</ul>
     </section>`).join('');
+  // Légende des pictogrammes : seulement les allergènes présents sur cette carte
+  const presents = Object.keys(ALLERGENES).filter(a => c.rubriques.some(r => r.plats.some(p => (p.allergenes || []).includes(a) || (a === 'sulfites' && r.genre === 'vins'))));
+  const legendeAllerg = presents.length ? `<section class="legende-allergenes" id="legende-allergenes"><h3>Allergènes</h3>
+    <ul>${presents.map(a => `<li>${picto(a, echap(ALLERGENES[a]))}<span>${echap(ALLERGENES[a])}</span></li>`).join('')}</ul></section>` : '';
   const legendes = [
     fm ? `<p><span class="badge fm">⌂</span> ${MENTION_FAIT_MAISON}</p>` : '',
     c.rubriques.some(r => r.plats.some(p => p.vegetarien)) ? '<p><span class="badge veg">V</span> Plat végétarien.</p>' : '',
@@ -99,7 +132,7 @@ export function htmlCarte(c, { papier = false } = {}) {
       ${c.speciale ? `<p class="periode">${echap(periodeTexte(c.speciale))}</p>` : ''}
     </header>
     ${c.formule && (c.formule.texte || c.formule.prix) ? `<div class="formule">${c.formule.texte ? `<span>${echap(c.formule.texte)}</span>` : ''}${c.formule.prix ? `<b>${echap(prixTexte(c.formule.prix))}</b>` : ''}</div>` : ''}
-    ${!papier && c.rubriques.length > 1 ? `<nav class="sommaire" aria-label="Rubriques">${c.rubriques.map((r, i) => `<a href="#r${i}">${echap(r.nom)}</a>`).join('')}</nav>` : ''}
+    ${!papier && (c.rubriques.length > 1 || legendeAllerg) ? `<nav class="sommaire" aria-label="Rubriques">${c.rubriques.map((r, i) => `<a href="#r${i}">${echap(r.nom)}</a>`).join('')}${legendeAllerg ? '<a class="lien-allergenes" href="#legende-allergenes">ⓘ Allergènes</a>' : ''}</nav>` : ''}
     <div class="rubriques">${rubriques || '<p class="vide">La carte arrive bientôt.</p>'}</div>
-    <footer class="mentions">${legendes}${c.adresse ? `<p class="adresse">${echap(c.speciale && c.nom_restaurant ? c.nom_restaurant : c.titre)} · ${echap(c.adresse)}</p>` : ''}</footer>`;
+    <footer class="mentions">${legendeAllerg}${legendes}${c.adresse ? `<p class="adresse">${echap(c.speciale && c.nom_restaurant ? c.nom_restaurant : c.titre)} · ${echap(c.adresse)}</p>` : ''}</footer>`;
 }

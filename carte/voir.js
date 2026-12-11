@@ -43,6 +43,16 @@ try {
   const style = (c && c.mise_en_page && c.mise_en_page.style) || 'bistrot';
   document.body.classList.add('style-' + style.replace(/[^a-z]/g, ''));
   if (c && c.mise_en_page && Number(c.mise_en_page.colonnes) === 1) document.body.classList.add('une-colonne');
+  // Style « Ma carte » : les couleurs de la carte importée (vérifiées à l'import pour rester lisibles)
+  const perso = style === 'perso' && c.mise_en_page.couleurs;
+  if (perso) {
+    const hex = v => /^#[0-9a-f]{6}$/i.test(v || '') ? v : null, st = document.body.style;
+    const fond = hex(perso.fond), texte = hex(perso.texte), accent = hex(perso.accent);
+    if (fond) { st.setProperty('--creme', fond); st.setProperty('--carte', fond); }
+    if (texte) { st.setProperty('--vert', texte); st.setProperty('--gris', `color-mix(in srgb, ${texte} 70%, ${fond || '#fff'})`); st.setProperty('--ligne', `color-mix(in srgb, ${texte} 18%, ${fond || '#fff'})`); }
+    if (accent) st.setProperty('--or', accent);
+    document.body.classList.add('titres-' + (['serif', 'manuscrit', 'sans'].includes(c.mise_en_page.titres) ? c.mise_en_page.titres : 'serif'));
+  }
   if (c && c.indisponible) {
     document.title = `${c.titre} · La carte`;
     zone.innerHTML = `<div class="absente"><h1>${echap(c.titre)}</h1><p>${echap(c.message)}</p></div>`;
