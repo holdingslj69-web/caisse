@@ -98,6 +98,15 @@ export const contenances = p => [{ detail: p.detail, prix: p.prix }, ...(p.forma
 export const echap = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const prixTexte = p => (p === null || p === undefined || p === '') ? '' : fmt.format(Number(p)) + ' €';
+// Prix sur la carte des clients (règle de présentation) : sans le signe « € » et sans « ,00 » (« 16 », « 6,50 »),
+// seulement si la mention du bas dit déjà que les prix sont en euros (obligation légale : prix TTC en euros).
+export const prixSansEuro = c => !c?.mise_en_page?.euro && /euro|€/i.test(c?.mention_prix || '');
+export function prixCarte(p, sansEuro) {
+  if (p === null || p === undefined || p === '') return '';
+  if (!sansEuro) return prixTexte(p);
+  const n = Number(p);
+  return Number.isInteger(n) ? String(n) : fmt.format(n);
+}
 
 // Mots qui annoncent une viande dont l'origine doit être affichée (bœuf, porc, volaille, agneau, mouton)
 const VIANDE = /\b(b(œ|oe)uf|veau|porc|cochon|poulet|volailles?|dinde|canard|pintade|agneau|mouton|burgers?|andouillettes?|saucisses?|saucissons?|jambons?|steaks?|entrec[ôo]tes?|bavettes?|onglets?|tartares?|c[ôo]tes? de|r[ôo]tis?|lardons?|boudins?|confits?|magrets?|rillettes?|terrines?|carpaccio|tripes?|tablier de sapeur|quenelles?)\b/i;
@@ -133,12 +142,13 @@ export function htmlCarte(c, { papier = false } = {}) {
     }
     return p.allergenes_verifies ? '' : '<p class="allerg">Allergènes : nous consulter</p>';
   };
-  const unPrix = f => `${f.detail ? `<small>${echap(f.detail)}</small> ` : ''}${echap(prixTexte(f.prix))}`;
+  const sansEuro = prixSansEuro(c);
+  const unPrix = f => `${f.detail ? `<small>${echap(f.detail)}</small> ` : ''}${echap(prixCarte(f.prix, sansEuro))}`;
   const plat = (p, genre) => {
     const cont = contenances(p);
     const den = denominationVin(p.vin), det = detailsVin(p.vin);
     return `
-    <li class="plat">
+    <li class="plat${p.en_avant ? ' en-avant' : ''}">
       <div class="ligne-plat">
         <span class="nom">${echap(p.nom)}${p.fait_maison ? ' <span class="badge fm" title="Fait maison">⌂</span>' : ''}${p.vegetarien ? ' <span class="badge veg" title="Végétarien">V</span>' : ''}</span>
         <span class="points" aria-hidden="true"></span>
@@ -175,7 +185,7 @@ export function htmlCarte(c, { papier = false } = {}) {
       ${c.sous_titre ? `<p class="sous-titre">${echap(c.sous_titre)}</p>` : ''}
       ${c.speciale ? `<p class="periode">${echap(periodeTexte(c.speciale))}</p>` : ''}
     </header>
-    ${c.formule && (c.formule.texte || c.formule.prix) ? `<div class="formule">${c.formule.texte ? `<span>${echap(c.formule.texte)}</span>` : ''}${c.formule.prix ? `<b>${echap(prixTexte(c.formule.prix))}</b>` : ''}</div>` : ''}
+    ${c.formule && (c.formule.texte || c.formule.prix) ? `<div class="formule">${c.formule.texte ? `<span>${echap(c.formule.texte)}</span>` : ''}${c.formule.prix ? `<b>${echap(prixCarte(c.formule.prix, sansEuro))}</b>` : ''}</div>` : ''}
     ${!papier && (c.rubriques.length > 1 || legendeAllerg) ? `<nav class="sommaire" aria-label="Rubriques">${c.rubriques.map((r, i) => `<a href="#r${i}">${echap(r.nom)}</a>`).join('')}${legendeAllerg ? '<a class="lien-allergenes" href="#legende-allergenes">ⓘ Allergènes</a>' : ''}</nav>` : ''}
     <div class="rubriques">${rubriques || '<p class="vide">La carte arrive bientôt.</p>'}</div>
     <footer class="mentions">${legendeAllerg}${legendes}${c.adresse ? `<p class="adresse">${echap(c.speciale && c.nom_restaurant ? c.nom_restaurant : c.titre)} · ${echap(c.adresse)}</p>` : ''}</footer>`;

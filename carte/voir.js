@@ -11,10 +11,6 @@ function appliquerTypo(typo) {
   if (!st) { st = document.createElement('style'); st.id = 'typo'; document.head.appendChild(st); }
   st.textContent = cssTypo(typo || {});
 }
-if (window.parent !== window) window.addEventListener('message', e => {
-  if (e.origin === location.origin && e.data && e.data.typo) appliquerTypo(e.data.typo);
-});
-
 const q = new URLSearchParams(location.search);
 const papier = q.get('papier') === '1';
 const zone = document.getElementById('carte');
@@ -48,22 +44,33 @@ function ajusterPapier() {
   zone.style.minHeight = '';
 }
 
-try {
-  const c = await lire();
-  appliquerTypo(c && c.typo);
-  const style = (c && c.mise_en_page && c.mise_en_page.style) || 'bistrot';
-  document.body.classList.add('style-' + style.replace(/[^a-z]/g, ''));
-  if (c && c.mise_en_page && Number(c.mise_en_page.colonnes) === 1) document.body.classList.add('une-colonne');
-  // Style « Ma carte » : les couleurs de la carte importée (vérifiées à l'import pour rester lisibles)
-  const perso = style === 'perso' && c.mise_en_page.couleurs;
+// Mise en page : style, couleurs « Ma carte », colonnes, pointillés (déconseillés, désactivés sauf choix contraire)
+function appliquerMiseEnPage(mp) {
+  const b = document.body;
+  [...b.classList].filter(k => /^(style-|titres-)/.test(k) || ['une-colonne', 'avec-points'].includes(k)).forEach(k => b.classList.remove(k));
+  ['--creme', '--carte', '--vert', '--gris', '--ligne', '--or'].forEach(v => b.style.removeProperty(v));
+  mp = mp || {};
+  const style = mp.style || 'bistrot';
+  b.classList.add('style-' + String(style).replace(/[^a-z]/g, ''));
+  if (Number(mp.colonnes) === 1) b.classList.add('une-colonne');
+  if (mp.points) b.classList.add('avec-points');
+  // Style « Ma carte » : couleurs vérifiées dans l'appli du gérant pour rester lisibles
+  const perso = style === 'perso' && mp.couleurs;
   if (perso) {
-    const hex = v => /^#[0-9a-f]{6}$/i.test(v || '') ? v : null, st = document.body.style;
+    const hex = v => /^#[0-9a-f]{6}$/i.test(v || '') ? v : null, st = b.style;
     const fond = hex(perso.fond), texte = hex(perso.texte), accent = hex(perso.accent);
     if (fond) { st.setProperty('--creme', fond); st.setProperty('--carte', fond); }
     if (texte) { st.setProperty('--vert', texte); st.setProperty('--gris', `color-mix(in srgb, ${texte} 70%, ${fond || '#fff'})`); st.setProperty('--ligne', `color-mix(in srgb, ${texte} 18%, ${fond || '#fff'})`); }
     if (accent) st.setProperty('--or', accent);
-    document.body.classList.add('titres-' + (['serif', 'manuscrit', 'sans'].includes(c.mise_en_page.titres) ? c.mise_en_page.titres : 'serif'));
+    b.classList.add('titres-' + (['serif', 'manuscrit', 'sans'].includes(mp.titres) ? mp.titres : 'serif'));
   }
+}
+
+let carte = null;
+async function afficher(c) {
+  appliquerTypo(c && c.typo);
+  appliquerMiseEnPage(c && c.mise_en_page);
+  document.querySelector('.barre-papier')?.remove();
   if (c && c.indisponible) {
     document.title = `${c.titre} · La carte`;
     zone.innerHTML = `<div class="absente"><h1>${echap(c.titre)}</h1><p>${echap(c.message)}</p></div>`;
@@ -77,9 +84,23 @@ try {
       zone.insertAdjacentHTML('beforebegin', `<div class="barre-papier no-print"><span>Version papier · format A4</span><button onclick="print()">🖨 Imprimer</button></div>`);
       await document.fonts?.ready;
       ajusterPapier();
-      if (q.get('imprimer') === '1') setTimeout(() => print(), 300);
     }
   }
+}
+
+// Aperçu du gérant (dans une fenêtre de l'appli) : réglages du texte et mise en page essayés en direct
+if (window.parent !== window) window.addEventListener('message', e => {
+  if (e.origin !== location.origin || !e.data || !carte) return;
+  if (e.data.typo) carte.typo = e.data.typo;
+  if (e.data.mise_en_page) carte.mise_en_page = e.data.mise_en_page;
+  if (e.data.typo || e.data.mise_en_page) afficher(carte);
+});
+
+try {
+  carte = await lire();
+  await afficher(carte);
+  if (window.parent !== window) window.parent.postMessage({ carte_prete: true }, location.origin);
+  if (carte && !carte.indisponible && papier && q.get('imprimer') === '1') setTimeout(() => print(), 300);
 } catch (e) {
   zone.innerHTML = `<div class="absente"><h1>Pas de connexion</h1><p>La carte n'a pas pu se charger. Demandez-la à notre équipe, avec plaisir !</p><p class="petit">${echap(e.message === 'indisponible' ? '' : e.message)}</p></div>`;
 }

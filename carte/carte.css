@@ -191,3 +191,17 @@ body.lacarte { font-size: 16px; }
   .lacarte .cadre-apercu { height: 36vh; }
   .lacarte .typo-reglages { max-height: none; overflow: visible; }
 }
+
+/* ---------- Règles de présentation : plats encadrés, conseils, Inspiration ---------- */
+.lacarte .pastille.avant { background: var(--f-or); color: var(--f-vert); }
+.lacarte .conseils-pres { border-left: 4px solid var(--f-or); }
+.lacarte .conseils-pres summary { cursor: pointer; }
+.lacarte .conseils-pres ul { margin: .6rem 0 .3rem; padding-left: 1.1rem; }
+.lacarte .conseils-pres li { margin: .3rem 0; }
+.lacarte .en-avant-case { background: var(--f-or-fond); border-radius: 10px; padding: .5rem .6rem; }
+.lacarte .petit-avant { font-size: .85rem; margin: .2rem 0; }
+.lacarte .nuancier.mini { display: inline-flex; width: 4.5rem; height: 1rem; vertical-align: middle; border-radius: 4px; overflow: hidden; border: 1px solid var(--f-ligne); }
+.lacarte .nuancier.mini i { flex: 1; }
+.lacarte .typo-apercu[hidden] { display: none; }
+.lacarte .inspiration .typo-grille:has(.typo-apercu[hidden]) { grid-template-columns: 1fr; }
+.lacarte .inspiration .proposition input[type=radio] { margin-top: .2rem; }

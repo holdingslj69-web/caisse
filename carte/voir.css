@@ -141,3 +141,17 @@ body.papier .origine, body.papier .allerg, body.papier .contient { font-size: ca
 body.style-potin .rubrique h2 { font-size: calc(1.15rem * var(--k-rubrique, 1)); }
 body.style-epure .entete-carte h1 { font-size: calc(1.9rem * var(--k-titre, 1)); }
 .ligne-plat .prix small { font-size: .85em; }
+
+/* ---------- Règles de présentation (menu engineering) ---------- */
+/* Pas de pointillés ni de colonne de prix : le prix suit le nom, discret (le client choisit le plat, pas le prix).
+   Les pointillés restent possibles si le gérant les choisit (mise_en_page.points). */
+.ligne-plat .points { display: none; }
+.ligne-plat .prix { margin-left: .2rem; font-weight: 500; }
+.formats { justify-content: flex-start; font-weight: 500; }
+body.avec-points .ligne-plat .points { display: block; }
+body.avec-points .ligne-plat .prix { margin-left: 0; font-weight: 650; }
+body.avec-points .formats { justify-content: flex-end; font-weight: 650; }
+/* Plat mis en avant : encadré (le regard s'y arrête en premier) */
+.plat.en-avant { border: 1.5px solid var(--or); border-radius: 10px; padding: .6rem .75rem; margin: .45rem -.2rem; background: var(--carte); }
+body.papier .plat.en-avant { border-radius: 4px; padding: .45em .6em; margin: .35em 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body.style-epure .plat.en-avant { border-color: #151515; border-radius: 0; }
