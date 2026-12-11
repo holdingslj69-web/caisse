@@ -1,4 +1,4 @@
-# Le Bistrot — dépôt « caisse » (Caisse, Espace gérant, Écran cuisine, Brigade, Ma Com')
+# Le Bistrot — dépôt « caisse » (Caisse, Espace gérant, Écran cuisine, Brigade, Ma Com', La Carte)
 
 Applis maison de Yannis Vacherie pour son bistrot **Les Petits Potins** (« Le Bistrot », 10 rue de Sèze, Lyon 6e, ouverture visée mars 2027).
 Toujours **répondre en français**, simplement (« un enfant doit pouvoir l'utiliser »). Yannis n'est pas développeur : il veut le résultat, pas la technique.
@@ -20,6 +20,7 @@ Toujours **répondre en français**, simplement (« un enfant doit pouvoir l'uti
   Scripts SQL dans `supabase/` (caisse_v1 … v22, brigade_v1/v2), à exécuter dans l'ordre dans le SQL Editor (ré-exécutables).
 - **Lecture des photos de Brigade** : Worker Cloudflare `brigade-ia` (`worker/brigade-ia.js`, Workers AI gratuit, liaison `AI`).
 - **Ma Com'** : `macom/` (adresse de la caisse suivie de `/macom/`), base `supabase/macom_v1.sql` puis `macom_v2.sql` (photothèque, salariés autorisés à déposer) (tables `macom_*`, stockage privé `macom`), IA par le Worker `brigade-ia`. Publication sur les réseaux : préparée dans l'appli, faite par Yannis en un geste (partage du téléphone) ; publication automatique (API Meta / Google) pas encore branchée.
+- **La Carte** : `carte/` (gérant : `index.html` ; page client du QR code et version papier : `voir.html?c=<adresse>`), base `supabase/carte_v1.sql` (tables `carte_*`, lecture publique par `carte_publique` seulement). Crée la carte depuis la caisse si elle existe (lien facultatif), sinon saisie à la main.
 - **Les Fidèles du Bistrot** : https://fideles-du-seze.pages.dev (Cloudflare Pages, déposé à la main ; son code n'est pas encore dans un dépôt).
   Lien caisse ↔ Fidèles : `supabase/fidelite_pont_caisse.sql`, fonction serveur `supabase/fideles/creer-fidele`.
 
@@ -27,6 +28,7 @@ Toujours **répondre en français**, simplement (« un enfant doit pouvoir l'uti
 - Vanilla JS (modules ES), sans framework ni étape de construction. `js/caisse.js` (caisse), `js/gestion.js` (espace gérant), `js/cuisine.js`, `js/impression.js`.
 - Brigade : `brigade/` (appli d'origine en un fichier + `connexion.js` qui la branche sur Supabase).
 - Ma Com' : `macom/index.html`, `macom/macom.js` (module ES), `macom/macom.css` (thème Fidèles par `../css/bistrot.css`).
+- La Carte : `carte/carte.js` (gérant), `carte/voir.js` (page client), `carte/commun.js` (allergènes, mise en forme partagée).
 - Thème commun « Fidèles » (vert bouteille #1f2a24, crème #f5efe4, or #c8a45c, titres Georgia) : `css/bistrot.css` et `css/applis.css`, **mêmes fichiers dans Schedule** ; menu des applis par le logo : `js/applis.js` (même fichier dans Schedule).
 - Après une modification de l'interface : incrémenter `CACHE` dans `sw.js` et `version` dans `js/config.js`.
 - Vérifier visuellement (Playwright, formats iPad 1180×820 et iPhone 390×844) avant de livrer.
