@@ -6,12 +6,12 @@ import { sb, rpc, traduire, eur, nb2, arrondi, dateHeure, dateCourte, isoJour, e
 import { imprimer, docTicket, docRapport, versHtml } from './impression.js';
 import { editeurPlan } from './plan-editeur.js';
 import { telechargerDossierControle } from './dossier-controle.js';
-import { menuParLogo } from './applis.js';
+import { menuParLogo, PAGE_LEGALE } from './applis.js';
 import { envoyerEmail, ETAT_EMAIL } from './signalement.js';
-menuParLogo('#ecran-app .topbar .brand', 'gestion');
+menuParLogo('#ecran-app .topbar .brand', 'gestion', [{ label: 'Se déconnecter', icone: '⎋', action: async () => { await sb.auth.signOut(); location.reload(); } }]);
 
 const vue = document.getElementById('vue');
-const G = { onglet: 'carte', cats: [], arts: [], tables: [], params: null, catSel: null, periode: 'jour', debut: null, fin: null };
+const G = { onglet: 'chiffres', cats: [], arts: [], tables: [], params: null, catSel: null, periode: 'jour', debut: null, fin: null };
 
 function check({ data, error }) { if (error) throw new Error(traduire(error.message)); return data; }
 
@@ -60,14 +60,7 @@ async function ouvrir() {
   await compterProblemes();
   if (location.hash === '#problemes') G.onglet = 'problemes';
   if (location.hash === '#acces' && G.admin) G.onglet = 'acces';
-  if (estTactile()) return ['problemes', 'acces'].includes(G.onglet) ? afficherSeul(G.onglet) : vueChiffres();
-  afficher();
-}
-
-// Le back-office complet est réservé à l'ordinateur ; sur iPad et téléphone, seulement les chiffres clés
-function estTactile() {
-  const ua = navigator.userAgent;
-  return /iPhone|iPad|iPod|Android|Mobile/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  afficher();   // tout l'espace gérant sur ordinateur, iPad et téléphone (onglets en bas sur petit écran)
 }
 
 async function charger() {
@@ -88,7 +81,7 @@ async function charger() {
 }
 
 // ------------------------------------------------------------------ Navigation
-const ONGLETS = [['carte', 'Carte', '🍽'], ['plan', 'Plan de salle', '🪑'], ['ventes', 'Ventes', '📊'], ['journal', 'Journal', '🗒'], ['appareils', 'Appareils', '📱'], ['reglages', 'Réglages', '⚙️'], ['acces', 'Accès équipe', '🔑'], ['problemes', 'Problèmes', '🛟'], ['controle', 'Contrôle fiscal', '🛡'], ['attestation', 'Attestation', '📜']];
+const ONGLETS = [['chiffres', 'Chiffres clés', '📈'], ['carte', 'Carte', '🍽'], ['plan', 'Plan de salle', '🪑'], ['ventes', 'Ventes', '📊'], ['journal', 'Journal', '🗒'], ['appareils', 'Appareils', '📱'], ['reglages', 'Réglages', '⚙️'], ['acces', 'Accès équipe', '🔑'], ['problemes', 'Problèmes', '🛟'], ['controle', 'Contrôle fiscal', '🛡'], ['attestation', 'Attestation', '📜']];
 // Onglet « Contrôle fiscal » : gérant et administrateurs, ou manager qui a le droit « Contrôle fiscal » (caisse › Profils et droits)
 const voitControle = () => G.admin || !!G.dossier?.acces;
 async function chargerDossier() { try { G.dossier = await rpc('caisse_dossier_infos'); } catch { G.dossier = null; } }
@@ -97,7 +90,7 @@ function afficher() {
     .map(([k, l, i]) => `<button class="${k === G.onglet ? 'actif' : ''}" data-onglet="${k}"><span>${i}</span>${l}${k === 'problemes' && G.problemesOuverts ? ` <b class="badge-pb">${G.problemesOuverts}</b>` : ''}</button>`).join('');
   // l'éditeur de plan pose ses propres gestionnaires : on les retire en changeant d'onglet
   vue.onclick = vue.onchange = vue.onpointerdown = vue.onpointermove = vue.onpointerup = null;
-  ({ carte: vueCarte, plan: () => editeurPlan(vue, G, { recharger: charger }), ventes: vueVentes, journal: vueJournal, appareils: vueAppareils, reglages: vueReglages, acces: vueAcces, problemes: vueProblemes, controle: vueControle, attestation: vueAttestation })[G.onglet]();
+  ({ chiffres: vueChiffres, carte: vueCarte, plan: () => editeurPlan(vue, G, { recharger: charger }), ventes: vueVentes, journal: vueJournal, appareils: vueAppareils, reglages: vueReglages, acces: vueAcces, problemes: vueProblemes, controle: vueControle, attestation: vueAttestation })[G.onglet]();
 }
 document.getElementById('tabs').addEventListener('click', e => {
   const b = e.target.closest('[data-onglet]'); if (!b) return;
@@ -337,7 +330,6 @@ function editerOption(o, apres) {
 // ------------------------------------------------------------------ Chiffres clés (iPad / téléphone du gérant)
 let minuteurChiffres;
 async function vueChiffres() {
-  document.getElementById('tabs').hidden = true;
   let c;
   try { c = await rpc('caisse_chiffres_cles'); } catch (e) { vue.innerHTML = html`<p class="erreur">${e.message}</p>`; return; }
   const a = c.aujourdhui, s = c.semaine_derniere;
@@ -346,11 +338,7 @@ async function vueChiffres() {
   const maxH = Math.max(1, ...c.par_heure.map(h => Number(h.ttc)));
   vue.innerHTML = html`<div class="chiffres-cles">
     <div class="tete-section"><div><h2>Chiffres clés</h2><p class="muted small">${dateCourte(c.jour)} · comparé au même jour la semaine dernière</p></div>
-      <div class="actions gauche"><button class="btn" data-a="rafraichir-chiffres">Actualiser</button>
-        ${G.dossier?.acces ? brut('<button class="btn" data-a="dossier-controle">🛡 Contrôle fiscal</button>') : ''}
-        ${G.admin ? brut('<button class="btn" data-a="code-appairage">📱 Autoriser un autre appareil (code)</button><button class="btn" data-a="cet-appareil">Utiliser cet appareil comme caisse</button>') : ''}
-        ${G.voitProblemes ? brut(`<button class="btn" data-seul="problemes">🛟 Problèmes${G.problemesOuverts ? ` <b class="badge-pb">${G.problemesOuverts}</b>` : ''}</button>`) : ''}
-        ${G.admin ? brut('<button class="btn" data-seul="acces">🔑 Accès de l\'équipe</button>') : ''}<a class="btn primary" href="caisse.html">Ouvrir la caisse</a></div></div>
+      <div class="actions gauche"><button class="btn" data-a="rafraichir-chiffres">Actualiser</button></div></div>
     ${G.problemesOuverts ? brut(`<button class="bandeau-pb" data-seul="problemes">🛟 <b>${G.problemesOuverts} problème${G.problemesOuverts > 1 ? 's' : ''} signalé${G.problemesOuverts > 1 ? 's' : ''}</b> dans le mode d'emploi · voir et régler ›</button>`) : ''}
     <div class="chiffres grands">
       <div><small>CA TTC du jour</small><strong>${eur(a.total_ttc)}</strong>${evol(a.total_ttc, s.total_ttc)}</div>
@@ -370,10 +358,9 @@ async function vueChiffres() {
       <section class="bloc"><h3>Top ventes du jour</h3><table class="tableau compact"><tbody>${c.top.map(t => html`<tr><td>${t.libelle}</td><td>${t.quantite}</td><td>${eur(t.ttc)}</td></tr>`)}</tbody></table></section>
       <section class="bloc"><h3>Par serveur</h3><table class="tableau compact"><tbody>${c.par_serveur.map(x => html`<tr><td>${x.serveur}</td><td>${x.nb} ticket${x.nb > 1 ? 's' : ''}</td><td>${eur(x.ttc)}</td></tr>`)}</tbody></table></section>
     </div>
-    <p class="muted small">La gestion complète (carte, plan de salle, ventes détaillées, réglages) se fait depuis un ordinateur. <button class="lien" data-a="deconnexion">Se déconnecter</button></p>
   </div>`;
   clearTimeout(minuteurChiffres);
-  minuteurChiffres = setTimeout(() => { if (document.visibilityState === 'visible') vueChiffres(); }, 60000);
+  minuteurChiffres = setTimeout(() => { if (document.visibilityState === 'visible' && G.onglet === 'chiffres' && !document.querySelector('.modale-fond')) vueChiffres(); }, 60000);
 }
 
 // ------------------------------------------------------------------ Ventes, clôtures, intégrité
@@ -416,7 +403,7 @@ async function vueVentes() {
     <div class="chiffres">
       <div><small>Chiffre d'affaires TTC</small><strong>${eur(t.total_ttc)}</strong></div>
       <div><small>HT</small><strong>${eur(t.total_ht)}</strong></div>
-      <div><small>Tickets</small><strong>${ventesValides}</strong></div>
+      <div><small>Tickets payés</small><strong>${ventesValides}</strong>${annules.size ? html`<small>+ ${annules.size} annulé${annules.size > 1 ? 's' : ''}</small>` : ''}</div>
       <div><small>Couverts</small><strong>${t.couverts}</strong></div>
       <div><small>Ticket moyen</small><strong>${eur(panierMoyen)}</strong></div>
       <div><small>Avoirs</small><strong>${eur(t.avoirs_ttc)}</strong></div>
@@ -428,7 +415,7 @@ async function vueVentes() {
       <div><h3>Règlements</h3><table class="tableau compact"><tbody>${Object.entries(t.reglements).map(([m, v]) => html`<tr><td>${MODES[m] || m}</td><td>${eur(v)}</td></tr>`)}</tbody></table></div>
     </div>
     <div class="deux-col">
-      <div><h3>Meilleures ventes</h3><table class="tableau compact"><tbody>${r.par_article.slice(0, 15).map(a => html`<tr><td>${a.libelle}</td><td>${a.quantite}</td><td>${eur(a.ttc)}</td></tr>`)}</tbody></table></div>
+      <div><h3>Meilleures ventes</h3><table class="tableau compact"><tbody>${r.par_article.filter(a => Number(a.quantite) > 0).slice(0, 15).map(a => html`<tr><td>${a.libelle}</td><td>${a.quantite}</td><td>${eur(a.ttc)}</td></tr>`)}</tbody></table></div>
       <div><h3>Par serveur</h3><table class="tableau compact"><tbody>${r.par_serveur.map(s => html`<tr><td>${s.serveur || '—'}</td><td>${s.nb} ticket${s.nb > 1 ? 's' : ''}</td><td>${eur(s.ttc)}</td></tr>`)}</tbody></table>
         ${r.par_jour.length > 1 ? html`<h3>Par jour</h3><table class="tableau compact"><tbody>${r.par_jour.map(d => html`<tr><td>${dateCourte(d.jour)}</td><td>${d.nb} ticket${d.nb > 1 ? 's' : ''}</td><td>${d.couverts || 0} cvt</td><td>${eur(d.ttc)}</td></tr>`)}</tbody></table>` : ''}</div>
     </div>
@@ -819,8 +806,12 @@ async function vueReglages() {
 
   <section class="bloc"><h2>Appareils de caisse</h2><p class="muted small">Les iPad et téléphones s'autorisent maintenant depuis l'onglet <button class="lien" data-onglet-aller="appareils">📱 Appareils</button>.</p></section>
 
-  <section class="bloc"><h2>À propos</h2><p class="muted small">${CONFIG.logiciel} v${CONFIG.version}. Connecté en tant que ${G.niveau === 'proprietaire' ? 'gérant' : G.niveau}.</p>
-    <div class="actions gauche"><a class="btn" href="caisse.html">Ouvrir la caisse</a><button class="btn" data-a="deconnexion">Se déconnecter</button></div></section>`;
+  ${blocLegal(p, dis)}
+
+  <section class="bloc" id="apropos"><h2>À propos</h2>
+    <p>${CONFIG.logiciel} <b>v${CONFIG.version}</b> (version majeure ${String(CONFIG.version).split('.')[0]}) · connecté en tant que ${G.niveau === 'proprietaire' ? 'gérant' : G.niveau}.</p>
+    <p class="muted small">Le numéro de version et les liens À propos, Mentions légales, CGV et Confidentialité sont en bas de chaque page de chaque appli.</p>
+    <div class="actions gauche"><a class="btn" href="${PAGE_LEGALE}?app=gestion&v=${CONFIG.version}#apropos">À propos des applis</a><a class="btn" href="caisse.html">Ouvrir la caisse</a><button class="btn" data-a="deconnexion">Se déconnecter</button></div></section>`;
 
   document.getElementById('f-etab').onsubmit = async e => {
     e.preventDefault(); const f = e.target;
@@ -830,6 +821,13 @@ async function vueReglages() {
     await enregistrerParams(v);
   };
   brancherTicketClient();
+  const fl = document.getElementById('f-legal');
+  if (fl) fl.onsubmit = async e => {
+    e.preventDefault();
+    const v = Object.fromEntries(['directeur_publication', 'email_contact', 'mediateur', 'hebergement_donnees'].map(k => [k, fl[k].value.trim()]));
+    if (v.email_contact && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email_contact)) return toast('E-mail de contact : adresse incomplète.', 'err');
+    await enregistrerParams({ legal: { ...(G.params.legal || {}), ...v, maj: isoJour(new Date()) }, updated_at: new Date().toISOString() });
+  };
   document.getElementById('f-imp').onsubmit = async e => {
     e.preventDefault(); const f = e.target;
     const postes = Object.fromEntries([...f.querySelectorAll('[data-poste]')].map(i => [i.dataset.poste, i.value.trim()]));
@@ -965,6 +963,25 @@ function brancherTicketClient() {
   f.onsubmit = async e => { e.preventDefault(); await enregistrerParams({ ticket_client: lireTicketClient(f), updated_at: new Date().toISOString() }); };
 }
 
+// Informations légales : complètent l'identité de l'établissement sur la page publique legal.html (caisse_v24.sql)
+function blocLegal(p, dis) {
+  if (!('legal' in p)) return html`<section class="bloc"><h2>Informations légales</h2><p class="muted small">Mise à jour de la base à faire : exécuter <code>supabase/caisse_v24.sql</code> dans Supabase pour compléter la page des mentions légales.</p></section>`;
+  const l = p.legal || {};
+  const manque = [!l.directeur_publication && 'directeur de la publication', !l.email_contact && 'e-mail de contact', !l.mediateur && 'médiateur de la consommation'].filter(Boolean);
+  return html`<form class="bloc" id="f-legal"><h2>Informations légales</h2>
+    <p class="muted small">Affichées sur la page <a href="${PAGE_LEGALE}?app=gestion&v=${CONFIG.version}#mentions" target="_blank" rel="noopener">Informations légales</a> (lien en bas de chaque appli), avec l'identité de l'établissement ci-dessus. Ouverte à tous, sans compte.</p>
+    ${manque.length ? html`<p class="bandeau-info">À compléter avant l'ouverture : ${manque.join(', ')}.</p>` : ''}
+    <div class="row"><label>Directeur de la publication (Prénom NOM)<input name="directeur_publication" value="${l.directeur_publication || ''}" maxlength="80" placeholder="ex. Prénom NOM" ${brut(dis)}></label>
+      <label>E-mail de contact (clients, droits RGPD)<input name="email_contact" type="email" value="${l.email_contact || ''}" maxlength="120" placeholder="ex. contact@lespetitspotins.fr" ${brut(dis)}></label></div>
+    <label>Médiateur de la consommation <span class="muted small">(obligatoire : nom, adresse ou site ; à choisir parmi les médiateurs agréés pour la restauration)</span>
+      <input name="mediateur" value="${l.mediateur || ''}" maxlength="200" placeholder="ex. Nom du médiateur, adresse, site internet" ${brut(dis)}></label>
+    <label>Lieu d'hébergement des données <span class="muted small">(Supabase › Project Settings › General › Region)</span>
+      <input name="hebergement_donnees" value="${l.hebergement_donnees || ''}" maxlength="120" placeholder="ex. serveurs situés à Paris (Union européenne)" ${brut(dis)}></label>
+    <p class="muted small">Les textes de la page (conditions générales, confidentialité) sont des modèles rédigés pour le Bistrot : fais-les relire par ton avocat ou ton expert-comptable avant l'ouverture.</p>
+    ${G.admin ? brut('<div class="actions gauche"><button class="btn primary">Enregistrer</button></div>') : ''}
+  </form>`;
+}
+
 async function enregistrerParams(v) {
   try {
     const existe = G.params && G.params.owner_id;
@@ -1040,13 +1057,9 @@ async function compterProblemes() {
   if (error) { G.voitProblemes = G.voitProblemes && !/aide_signalements/.test(error.message); return; }
   G.problemesOuverts = count || 0;
 }
-// Sur iPad et téléphone : une vue seule, avec retour aux chiffres clés
-function afficherSeul(k) {
-  document.getElementById('tabs').hidden = true;
-  G.onglet = k; G.seul = true;
-  (k === 'acces' ? vueAcces : vueProblemes)();
-}
-const retourChiffres = () => (G.seul ? '<button class="btn ghost" data-a="retour-chiffres">‹ Chiffres clés</button>' : '');
+// Boutons des chiffres clés (Problèmes, Accès) : ouvrent l'onglet correspondant
+function afficherSeul(k) { G.onglet = k; afficher(); window.scrollTo(0, 0); }
+const retourChiffres = () => '';
 const URG = { basse: ['Basse', 'u-basse'], normale: ['Normale', 'u-normale'], haute: ['Haute', 'u-haute'] };
 
 async function vueProblemes() {
@@ -1096,8 +1109,8 @@ async function vueProblemes() {
   vue.querySelectorAll('[data-pb]').forEach(el => {
     const s = liste.find(x => x.id === el.dataset.pb);
     const maj = async v => { const r = await sb.from('aide_signalements').update(v).eq('id', s.id); if (r.error) throw new Error(traduire(r.error.message)); };
-    el.querySelector('[data-regle-pb]')?.addEventListener('click', async () => { try { await maj({ statut: 'regle' }); toast('Marqué comme réglé'); await compterProblemes(); G.seul ? vueProblemes() : afficher(); } catch (e) { toast(e.message, 'err'); } });
-    el.querySelector('[data-rouvrir-pb]')?.addEventListener('click', async () => { try { await maj({ statut: 'ouvert' }); await compterProblemes(); G.seul ? vueProblemes() : afficher(); } catch (e) { toast(e.message, 'err'); } });
+    el.querySelector('[data-regle-pb]')?.addEventListener('click', async () => { try { await maj({ statut: 'regle' }); toast('Marqué comme réglé'); await compterProblemes(); afficher(); } catch (e) { toast(e.message, 'err'); } });
+    el.querySelector('[data-rouvrir-pb]')?.addEventListener('click', async () => { try { await maj({ statut: 'ouvert' }); await compterProblemes(); afficher(); } catch (e) { toast(e.message, 'err'); } });
     el.querySelector('[data-note-pb]').addEventListener('change', async ev => { try { await maj({ note_admin: ev.target.value.trim() }); toast('Note enregistrée'); } catch (e) { toast(e.message, 'err'); } });
     el.querySelector('[data-mail-pb]')?.addEventListener('click', async ev => {
       ev.target.disabled = true; const etat = await envoyerEmail(reglages.email_admin, s);
@@ -1106,7 +1119,7 @@ async function vueProblemes() {
     el.querySelector('[data-suppr-pb]')?.addEventListener('click', async () => {
       if (!await confirmer('Supprimer ce problème signalé ?', { ok: 'Supprimer', danger: true })) return;
       const r = await sb.from('aide_signalements').delete().eq('id', s.id); if (r.error) return toast(traduire(r.error.message), 'err');
-      await compterProblemes(); G.seul ? vueProblemes() : afficher();
+      await compterProblemes(); afficher();
     });
   });
   const f = document.getElementById('form-pb-reglages');
@@ -1172,7 +1185,7 @@ async function vueAcces() {
 // ------------------------------------------------------------------ Événements
 vue.addEventListener('click', async e => {
   const seul = e.target.closest('[data-seul]'); if (seul) return afficherSeul(seul.dataset.seul);
-  if (e.target.closest('[data-a="retour-chiffres"]')) { G.seul = false; G.onglet = 'carte'; return vueChiffres(); }
+  if (e.target.closest('[data-a="retour-chiffres"]')) { G.onglet = 'chiffres'; return afficher(); }
   const cat = e.target.closest('[data-cat]'); if (cat) { G.catSel = cat.dataset.cat || null; return vueCarte(); }
   const per = e.target.closest('[data-periode]'); if (per) { G.periode = per.dataset.periode; return per.dataset.periode === 'libre' && !G.debut ? vueVentes() : vueVentes(); }
   const tk = e.target.closest('[data-ticket]'); if (tk) return voirTicketGestion(tk.dataset.ticket);

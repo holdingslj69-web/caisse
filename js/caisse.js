@@ -6,7 +6,7 @@ import { rpc, eur, nb2, arrondi, heure, esc, html, brut, toast, modale, demander
 import { ALLERGENES, denominationVin, detailsVin } from '../carte/commun.js';
 import { ic } from './icones.js';
 import { payerAuTerminal } from './paiement.js';
-import { menuParLogo } from './applis.js';
+import { menuParLogo, piedDePage } from './applis.js';
 import { telechargerDossierControle } from './dossier-controle.js';
 import { imprimer, ouvrirTiroir, docTicket, docBon, docAnnulation, docAnnulationSignee, docFermeture, docOuverture, VALEURS_ESPECES, docRapport, docAddition, nomSuite, versHtml } from './impression.js';
 
@@ -241,7 +241,7 @@ function vueAppairage() {
     <button class="btn primary grand">Autoriser</button>
     <p class="erreur" id="err-appairage"></p>
     <a class="btn ghost" href="./">Espace gérant</a>
-  </form></div>`;
+  </form><footer class="pied-bistrot">${brut(piedDePage('caisse'))}</footer></div>`;
 }
 
 // ------------------------------------------------------------------ Design MARGE+ POS : en-tête commun
@@ -268,6 +268,7 @@ function topbarBase() {
     return html`<header class="topbar mp-tete tel">
       <div class="brand cliquable" role="button" tabindex="0" aria-label="Changer d'appli"><span class="mp-logo">${icone('table')}</span><div><strong class="mp-enseigne">${enseigne()}</strong><small>${S.moi?.prenom ? 'Service : ' + S.moi.prenom : ''}</small></div></div>
       <span class="espace"></span>${S.jour && !S.jour.ouverture ? html`<button class="mp-pilule service ${sv.cls}" data-a="aujourdhui"><i class="pt"></i><span>${sv.txt}</span></button>` : ''}${cloche}
+      <button class="mp-icone" data-a="menu" aria-label="Menu : tickets, rapport X, fermeture, changer de serveur">${icone('menu')}</button>
     </header>`;
   }
   return html`<header class="topbar mp-tete">
@@ -282,17 +283,19 @@ function topbarBase() {
   </header>`;
 }
 
+// Un seul mot partout pour l'ouverture : « Ouvrir la journée » (le matin) ou « Ouvrir le service » (après une fin de service)
+const motOuverture = () => (S.jour?.premiere_ouverture === false ? 'Ouvrir le service' : 'Ouvrir la journée');
 // Bandeaux d'état : caisse pas encore ouverte, pas de réseau
 function bandeaux() {
-  return html`${S.jour && !S.jour.ouverture ? html`<div class="bandeau-ouverture"><span>☀️ La caisse n'est pas encore ouverte${S.jour.peut_ouvrir ? '' : ' : demande à un responsable'}.</span>
-      ${S.jour.peut_ouvrir ? brut('<button class="btn primary" data-a="ouvrir-caisse">Ouvrir la caisse</button>') : ''}</div>` : ''}
+  return html`${S.jour && !S.jour.ouverture ? html`<div class="bandeau-ouverture"><span>☀️ La journée n'est pas encore ouverte${S.jour.peut_ouvrir ? '' : ' : demande à un responsable'}.</span>
+      ${S.jour.peut_ouvrir ? brut(`<button class="btn primary" data-a="ouvrir-caisse">${motOuverture()}</button>`) : ''}</div>` : ''}
     ${S.horsLigne ? html`<div class="bandeau-reseau">${icone('wifi')}<span>Pas de connexion. Les articles tapés restent sur cet appareil et partiront dès le retour du réseau.</span></div>` : ''}`;
 }
 
 // Outils (menu ☰ sur tablette, onglet « Plus » sur téléphone) ; chacun est réservé aux profils qui ont le droit
 function outils() {
   return [
-    S.jour && { a: S.jour.ouverture ? 'aujourdhui' : (S.jour.peut_ouvrir ? 'ouvrir-caisse' : 'aujourdhui'), i: 'soleil', nom: S.jour.ouverture ? 'Aujourd\'hui' : 'Ouvrir la caisse', sous: 'Fond de caisse, équipe connectée, chiffres du jour' },
+    S.jour && { a: S.jour.ouverture ? 'aujourdhui' : (S.jour.peut_ouvrir ? 'ouvrir-caisse' : 'aujourdhui'), i: 'soleil', nom: S.jour.ouverture ? 'Aujourd\'hui' : motOuverture(), sous: 'Fond de caisse, équipe connectée, chiffres du jour' },
     { a: 'prets', i: 'cloche', nom: 'Prêts à servir', sous: S.prets.length ? `${S.prets.length} bon${S.prets.length > 1 ? 's' : ''} prêt${S.prets.length > 1 ? 's' : ''}` : 'Rien à servir pour l\'instant' },
     { a: 'tickets', i: 'ticket', nom: 'Tickets du jour', sous: 'Duplicatas, avoirs' },
     peut('tiroir') && { a: 'tiroir', i: 'tiroir', nom: 'Ouvrir le tiroir', sous: 'Sans vente, motif gardé dans le journal' },
@@ -303,7 +306,7 @@ function outils() {
     peut('profils') && { a: 'profils', i: 'equipe', nom: 'Profils et droits', sous: 'Administrateur, manager, serveur' },
     peut('controle_fiscal') && { a: 'controle-fiscal', i: 'cadenas', nom: 'Contrôle fiscal', sous: 'Tout télécharger pour le contrôleur' },
     { a: 'lien', href: 'cuisine.html', i: 'toque', nom: 'Écran cuisine', sous: 'Bons à préparer en cuisine et au bar' },
-    { a: 'lien', href: './', i: 'ecran', nom: 'Espace gérant', sous: 'Administration sur ordinateur' },
+    { a: 'lien', href: './', i: 'ecran', nom: 'Espace gérant', sous: 'Réglages, ventes, carte, plan de salle' },
     { a: 'verrouiller', i: 'cadenas', nom: 'Changer de serveur', sous: S.moi?.prenom ? `Connecté : ${S.moi.prenom}` : '' },
   ].filter(Boolean);
 }
@@ -315,7 +318,8 @@ menuParLogo('.topbar .brand', 'caisse');
 
 function menuOutils() {
   const m = modale(html`<div class="menu-outils"><h2>${enseigne()}</h2>${outils().map(ligneOutil)}</div>
-    <div class="actions"><button class="btn" data-fermer>Fermer</button></div>`, { large: false });
+    <div class="actions"><button class="btn" data-fermer>Fermer</button></div>
+    <footer class="pied-bistrot compact">${brut(piedDePage('caisse'))}</footer>`, { large: false });
   m.closest('.modale-fond').classList.add('tiroir-gauche');
   m.addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if (!b) return; m.fermer(); agir(b.dataset.a, b); });
 }
@@ -328,6 +332,7 @@ function vueEquipe() {
       <span class="pastille">${(e.prenom[0] || '?').toUpperCase()}</span><span>${e.prenom} ${e.initiale ? e.initiale + '.' : ''}</span>
       ${brut(e.code_defini ? '' : '<small>code à créer</small>')}</button>`)}</div>
     ${brut(equipe.length ? '' : `<p class="carte-msg">Aucun salarié actif. Ajoute ton équipe dans <a href="${CONFIG.scheduleUrl}">Schedule</a>.</p>`)}
+    <footer class="pied-bistrot">${brut(piedDePage('caisse'))}</footer>
   </div>`;
 }
 
@@ -383,6 +388,7 @@ function vueSalle() {
     <aside class="salle-cote">
       ${brut(barreSalle(onglets, salleId, parTable))}
       ${sansTable.length ? html`<div class="sans-table"><span>Sans table</span>${sansTable.map(c => html`<button class="puce-cmd etat-${etatCommande(c)}" data-a="ouvrir-cmd" data-id="${c.id}"><b>${c.libelle || 'Comptoir'}</b> ${eur(c.total)}</button>`)}</div>` : ''}
+      <footer class="pied-bistrot compact pb-coin">${brut(piedDePage('caisse', { court: true }))}</footer>
     </aside>
     <div class="salle-zone ${serviceFerme() && !S.voirTablesFerme ? 'barree' : ''}">
       ${serviceFerme() && !S.voirTablesFerme ? brut(barriereService()) : ''}
@@ -940,7 +946,8 @@ function mobCaisse() {
 }
 
 function mobPlus() {
-  return html`<h2 class="titre-ecran">Plus</h2><div class="outils-liste">${outils().map(ligneOutil)}</div>`;
+  return html`<h2 class="titre-ecran">Plus</h2><div class="outils-liste">${outils().map(ligneOutil)}</div>
+    <footer class="pied-bistrot">${brut(piedDePage('caisse'))}</footer>`;
 }
 
 // Écrans 3 et 4 : prise de commande puis ticket
@@ -1332,12 +1339,12 @@ async function ecranAujourdhui() {
   const m = modale(html`<h2>☀️ Aujourd'hui · ${new Date(J.jour + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
     ${o ? html`<p class="jour-etat ouvert">✓ Caisse ouverte à ${heure(o.cree_le)} par ${o.employe_nom} (ouverture n°${o.numero}) · fond ${eur(o.fond_compte)}
         ${Math.abs(Number(o.ecart)) >= 0.01 ? html` · <span class="erreur">écart ${Number(o.ecart) > 0 ? '+' : ''}${nb2(o.ecart)} €</span>` : ''}</p>`
-      : html`<p class="jour-etat ferme">La caisse n'est pas encore ouverte.${J.fond_attendu != null ? html` Fond attendu dans le tiroir : <b>${eur(J.fond_attendu)}</b>` : ''}</p>`}
+      : html`<p class="jour-etat ferme">La journée n'est pas encore ouverte.${J.fond_attendu != null ? html` Fond attendu dans le tiroir : <b>${eur(J.fond_attendu)}</b>` : ''}</p>`}
     <div class="ferm-resume"><div><small>CA TTC encaissé</small><b>${eur(t.total_ttc)}</b></div><div><small>Tickets</small><b>${t.nb_tickets || 0}</b></div>
       <div><small>Couverts</small><b>${t.couverts || 0}</b></div><div><small>En cours</small><b>${eur(J.en_cours.montant)}</b><small>${J.en_cours.tables} table(s)</small></div></div>
     <h3>Connectés (${J.connectes.length})</h3>
     <ul class="jour-connectes">${J.connectes.map(c => html`<li><b>${c.prenom}</b>${c.moi ? ' (toi)' : ''} <span class="muted small">· ${c.appareil} · depuis ${heure(c.depuis)}</span></li>`)}</ul>
-    <div class="actions">${!o && J.peut_ouvrir ? brut('<button class="btn primary" data-ouvrir>Ouvrir la caisse</button>') : ''}<button class="btn" data-fermer>Fermer</button></div>`);
+    <div class="actions">${!o && J.peut_ouvrir ? brut(`<button class="btn primary" data-ouvrir>${motOuverture()}</button>`) : ''}<button class="btn" data-fermer>Fermer</button></div>`);
   m.querySelector('[data-ouvrir]')?.addEventListener('click', () => { m.fermer(); ouvertureCaisse(); });
 }
 

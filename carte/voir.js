@@ -3,6 +3,7 @@
 // ?apercu=1  : aperçu du gérant connecté (même avant publication)
 // &papier=1  : version papier A4, ajustée sur une page, puis impression
 import { CONFIG } from '../js/config.js';
+import '../js/applis.js';   // pied de page : version et informations légales
 import { htmlCarte, echap, cssTypo } from './commun.js';
 
 // Réglages du texte : une feuille de style ajoutée à la page (et mise à jour en direct dans l'aperçu du gérant)

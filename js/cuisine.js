@@ -3,7 +3,7 @@
 // l'écran reste allumé pendant tout le service.
 // Avancement d'un bon : à faire → en préparation → prêt → servi. La caisse voit les bons prêts.
 import { rpc, html, brut, toast, enregistrerSW } from './outils.js';
-import { menuParLogo } from './applis.js';
+import { menuParLogo, piedDePage } from './applis.js';
 menuParLogo('.kds-marque', 'cuisine');
 
 const app = document.getElementById('app');
@@ -86,7 +86,7 @@ function rendreAppairage(message = '') {
     <input name="code" placeholder="Code à 8 caractères" autocapitalize="characters" autocomplete="off" maxlength="12" required class="code-input">
     <button class="btn primary grand">Autoriser</button>
     <p class="erreur">${message}</p>
-  </form></div>`);
+  </form><footer class="pied-bistrot">${brut(piedDePage('cuisine'))}</footer></div>`);
   app.querySelector('form').onsubmit = async e => {
     e.preventDefault();
     try {
@@ -126,7 +126,8 @@ function rendre() {
   ${K.hors ? brut('<div class="kds-hors">Connexion perdue : les nouveaux bons s\'afficheront dès le retour du réseau.</div>') : ''}
   <main class="kds-grille">
     ${liste.length ? liste.map(carteBon) : brut(`<p class="kds-vide">${K.onglet === 'servis' ? 'Aucun bon servi récemment.' : 'Aucun bon en attente. Bon service !'}</p>`)}
-  </main>`);
+  </main>
+  <footer class="pied-bistrot compact ${K.sombre ? 'sombre' : ''}">${brut(piedDePage('cuisine'))}</footer>`);
 }
 
 function carteBon(b) {

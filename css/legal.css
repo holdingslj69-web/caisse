@@ -1,0 +1,47 @@
+/* Page « Informations légales » (legal.html) : thème des Fidèles, lecture confortable sur téléphone, iPad et ordinateur */
+body { margin: 0; background: var(--f-creme); color: var(--f-vert); font: 400 1rem/1.6 var(--b-texte); -webkit-text-size-adjust: 100%; }
+.lg-tete { background: var(--f-vert); color: var(--f-creme); padding: 1.1rem 1.2rem 0; padding-top: calc(1.1rem + env(safe-area-inset-top)); z-index: 5; box-shadow: 0 2px 10px rgba(31, 42, 36, .18); }
+.lg-tete-in { max-width: 860px; margin: 0 auto; }
+.lg-marque { display: inline-flex; align-items: center; gap: .7rem; color: inherit; text-decoration: none; }
+.lg-logo { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: var(--f-creme); color: var(--f-vert); font: 400 1.35rem/1 var(--b-titre); border: 2px solid var(--f-or); }
+.lg-marque b { display: block; font: 400 1.15rem/1.1 var(--b-titre); }
+.lg-marque small { display: block; color: var(--f-or); font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; }
+.lg-tete h1 { margin: .9rem 0 .5rem; font-size: clamp(1.6rem, 4vw, 2.2rem); color: var(--f-creme); }
+.lg-nav { display: flex; gap: .3rem; overflow-x: auto; scrollbar-width: none; margin: 0 -1.2rem; padding: 0 1.2rem; }
+.lg-nav::-webkit-scrollbar { display: none; }
+.lg-nav a { flex: none; color: rgba(245, 239, 228, .82); text-decoration: none; font-weight: 600; font-size: .92rem; padding: .7rem .8rem; border-bottom: 3px solid transparent; }
+.lg-nav a:hover, .lg-nav a:focus-visible { color: var(--f-creme); border-bottom-color: var(--f-or); }
+.lg-page { max-width: 860px; margin: 0 auto; padding: 1.2rem 1.2rem 0; }
+.lg-chargement { color: var(--f-gris); padding: 3rem 0; text-align: center; }
+.lg-bloc { background: var(--f-carte); border: 1px solid var(--f-ligne); border-radius: 16px; padding: 1.4rem clamp(1.1rem, 3vw, 2rem) 1.2rem; margin: 0 0 1.2rem; scroll-margin-top: 150px; }
+.lg-bloc h2 { margin: 0 0 .8rem; padding-bottom: .6rem; border-bottom: 2px solid var(--f-or); }
+.lg-bloc h3 { margin: 1.4rem 0 .4rem; font-size: 1rem; letter-spacing: .01em; }
+.lg-bloc p { margin: .4rem 0 .8rem; }
+.lg-bloc a { color: var(--f-vert); text-underline-offset: 3px; text-decoration-color: var(--f-or); }
+.lg-ref { color: var(--f-gris); font-size: .86rem; }
+.lg-ici { background: var(--f-or-fond); border-left: 4px solid var(--f-or); padding: .6rem .9rem; border-radius: 8px; }
+.lg-liste { margin: .3rem 0 .8rem; padding-left: 1.2rem; }
+.lg-liste li { margin: .25rem 0; }
+.lg-articles { margin: .3rem 0 .6rem; padding-left: 1.4rem; }
+.lg-articles li { margin: .55rem 0; padding-left: .2rem; }
+.lg-articles li::marker { color: var(--f-or); font-weight: 700; }
+.lg-table-defile { overflow-x: auto; margin: .6rem 0 1rem; border: 1px solid var(--f-ligne); border-radius: 12px; }
+.lg-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.lg-table th { text-align: left; background: var(--f-papier); font-size: .76rem; letter-spacing: .06em; text-transform: uppercase; color: var(--f-gris); padding: .6rem .75rem; }
+.lg-table td { padding: .65rem .75rem; border-top: 1px solid var(--f-ligne); vertical-align: top; }
+.lg-table tr.ici td { background: var(--f-or-fond); }
+.lg-table td:first-child { font-weight: 600; }
+.lg-v { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--f-gris); font-weight: 400; font-size: .84rem; margin-left: .2rem; }
+.lg-maj { text-align: center; color: var(--f-gris); font-size: .84rem; margin: .4rem 0 0; }
+@media (min-width: 700px) { .lg-tete { position: sticky; top: 0; } }
+@media (max-width: 699px) {
+  .lg-tete h1 { margin-top: .6rem; } .lg-bloc { border-radius: 12px; scroll-margin-top: 12px; }
+  /* tableaux en fiches empilées : rien à faire défiler de côté */
+  .lg-table-defile { border: 0; overflow: visible; }
+  .lg-table thead { display: none; }
+  .lg-table, .lg-table tbody, .lg-table tr, .lg-table td { display: block; width: auto; }
+  .lg-table tr { border: 1px solid var(--f-ligne); border-radius: 12px; margin: 0 0 .6rem; padding: .3rem 0; background: var(--f-carte); }
+  .lg-table td { border: 0; padding: .3rem .8rem; }
+  .lg-table td[data-l]::before { content: attr(data-l); display: block; font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: var(--f-gris); font-weight: 700; }
+}
+@media print { .lg-tete { position: static; box-shadow: none; } .lg-nav { display: none; } .lg-bloc { break-inside: avoid-page; border: 0; } }

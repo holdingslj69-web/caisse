@@ -70,7 +70,8 @@ export function docTicket(t, p, { repas = 0 } = {}) {
   d.push(cols(`Ticket n°${t.numero}`, dateHeure(t.date)));
   const cv = repas || t.couverts;
   const avecTable = tc.afficher_table !== false;
-  const info = [avecTable && t.table && `Table ${t.table}`, avecTable && cv ? `${cv} couvert${cv > 1 ? 's' : ''}` : '', tc.afficher_serveur !== false && t.serveur && `Serveur : ${t.serveur}`].filter(Boolean).join(' - ');
+  const info = [avecTable && t.table && (/^\d/.test(t.table) ? `Table ${t.table}` : t.table),   // vente sans table : le nom donné (« Marc, à emporter »)
+    avecTable && cv ? `${cv} couvert${cv > 1 ? 's' : ''}` : '', tc.afficher_serveur !== false && t.serveur && `Serveur : ${t.serveur}`].filter(Boolean).join(' - ');
   if (info) d.push(texte(info));
   d.push(sep());
   if (repas) {

@@ -192,3 +192,9 @@ code { background: var(--creme); padding: .1rem .3rem; border-radius: 4px; }
 .tc-grille h3 { margin: 18px 0 4px; }
 #tc-apercu .ticket-papier { font-size: 10.5px; width: 100%; }
 @media (max-width: 900px) { .tc-grille { grid-template-columns: minmax(0, 1fr); } }
+
+/* Pied de page commun (version, informations légales) : au-dessus des onglets du bas sur téléphone et petite tablette */
+@media (max-width: 899px) {
+  body.gestion > .pied-bistrot { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+  body.gestion #ecran-app:not([hidden]) > main#vue { padding-bottom: 1.5rem; }
+}

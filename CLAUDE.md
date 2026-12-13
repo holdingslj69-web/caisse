@@ -7,7 +7,7 @@ Toujours **répondre en français**, simplement (« un enfant doit pouvoir l'uti
 - **Conformité légale toujours** : RGPD (minimisation, consentements séparés, droit d'accès/suppression), loi Évin, droit de la consommation.
 - **Fiscalité de caisse** (art. 286-I-3° bis CGI, BOI-TVA-DECLA-30-10-30) : inaltérabilité, sécurisation, conservation, archivage. Ne **jamais** déclarer la caisse « conforme » ni « certifiée » : voir `docs/CONFORMITE-FISCALE.md`.
 - **Toujours des outils gratuits** (hébergement, IA, comptes).
-- **Jamais de test sur la base de production** : tests sur Postgres local (`tests/fiscal/lancer.sh`, 72 contrôles), relancés par GitHub Actions.
+- **Jamais de test sur la base de production** : tests sur Postgres local (`tests/fiscal/lancer.sh` : 72 contrôles fiscaux + QR fidélité + informations légales), relancés par GitHub Actions.
 - Ne jamais saisir de mot de passe, clé ou code à la place de Yannis.
 - **Toutes les applis doivent marcher sans la caisse maison** (Yannis pourra choisir une caisse du marché certifiée) : chaque lien avec la caisse reste facultatif (essai/échec silencieux, jamais bloquant), et chaque donnée venant de la caisse doit aussi pouvoir arriver autrement (photo ou fichier d'un ticket Z / rapport de ventes, ou API d'une autre caisse).
 
@@ -17,7 +17,7 @@ Toujours **répondre en français**, simplement (« un enfant doit pouvoir l'uti
   Schedule est récupéré à la construction ; `.github/workflows/synchro-schedule.yml` relance la construction quand Schedule change.
 - **GitHub Pages** reste en secours : https://holdingslj69-web.github.io/caisse/
 - **Base** : Supabase projet `schedule` (hgxpvmviywaudtrhosdl) pour caisse + Brigade + Schedule ; Supabase projet `fideles-du-seze` (aypsqrhjmobxduqogqvh) pour Les Fidèles.
-  Scripts SQL dans `supabase/` (caisse_v1 … v23, brigade_v1/v2), à exécuter dans l'ordre dans le SQL Editor (ré-exécutables).
+  Scripts SQL dans `supabase/` (caisse_v1 … v24, brigade_v1/v2), à exécuter dans l'ordre dans le SQL Editor (ré-exécutables).
 - **Lecture des photos de Brigade** : Worker Cloudflare `brigade-ia` (`worker/brigade-ia.js`, Workers AI gratuit, liaison `AI`).
 - **Ma Com'** : `macom/` (adresse de la caisse suivie de `/macom/`), base `supabase/macom_v1.sql` puis `macom_v2.sql` (photothèque, salariés autorisés à déposer) (tables `macom_*`, stockage privé `macom`), IA par le Worker `brigade-ia`. Publication sur les réseaux : préparée dans l'appli, faite par Yannis en un geste (partage du téléphone) ; publication automatique (API Meta / Google) pas encore branchée.
 - **La Carte** : `carte/` (gérant : `index.html` ; page client du QR code et version papier : `voir.html?c=<adresse>`), base `supabase/carte_v1.sql` puis `carte_v2.sql` (styles de mise en page, cartes spéciales temporaires/événements) puis `carte_v3.sql` (réglages du texte : police, taille, couleur, italique… par ligne ; polices libres dans `carte/polices/`) puis `carte_v4.sql` (plats mis en avant, encadrés) (tables `carte_*`, lecture publique par `carte_publique` seulement). Assistant IA (mise en page, Inspiration à partir d'une image, création et retouche des cartes spéciales) par le Worker `brigade-ia` ; il suit toujours `REGLES_PRESENTATION` (règles d'une carte qui vend). Pas d'import du contenu d'une carte (retiré à la demande de Yannis). Allergènes (pictogrammes) **seulement pour la nourriture** ; vins : « Contient des sulfites » d'office et mentions obligatoires (catégorie, appellation, contenance, prix) imposées avant enregistrement et publication ; boissons : « Contient » facultatif (bière = gluten). Crée la carte depuis la caisse si elle existe (lien facultatif), sinon saisie à la main.
@@ -37,4 +37,9 @@ Toujours **répondre en français**, simplement (« un enfant doit pouvoir l'uti
 - La Carte : `carte/carte.js` (gérant), `carte/voir.js` (page client), `carte/commun.js` (allergènes, mise en forme partagée).
 - Thème commun « Fidèles » (vert bouteille #1f2a24, crème #f5efe4, or #c8a45c, titres Georgia) : `css/bistrot.css` et `css/applis.css`, **mêmes fichiers dans Schedule** ; menu des applis par le logo : `js/applis.js` (même fichier dans Schedule).
 - Après une modification de l'interface : incrémenter `CACHE` dans `sw.js` et `version` dans `js/config.js`.
+- **Pied de page sur toutes les pages de toutes les applis** : nom de l'appli, version (`js/config.js` du dépôt), liens À propos · Mentions légales · CGV · Confidentialité
+  vers la page publique `legal.html` (`js/legal.js`, identité de l'établissement par `caisse_infos_legales()` de `supabase/caisse_v24.sql`, réglages › Informations légales).
+  Une page statique pose `<footer class="pied-bistrot" data-appli="…"></footer>` (rempli par `js/applis.js`) ; un écran dessiné par le code appelle `piedDePage('…')`.
+  Toute nouvelle page ou appli doit en avoir un. Textes légaux = modèles à faire relire ; ne jamais y écrire que la caisse est « conforme » ou « certifiée ».
+- Espace gérant : complet sur ordinateur, iPad et téléphone (onglet « Chiffres clés » en premier ; onglets en bas sur petit écran).
 - Vérifier visuellement (Playwright, formats iPad 1180×820 et iPhone 390×844) avant de livrer.

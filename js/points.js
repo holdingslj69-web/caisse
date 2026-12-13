@@ -2,6 +2,7 @@
 // Le code du ticket est après le # de l'adresse (jamais envoyé au site, seulement à l'appli fidélité).
 // Le client remplit et coche lui-même ses accords (RGPD : règlement et SMS séparés, SMS facultatif).
 import { CONFIG } from './config.js';
+import './applis.js';   // pied de page : version et informations légales
 
 const page = document.getElementById('page');
 const site = CONFIG.fideliteSite.replace(/\/$/, '');
