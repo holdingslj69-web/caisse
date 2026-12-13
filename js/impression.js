@@ -5,6 +5,7 @@ import { esc, nb2, dateHeure, heure, MODES } from './outils.js';
 
 // ------------------------------------------------------------------ Document neutre
 // Chaque ligne : { t: 'texte', s, align, gras, grand } | { t: 'cols', g, d, gras, grand } | { t: 'sep' } | { t: 'vide' }
+//   | { t: 'qr', data, svg } (QR code : dessiné par l'imprimante Epson, ou image SVG pour l'aperçu et AirPrint)
 const texte = (s, o = {}) => ({ t: 'texte', s: String(s ?? ''), ...o });
 const cols = (g, d, o = {}) => ({ t: 'cols', g: String(g ?? ''), d: String(d ?? ''), ...o });
 const sep = () => ({ t: 'sep' });
@@ -28,6 +29,7 @@ function versLignes(doc, largeur) {
   for (const l of doc) {
     const w = l.grand ? Math.floor(largeur / 2) : largeur;
     if (l.t === 'sep') out.push({ s: '-'.repeat(largeur) });
+    else if (l.t === 'qr') out.push({ s: '', qr: l.data, svg: l.svg || '' });
     else if (l.t === 'vide') out.push({ s: '' });
     else if (l.t === 'texte') for (const s of couper(l.s, w)) out.push({ s, align: l.align, gras: l.gras, grand: l.grand });
     else if (l.t === 'cols') {
@@ -58,13 +60,17 @@ function entete(p) {
 const simulation = p => (p?.environnement === 'test' ? [texte('*** SIMULATION - TICKET FACTICE ***', { align: 'center', gras: true }), texte('Base de test : sans valeur fiscale', { align: 'center' })] : []);
 
 export function docTicket(t, p, { repas = 0 } = {}) {
-  const d = [...simulation(p), ...entete(p), sep()];
+  const tc = p.ticket_client || {};
+  const d = [...simulation(p), ...entete(p)];
+  if (tc.message_haut) d.push(vide(), texte(tc.message_haut, { align: 'center' }));
+  d.push(sep());
   if (t.type === 'avoir') d.push(texte(`AVOIR - annule le ticket n°${t.origine}`, { align: 'center', gras: true }));
   else d.push(texte('NOTE', { align: 'center', gras: true }));
   if (t.duplicata) d.push(texte(`DUPLICATA n°${t.duplicata}`, { align: 'center', gras: true }));
   d.push(cols(`Ticket n°${t.numero}`, dateHeure(t.date)));
   const cv = repas || t.couverts;
-  const info = [t.table && `Table ${t.table}`, cv ? `${cv} couvert${cv > 1 ? 's' : ''}` : '', t.serveur && `Serveur : ${t.serveur}`].filter(Boolean).join(' - ');
+  const avecTable = tc.afficher_table !== false;
+  const info = [avecTable && t.table && `Table ${t.table}`, avecTable && cv ? `${cv} couvert${cv > 1 ? 's' : ''}` : '', tc.afficher_serveur !== false && t.serveur && `Serveur : ${t.serveur}`].filter(Boolean).join(' - ');
   if (info) d.push(texte(info));
   d.push(sep());
   if (repas) {
@@ -85,6 +91,11 @@ export function docTicket(t, p, { repas = 0 } = {}) {
   if (t.motif) d.push(texte('Motif : ' + t.motif));
   d.push(sep());
   if (p.pied_ticket) d.push(texte(p.pied_ticket, { align: 'center' }));
+  if (t.bon?.url && t.type === 'vente') {
+    // QR « points de ce repas » (réglages › Ticket client) : propre à ce ticket, utilisable une seule fois
+    d.push(sep(), texte(tc.qr_texte || 'Scannez et gagnez les points de ce repas !', { align: 'center', gras: true }),
+      { t: 'qr', data: t.bon.url, svg: t.bon.svg }, texte(`Valable jusqu'au ${new Date(t.bon.expire_le).toLocaleDateString('fr-FR')}`, { align: 'center' }), sep());
+  }
   d.push(texte(`${CONFIG.logiciel} v${CONFIG.version} - caisse ${t.appareil || ''} - empreinte ${t.empreinte}`, { align: 'center' }));
   d.push(...simulation(p));
   return d;
@@ -231,6 +242,7 @@ const xml = s => esc(s).replace(/\n/g, '&#10;');
 function versEpos(doc, { largeur = 48, tiroir = false, couper = true } = {}) {
   let corps = '<text lang="en" smooth="true"/>';
   for (const l of versLignes(doc, largeur)) {
+    if (l.qr) { corps += `<text align="center"/><symbol type="qrcode_model_2" level="level_m" width="${largeur >= 48 ? 6 : 4}" size="0">${xml(l.qr)}</symbol><feed line="1"/>`; continue; }
     corps += `<text align="${l.align || 'left'}" em="${l.gras ? 'true' : 'false'}" dw="${l.grand ? 'true' : 'false'}" dh="${l.grand ? 'true' : 'false'}"/>`;
     corps += `<text>${xml(l.s)}&#10;</text>`;
   }
@@ -259,7 +271,7 @@ async function envoyerEpson(adresse, xmlDoc, https) {
 
 // ------------------------------------------------------------------ Impression classique (AirPrint) : aperçu HTML
 export function versHtml(doc) {
-  return `<div class="ticket-papier">${versLignes(doc, 42).map(l =>
+  return `<div class="ticket-papier">${versLignes(doc, 42).map(l => l.qr ? `<div class="tl qr">${l.svg}</div>` :
     `<div class="tl${l.gras ? ' g' : ''}${l.grand ? ' xl' : ''}" style="text-align:${l.align || 'left'}">${esc(l.s) || '&nbsp;'}</div>`).join('')}</div>`;
 }
 

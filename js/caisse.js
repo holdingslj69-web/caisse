@@ -87,6 +87,8 @@ async function demarrer() {
     S.init = await rpc('caisse_init', { p_token: S.jeton });
     // Environnement de la base (production / test) : en test, tout est marqué « simulation »
     try { const env = await rpc('caisse_environnement_info'); if (S.init?.parametres) S.init.parametres.environnement = env.environnement; } catch {}
+    // Réglages du ticket client (base pas encore en v23 : ticket habituel, sans QR)
+    try { const tc = await rpc('caisse_ticket_client', { p_token: S.jeton }); if (tc && S.init?.parametres) S.init.parametres.ticket_client = tc; } catch {}
   }
   catch (e) { S.vue = 'erreur'; S.erreur = e.message; return rendre(); }
   if (!S.init) return oublierAppareil();
@@ -2692,7 +2694,24 @@ async function ficheClient(f = null) {
   });
 }
 
+// QR « points de ce repas » : seulement si le réglage est coché, la liaison fidélité active et le client sans carte.
+// Jamais bloquant : au moindre souci (appli fidélité injoignable, base pas en v23…), la note sort sans QR.
+async function bonFidelite(t) {
+  const tc = params().ticket_client;
+  if (!tc?.qr_actif || !tc.fidelite_liee || t.type !== 'vente' || !(Number(t.total_ttc) > 0)) return null;
+  try {
+    const b = await Promise.race([appel('caisse_bon_fidelite', { p_ticket: t.id }), new Promise(ok => setTimeout(() => ok(null), 8000))]);
+    if (!b?.code) return null;
+    const url = new URL('points.html', location.href).href.split('#')[0] + '#' + b.code;
+    let svg = '';
+    try { const qr = (await chargerQR())(0, 'M'); qr.addData(url); qr.make(); svg = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch {}
+    return { url, svg, expire_le: b.expire_le };
+  } catch { return null; }
+}
+
 async function imprimerTicket(t, { repas = 0 } = {}) {
+  const bon = await bonFidelite(t);
+  if (bon) t = { ...t, bon };
   const r = await imprimer('ticket', docTicket(t, params(), { repas }), imprimantes());
   if (!r.ok) toast(r.message, 'err');
   else if (Number(t.rendu)) toast(`À rendre : ${eur(t.rendu)}`);

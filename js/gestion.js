@@ -789,6 +789,8 @@ async function vueReglages() {
     ${G.admin ? brut('<div class="actions gauche"><button class="btn primary">Enregistrer</button></div>') : ''}
   </form>
 
+  ${blocTicketClient(p, fid, dis)}
+
   <form class="bloc" id="f-imp"><h2>Imprimantes et tiroir</h2>
     <p class="muted small">Imprimantes Epson réseau compatibles ePOS (ex. TM-m30III, TM-T20IV-L). Indique leur adresse IP fixe. Le tiroir-caisse se branche sur l'imprimante de la salle. Sans imprimante salle, la note passe par l'impression AirPrint de l'iPad.</p>
     <div class="row"><label>Salle (notes + tiroir)<input name="ticket" value="${imp.ticket || ''}" placeholder="192.168.1.50" ${brut(dis)}></label>
@@ -827,6 +829,7 @@ async function vueReglages() {
     v.heure_bascule = Number(f.heure_bascule.value); if (f.mois_debut_exercice) v.mois_debut_exercice = Number(f.mois_debut_exercice.value); v.note_auto = f.note_auto.checked; v.numeros_places = f.numeros_places.checked; v.updated_at = new Date().toISOString();
     await enregistrerParams(v);
   };
+  brancherTicketClient();
   document.getElementById('f-imp').onsubmit = async e => {
     e.preventDefault(); const f = e.target;
     const postes = Object.fromEntries([...f.querySelectorAll('[data-poste]')].map(i => [i.dataset.poste, i.value.trim()]));
@@ -898,6 +901,68 @@ function brancherPostes() {
       } catch (e) { toast(e.message, 'err'); }
     }
   });
+}
+
+// ------------------------------------------------------------------ Ticket client : ce qui s'imprime sur la note + QR fidélité
+const TC_DEFAUT = { message_haut: '', afficher_serveur: true, afficher_table: true, qr_actif: false,
+  qr_texte: 'Pas encore fidèle ? Scannez et gagnez les points de ce repas !', qr_jours: 7 };
+let qrGestion = null;
+const chargerQRGestion = () => (qrGestion ||= new Promise((ok, ko) => {
+  const s = document.createElement('script'); s.src = 'js/vendor/qrcode.js';
+  s.onload = () => ok(window.qrcode); s.onerror = () => { qrGestion = null; ko(new Error('QR indisponible')); };
+  document.head.appendChild(s);
+}));
+
+function blocTicketClient(p, fid, dis) {
+  if (!('ticket_client' in p)) return html`<section class="bloc"><h2>Ticket client</h2><p class="muted small">Exécute <code>supabase/caisse_v23.sql</code> pour choisir ce qui s'imprime sur la note et ajouter le QR fidélité.</p></section>`;
+  const tc = { ...TC_DEFAUT, ...(p.ticket_client || {}) };
+  const lie = fid?.actif && fid?.cle_api && fid?.code;
+  return html`<form class="bloc" id="f-ticket"><h2>Ticket client</h2>
+    <p class="muted small">Ce qui s'imprime sur la note du client. Les mentions obligatoires (établissement, numéro, date, détail, TVA, total, règlements, empreinte) sont toujours imprimées.</p>
+    <div class="tc-grille"><div>
+      <label>Message en haut <span class="muted small">(facultatif, ex. « Joyeuses fêtes ! »)</span><input name="message_haut" value="${tc.message_haut}" maxlength="120" ${brut(dis)}></label>
+      <label class="check"><input type="checkbox" name="afficher_table" ${brut(tc.afficher_table ? 'checked' : '')} ${brut(dis)}> Table et nombre de couverts</label>
+      <label class="check"><input type="checkbox" name="afficher_serveur" ${brut(tc.afficher_serveur ? 'checked' : '')} ${brut(dis)}> Prénom du serveur</label>
+      <p class="muted small">Le bas de la note se règle plus haut, dans « Établissement ».</p>
+      <h3>⭐ QR fidélité « points de ce repas »</h3>
+      <p class="muted small">Un client <b>sans carte</b> trouve sur sa note un QR propre à son ticket. Il le scanne avec son téléphone, crée sa carte et les points de ce repas lui sont crédités tout de suite (une seule fois). Si le client a fait scanner sa carte, pas de QR.</p>
+      ${lie ? '' : brut('<p class="erreur small">La liaison Les Fidèles du Bistrot (plus bas) doit être active pour imprimer le QR.</p>')}
+      <label class="check"><input type="checkbox" name="qr_actif" ${brut(tc.qr_actif ? 'checked' : '')} ${brut(dis)}> Imprimer le QR fidélité sur la note</label>
+      <label>Phrase au-dessus du QR<input name="qr_texte" value="${tc.qr_texte}" maxlength="90" ${brut(dis)}></label>
+      <label>Le QR reste valable<select name="qr_jours" ${brut(dis)}>${[1, 3, 7, 14, 30].map(n => html`<option value="${n}" ${brut(Number(tc.qr_jours) === n ? 'selected' : '')}>${n} jour${n > 1 ? 's' : ''}</option>`)}</select></label>
+      ${G.admin ? brut('<div class="actions gauche"><button class="btn primary">Enregistrer</button></div>') : ''}
+    </div><div><p class="muted small">Aperçu</p><div id="tc-apercu"></div></div></div>
+  </form>`;
+}
+
+function lireTicketClient(f) {
+  return { message_haut: f.message_haut.value.trim(), afficher_table: f.afficher_table.checked, afficher_serveur: f.afficher_serveur.checked,
+    qr_actif: f.qr_actif.checked, qr_texte: f.qr_texte.value.trim() || TC_DEFAUT.qr_texte, qr_jours: Number(f.qr_jours.value) };
+}
+
+async function apercuTicketClient(f) {
+  const zone = document.getElementById('tc-apercu');
+  if (!zone) return;
+  const tc = lireTicketClient(f);
+  const exemple = { type: 'vente', numero: 1234, date: new Date().toISOString(), table: '12', couverts: 2, serveur: 'Camille',
+    lignes: [{ quantite: 2, libelle: 'Plat du jour', montant: 34, prix: 17 }, { quantite: 1, libelle: 'Pichet de côtes-du-rhône', montant: 14, prix: 14 }],
+    total_ttc: 48, total_ht: 42.27, total_tva: 5.73, tva: [{ taux: 10, ht: 30.91, tva: 3.09, ttc: 34 }, { taux: 20, ht: 11.67, tva: 2.33, ttc: 14 }],
+    reglements: [{ mode: 'cb', montant: 48 }], empreinte: 'EXEMPLE', appareil: 'iPad' };
+  if (tc.qr_actif) {
+    let svg = '';
+    try { const q = (await chargerQRGestion())(0, 'M'); q.addData(new URL('points.html#exemple', location.href).href); q.make(); svg = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch {}
+    exemple.bon = { url: 'exemple', svg, expire_le: new Date(Date.now() + tc.qr_jours * 864e5).toISOString() };
+  }
+  zone.innerHTML = versHtml(docTicket(exemple, { ...G.params, ticket_client: tc }));
+}
+
+function brancherTicketClient() {
+  const f = document.getElementById('f-ticket');
+  if (!f) return;
+  f.addEventListener('input', () => apercuTicketClient(f));
+  f.addEventListener('change', () => apercuTicketClient(f));
+  apercuTicketClient(f);
+  f.onsubmit = async e => { e.preventDefault(); await enregistrerParams({ ticket_client: lireTicketClient(f), updated_at: new Date().toISOString() }); };
 }
 
 async function enregistrerParams(v) {

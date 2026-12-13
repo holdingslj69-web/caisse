@@ -187,3 +187,8 @@ code { background: var(--creme); padding: .1rem .3rem; border-radius: 4px; }
 .legende-acces li { margin: .25rem 0; }
 #form-pb-reglages label.case { display: flex; flex-direction: row; align-items: center; gap: .5rem; font-weight: 400; }
 #form-pb-reglages label.case input { width: auto; margin: 0; }
+/* Réglages › Ticket client : réglages à gauche, aperçu de la note à droite */
+.tc-grille { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 320px); gap: 24px; align-items: start; }
+.tc-grille h3 { margin: 18px 0 4px; }
+#tc-apercu .ticket-papier { font-size: 10.5px; width: 100%; }
+@media (max-width: 900px) { .tc-grille { grid-template-columns: minmax(0, 1fr); } }

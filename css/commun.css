@@ -82,3 +82,5 @@ label.check input { width: auto; }
   #print .ticket-papier { border: 0; width: 100%; padding: 0; font-size: 11px; }
   @page { margin: 4mm; }
 }
+.ticket-papier .tl.qr { white-space: normal; text-align: center; padding: 6px 0; }
+.ticket-papier .tl.qr svg { width: 34mm; height: 34mm; }

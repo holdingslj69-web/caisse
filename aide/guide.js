@@ -170,6 +170,18 @@ export const FICHES = [
   { id: 'gestion-fideles', appli: 'gestion', titre: 'Relier la caisse aux Fidèles', mots: 'liaison fideles fidelite relier cle code',
     etapes: ['Espace gérant › Réglages › « Liaison Les Fidèles du Bistrot ».',
       'Suis les étapes affichées (clé publique et code de liaison). Aucune clé n\'est à envoyer par message.'] },
+  { id: 'gestion-ticket-client', appli: 'gestion', titre: 'Choisir ce qui s\'imprime sur la note', mots: 'ticket note impression message serveur table couverts reglage',
+    etapes: ['Espace gérant › Réglages › « Ticket client ».',
+      'Ajoute un message en haut (ex. « Joyeuses fêtes ! »), affiche ou cache la table, les couverts et le prénom du serveur.',
+      'L\'aperçu à droite montre la note telle qu\'elle sortira. Touche « Enregistrer ».',
+      'Les mentions obligatoires (établissement, numéro, date, détail, TVA, total, règlements) sont toujours imprimées.'] },
+  { id: 'gestion-qr-fidelite', appli: 'gestion', titre: 'QR fidélité sur la note : les points de ce repas', mots: 'qr code fidelite ticket note points inscription nouveau client scanner',
+    etapes: ['Espace gérant › Réglages › « Ticket client » › coche « Imprimer le QR fidélité sur la note ». La liaison avec Les Fidèles doit être active.',
+      'Un client sans carte trouve un QR en bas de sa note. Il le scanne avec l\'appareil photo de son téléphone.',
+      'Il indique son e-mail et son prénom, coche ses accords, et les points de ce repas sont ajoutés tout de suite. Il reçoit un e-mail pour ouvrir sa carte.',
+      'S\'il a déjà une carte, il met l\'e-mail de sa carte : les points y sont ajoutés.',
+      'Chaque QR ne sert qu\'une fois et reste valable le nombre de jours choisi. Si le ticket est annulé par un avoir, le QR ne marche plus (et les points sont retirés).',
+      'Si le client a fait scanner sa carte à la caisse, la note n\'a pas de QR : il a déjà ses points.'] },
 
   // ------------------------------------------------------------------ Écran cuisine
   { id: 'cuisine-installer', appli: 'cuisine', titre: 'Installer l\'écran cuisine', mots: 'ecran cuisine tablette bar installer code',
