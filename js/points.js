@@ -36,9 +36,9 @@ function formulaire(info) {
       <label>Téléphone <small>(facultatif)</small><input name="telephone" type="tel" maxlength="20" autocomplete="tel" inputmode="tel"></label>
       <label>Anniversaire <small>(facultatif, pour une attention le jour J)</small><input name="date_naissance" type="date" autocomplete="bday"></label>
       <fieldset><legend>Vos accords</legend>
-        <label class="case"><input type="checkbox" name="majeur"> J'ai 18 ans ou plus</label>
-        <label class="case"><input type="checkbox" name="cgu"> J'accepte le <a href="${site}/reglement.html" target="_blank" rel="noopener">règlement du programme</a></label>
-        <label class="case"><input type="checkbox" name="consent_sms"> J'accepte de recevoir les offres du Bistrot par SMS <small>(facultatif)</small></label>
+        <label class="case"><input type="checkbox" name="majeur"> <span>J'ai 18 ans ou plus</span></label>
+        <label class="case"><input type="checkbox" name="cgu"> <span>J'accepte le <a href="${site}/reglement.html" target="_blank" rel="noopener">règlement du programme</a></span></label>
+        <label class="case"><input type="checkbox" name="consent_sms"> <span>J'accepte de recevoir les offres du Bistrot par SMS <small>(facultatif)</small></span></label>
       </fieldset>
       <p class="erreur" role="alert"></p>
       <button>Créditer mes points</button>
