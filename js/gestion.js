@@ -457,7 +457,8 @@ async function voirTicketGestion(id) {
   const t = { ...t0, date: t0.cree_le, serveur: t0.employe_nom, table: t0.table_nom, tva: t0.detail_tva, appareil: t0.appareil_nom, empreinte: t0.signature.slice(0, 8), origine };
   const m = modale(html`<div class="apercu">${brut(versHtml(docTicket(t, G.params)))}</div>
     <p class="muted small">Empreinte : ${t0.hash.slice(0, 16)}… · chaînée au ticket précédent</p>
-    <div class="actions">${G.admin && t0.type === 'vente' && !annule ? brut('<button class="btn danger" data-avoir>Annuler par un avoir</button>') : ''}<button class="btn" data-fermer>Fermer</button></div>`, { large: true });
+    <div class="actions">${G.admin && t0.type === 'vente' && !annule ? brut('<button class="btn danger" data-avoir>Annuler par un avoir</button>') : ''}<button class="btn" data-fermer>Fermer</button><button class="btn primary" data-dup-note>🖨 Duplicata</button></div>`, { large: true });
+  m.querySelector('[data-dup-note]').addEventListener('click', () => { m.fermer(); voirNoteGerant(id); });
   m.querySelector('[data-avoir]')?.addEventListener('click', async () => {
     const motif = await demander(`Motif de l'annulation du ticket n°${t0.numero} ?`, { obligatoire: true });
     if (!motif) return;
@@ -738,15 +739,160 @@ ${projet ? '<div class="filigrane">PROJET</div><div class="projet">PROJET — NE
 }
 
 // ------------------------------------------------------------------ Journal des événements
+// ------------------------------------------------------------------ Journal : un registre par journée ouverte (Année › Mois › Journée)
+// Chaque journée regroupe son ouverture, ses notes, son journal d'événements et sa clôture Z. Recherche d'une note pour un client.
+const MOIS_FR = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+const jourLong = j => new Date(j + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const jourCourt = j => new Date(j + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' });
+const heureSeule = iso => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+
 async function vueJournal() {
   vue.innerHTML = '<div class="spinner"></div>';
-  let j;
-  try { j = check(await sb.from('caisse_journal').select('numero,cree_le,code,libelle,employe_nom,appareil_nom').order('numero', { ascending: false }).limit(300)); }
-  catch (e) { vue.innerHTML = html`<p class="erreur">${e.message}</p>`; return; }
-  vue.innerHTML = html`<section class="bloc"><h2>Journal des événements</h2>
-    <p class="muted small">Connexions, annulations, remises et offerts, duplicatas, ouvertures du tiroir, changements de prix, clôtures… Chaque ligne est chaînée et signée.</p>
-    <table class="tableau compact"><thead><tr><th>N°</th><th>Date</th><th>Événement</th><th>Qui</th><th>Appareil</th></tr></thead><tbody>
-    ${j.map(x => html`<tr class="ev-${x.code}"><td>${x.numero}</td><td>${dateHeure(x.cree_le)}</td><td>${x.libelle}</td><td>${x.employe_nom}</td><td>${x.appareil_nom}</td></tr>`)}</tbody></table></section>`;
+  let jours;
+  try { jours = await rpc('caisse_registre_journees'); }
+  catch (e) {
+    vue.innerHTML = html`<section class="bloc"><h2>Journal</h2><p class="erreur">${/caisse_registre/.test(e.message) ? 'Mise à jour de la base à faire : exécuter supabase/caisse_v25.sql.' : e.message}</p></section>`;
+    return;
+  }
+  G.reg = G.reg || {};
+  G.reg.jours = jours;
+  if (!G.reg.jour || !jours.some(x => x.jour === G.reg.jour)) G.reg.jour = jours[0]?.jour || null;
+  // Arborescence : années › mois › journées
+  // (listes ordonnées : un objet trierait les années « 2025 », « 2026 » dans l'ordre croissant)
+  const arbre = [];
+  for (const j of jours) {
+    const [a, m] = j.jour.split('-');
+    let an = arbre.find(x => x[0] === a); if (!an) arbre.push(an = [a, []]);
+    let mo = an[1].find(x => x[0] === m); if (!mo) an[1].push(mo = [m, []]);
+    mo[1].push(j);
+  }
+  const sel = G.reg.jour || '';
+  vue.innerHTML = `<section class="bloc registre">
+    <div class="tete-section"><div><h2>🗒 Journal des journées</h2>
+      <p class="muted small">Un journal par journée ouverte : ouverture, notes, événements et clôture Z, rangés par année et par mois. Tout est chaîné et signé : rien ne peut être modifié.</p></div></div>
+    <form class="recherche-note" id="f-chercher-note">
+      <b>🔎 Retrouver une note</b>
+      <label>Date<input type="date" name="jour" max="${isoJour(new Date())}"></label>
+      <label>Montant (€)<input name="montant" inputmode="decimal" placeholder="ex. 42,50"></label>
+      <label>N°, table, serveur ou plat<input name="texte" maxlength="60" placeholder="ex. table 5, croque…"></label>
+      <button class="btn primary">Chercher</button>
+    </form>
+    <div id="res-notes"></div>
+    <div class="registre-grille">
+      <nav class="arbre" aria-label="Journées">${arbre.length ? arbre.map(([a, mois], ia) => `
+        <details class="annee" ${sel.startsWith(a) || (!sel && ia === 0) ? 'open' : ''}><summary>${a}</summary>
+          ${mois.map(([m, js]) => `<details class="mois" ${sel.startsWith(`${a}-${m}`) ? 'open' : ''}>
+            <summary>${MOIS_FR[Number(m) - 1]} <small>${js.length} j · ${esc(eur(js.reduce((t, x) => t + Number(x.ca), 0)))}</small></summary>
+            ${js.map(x => `<button type="button" class="jour-btn ${x.jour === sel ? 'actif' : ''}" data-jour="${x.jour}">
+              <span>${esc(jourCourt(x.jour))}</span><small>${x.notes} note${x.notes > 1 ? 's' : ''}${x.z ? ' · Z' : ''}</small><b>${esc(eur(x.ca))}</b></button>`).join('')}
+          </details>`).join('')}
+        </details>`).join('') : '<p class="muted">Aucune journée pour l\'instant : la première apparaîtra à l\'ouverture de la caisse.</p>'}
+      </nav>
+      <div class="jour-detail" id="jour-detail">${sel ? '<div class="spinner"></div>' : ''}</div>
+    </div></section>`;
+  vue.querySelectorAll('[data-jour]').forEach(b => b.addEventListener('click', () => {
+    G.reg.jour = b.dataset.jour;
+    vue.querySelectorAll('.jour-btn').forEach(x => x.classList.toggle('actif', x === b));
+    afficherJournee(b.dataset.jour);
+    if (window.innerWidth < 900) document.getElementById('jour-detail').scrollIntoView({ behavior: 'smooth' });
+  }));
+  document.getElementById('f-chercher-note').addEventListener('submit', chercherNotes);
+  if (sel) afficherJournee(sel);
+}
+
+async function afficherJournee(jour) {
+  const zone = document.getElementById('jour-detail');
+  zone.innerHTML = '<div class="spinner"></div>';
+  let d;
+  try { d = await rpc('caisse_registre_jour', { p_jour: jour }); } catch (e) { zone.innerHTML = html`<p class="erreur">${e.message}</p>`; return; }
+  if (G.reg.jour !== jour) return;
+  const ventes = d.notes.filter(n => n.type === 'vente'), ca = d.notes.reduce((t, n) => t + Number(n.total), 0);
+  const couverts = ventes.reduce((t, n) => t + (Number(n.couverts) || 0), 0);
+  zone.innerHTML = `<div class="jour-tete"><h3>${esc(jourLong(jour))}</h3>
+      <div class="puces-stat"><span><b>${esc(eur(ca))}</b> TTC</span><span><b>${ventes.length}</b> note${ventes.length > 1 ? 's' : ''}</span>${couverts ? `<span><b>${couverts}</b> couverts</span>` : ''}
+        ${d.z ? `<span class="z">Clôture Z n°${d.z.numero}</span>` : '<span class="ouvert">Pas encore clôturée</span>'}</div>
+      <button type="button" class="btn" data-imp-journee>🖨 Imprimer le journal de la journée</button></div>
+    <section><h4>☀️ Ouverture</h4>${d.ouvertures.length ? `<ul class="liste-simple">${d.ouvertures.map(o => `<li>${o.type === 'journee' ? 'Journée ouverte' : 'Service ouvert'} à <b>${heureSeule(o.le)}</b> par ${esc(o.qui || '—')}
+        · fond compté ${esc(eur(o.fond_compte))}${Number(o.ecart) ? ` <span class="${Number(o.ecart) < 0 ? 'erreur' : ''}">(écart ${esc(eur(o.ecart))})</span>` : ''}${o.commentaire ? ` · « ${esc(o.commentaire)} »` : ''}</li>`).join('')}</ul>` : '<p class="muted small">Pas d\'ouverture enregistrée ce jour-là.</p>'}</section>
+    <section><h4>🧾 Notes (${d.notes.length})</h4>
+      ${d.notes.length > 6 ? '<input class="filtre-notes" placeholder="Filtrer : table, serveur, montant, plat…" aria-label="Filtrer les notes">' : ''}
+      ${d.notes.length ? `<table class="tableau compact notes-jour"><thead><tr><th>N°</th><th>Heure</th><th>Table</th><th>Serveur</th><th>Total</th><th></th></tr></thead><tbody>
+        ${d.notes.map(n => `<tr class="cliquable ${n.type}" data-note="${n.id}" data-cherche="${esc(`${n.numero} ${n.table} ${n.serveur} ${n.total} ${String(n.total).replace('.', ',')} ${n.articles || ''}`.toLowerCase())}">
+          <td>${n.numero}</td><td>${heureSeule(n.le)}</td><td>${esc(n.type === 'avoir' ? `Avoir (n°${n.origine ?? '?'})` : n.table || 'Comptoir')}</td><td>${esc(n.serveur)}</td>
+          <td><b>${esc(eur(n.total))}</b></td><td>${n.annule ? '<small class="erreur">annulée</small>' : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="muted small">Aucune note.</p>'}</section>
+    <section><h4>🗒 Journal des événements (${d.journal.length})</h4>
+      ${d.journal.length ? `<table class="tableau compact"><thead><tr><th>N°</th><th>Heure</th><th>Événement</th><th>Qui</th><th>Appareil</th></tr></thead><tbody>
+        ${d.journal.map(e => `<tr class="ev-${esc(e.code)}"><td>${e.numero}</td><td>${heureSeule(e.le)}</td><td>${esc(e.libelle)}</td><td>${esc(e.qui)}</td><td>${esc(e.appareil)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted small">Aucun événement.</p>'}</section>
+    <section><h4>🌙 Clôture</h4>${d.z ? `<p>Clôture journalière (Z) n°<b>${d.z.numero}</b> à ${heureSeule(d.z.le)} · <button type="button" class="lien" data-voir-z>voir le rapport Z</button></p>` : '<p class="muted small">La journée n\'a pas encore été clôturée.</p>'}</section>`;
+  zone.querySelector('.filtre-notes')?.addEventListener('input', e => {
+    const q = e.target.value.trim().toLowerCase();
+    zone.querySelectorAll('[data-cherche]').forEach(tr => { tr.hidden = !!q && !tr.dataset.cherche.includes(q); });
+  });
+  zone.querySelectorAll('[data-note]').forEach(tr => tr.addEventListener('click', () => voirNoteGerant(tr.dataset.note)));
+  zone.querySelector('[data-voir-z]')?.addEventListener('click', () => {
+    const doc = docRapport(`CLÔTURE JOURNALIÈRE (Z) n°${d.z.numero} - ${dateCourte(jour)}`, { totaux: d.z.totaux, cumul: d.z.cumul }, G.params);
+    const m = modale(html`<div class="apercu">${brut(versHtml(doc))}</div><div class="actions"><button class="btn" data-fermer>Fermer</button><button class="btn primary" data-imp>Imprimer</button></div>`, { large: true });
+    m.querySelector('[data-imp]').onclick = () => imprimerSurPapier(doc);
+  });
+  zone.querySelector('[data-imp-journee]').addEventListener('click', () => {
+    const p = document.getElementById('print');
+    p.innerHTML = `<div class="print-journee"><h1>${esc(G.params.enseigne || 'Le Bistrot')} · Journal du ${esc(jourLong(jour))}</h1>
+      <p>CA ${esc(eur(ca))} TTC · ${ventes.length} notes${d.z ? ` · clôture Z n°${d.z.numero}` : ' · non clôturée'}</p>
+      ${zone.querySelectorAll('section').length ? [...zone.querySelectorAll('section')].map(s => s.outerHTML).join('') : ''}</div>`;
+    p.querySelectorAll('.filtre-notes, button').forEach(x => x.remove());
+    p.querySelectorAll('[hidden]').forEach(x => x.hidden = false);
+    setTimeout(() => window.print(), 50);
+  });
+}
+
+async function chercherNotes(e) {
+  e.preventDefault();
+  const f = e.target, z = document.getElementById('res-notes');
+  const montant = f.montant.value.trim() ? Number(f.montant.value.replace(',', '.').replace(/[^\d.]/g, '')) : null;
+  const jour = f.jour.value || null, texte = f.texte.value.trim();
+  if (!jour && !montant && !texte) { z.innerHTML = '<p class="muted small">Indique au moins une date, un montant ou un mot.</p>'; return; }
+  z.innerHTML = '<div class="spinner"></div>';
+  let r;
+  try { r = await rpc('caisse_chercher_notes', { p_du: jour, p_au: jour, p_montant: montant, p_texte: texte }); }
+  catch (ex) { z.innerHTML = html`<p class="erreur">${ex.message}</p>`; return; }
+  z.innerHTML = `<div class="resultats-notes"><div class="titre-ligne"><b>${r.length ? `${r.length} note${r.length > 1 ? 's' : ''} trouvée${r.length > 1 ? 's' : ''}` : 'Aucune note trouvée'}</b>
+      <button type="button" class="btn ghost" data-vider>Fermer</button></div>
+    ${r.length ? `<table class="tableau compact"><thead><tr><th>Date</th><th>N°</th><th>Table</th><th>Serveur</th><th>Plats</th><th>Total</th></tr></thead><tbody>
+      ${r.map(n => `<tr class="cliquable ${n.type}" data-note="${n.id}"><td>${esc(dateCourte(n.jour))} ${heureSeule(n.le)}</td><td>${n.numero}</td>
+        <td>${esc(n.type === 'avoir' ? 'Avoir' : n.table || 'Comptoir')}</td><td>${esc(n.serveur)}</td><td class="petit">${esc(n.articles || '')}</td>
+        <td><b>${esc(eur(n.total))}</b>${n.annule ? ' <small class="erreur">annulée</small>' : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="muted small">Essaie avec moins d\'informations (par exemple seulement la date), ou un montant approché : la recherche accepte un écart de 5 %.</p>'}</div>`;
+  z.querySelector('[data-vider]').onclick = () => { z.innerHTML = ''; };
+  z.querySelectorAll('[data-note]').forEach(tr => tr.addEventListener('click', () => voirNoteGerant(tr.dataset.note)));
+}
+
+// Impression : imprimante de la salle si elle répond, sinon impression classique (PDF, AirPrint)
+async function imprimerSurPapier(doc) {
+  const r = await imprimer('ticket', doc, G.params.imprimantes || {});
+  if (r.ok) return toast(r.navigateur ? 'Impression lancée' : 'Imprimé ✓');
+  const p = document.getElementById('print');
+  p.innerHTML = versHtml(doc);
+  toast('Imprimante de la salle injoignable : impression classique (PDF ou AirPrint).');
+  setTimeout(() => window.print(), 50);
+}
+
+// Une note retrouvée : aperçu, duplicata (inscrit au journal) ou note « repas complet » pour une note de frais
+async function voirNoteGerant(id) {
+  let t;
+  try { t = await rpc('caisse_ticket_gerant', { p_ticket: id, p_duplicata: false }); } catch (e) { return toast(e.message, 'err'); }
+  const m = modale(html`<div class="apercu">${brut(versHtml(docTicket(t, G.params)))}</div>
+    <p class="muted small">Une note réimprimée porte la mention « DUPLICATA » et est inscrite au journal (obligation fiscale).</p>
+    <div class="actions"><button class="btn" data-fermer>Fermer</button>
+      ${t.type === 'vente' ? brut('<button class="btn" data-dup-repas>Duplicata « repas complet »</button>') : ''}<button class="btn primary" data-dup>🖨 Imprimer un duplicata</button></div>`, { large: true });
+  m.querySelector('[data-dup]').onclick = async () => {
+    try { const d = await rpc('caisse_ticket_gerant', { p_ticket: id, p_duplicata: true }); m.fermer(); await imprimerSurPapier(docTicket(d, G.params)); }
+    catch (e) { toast(e.message, 'err'); }
+  };
+  m.querySelector('[data-dup-repas]')?.addEventListener('click', async () => {
+    const n = Number(await demander('Note « repas complet » (note de frais) : combien de couverts ?', { valeur: String(Number(t.couverts) || 1), ok: 'Imprimer', obligatoire: true }));
+    if (!n || n < 1 || n > 99) return;
+    try { const d = await rpc('caisse_ticket_gerant', { p_ticket: id, p_duplicata: true }); m.fermer(); await imprimerSurPapier(docTicket(d, G.params, { repas: n })); }
+    catch (e) { toast(e.message, 'err'); }
+  });
 }
 
 // ------------------------------------------------------------------ Réglages : établissement, imprimantes, appareils

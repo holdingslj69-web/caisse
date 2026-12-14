@@ -213,3 +213,8 @@ Même thème que Les Fidèles du Bistrot : bandeau vert bouteille, fond crème, 
 - **Espace gérant › 🛟 Problèmes** : liste à régler / réglés, solution proposée, détails techniques, note, « Réglé », renvoi par e-mail, adresse de l'administrateur (par défaut l'e-mail du compte du gérant) et e-mail de test. Sur iPad et téléphone : bandeau et bouton sur les chiffres clés.
 - **Espace gérant › 🔑 Accès équipe** (gérant et administrateurs) : une case par salarié et par appli (Caisse, Espace gérant, Brigade, La Carte, Ma Com', Assistant, Problèmes). Sans changement, chacun garde l'accès de son niveau Schedule. Contrôlé dans la base (`supabase/acces_v1.sql`, fonction `acces_appli`) ; caisse décochée = code refusé. Le gérant a toujours tout ; un administrateur ne change pas ses propres accès ; l'espace gérant ne se donne pas à un simple salarié (niveau Schedule).
 - Ordre d'installation : `acces_v1.sql` puis `aide_v1.sql` (ré-exécutables).
+
+## Journal par journée et recherche d'une note (caisse_v25.sql)
+- **Espace gérant › 🗒 Journal** : une journée par ouverture de caisse, rangée **Année › Mois › Journée** (arborescence). Chaque journée : ouverture (heure, qui, fond, écart), toutes les notes (filtre), le journal des événements de la journée, la clôture Z. Bouton « Imprimer le journal de la journée ».
+- **Retrouver une note** (un client la redemande) : par date, montant approché (±5 %), n°, table, serveur ou plat. Aperçu, puis **duplicata** (ou « repas complet » pour une note de frais) : mention DUPLICATA et ligne au journal, comme sur la caisse. Aussi depuis l'onglet Ventes.
+- Lecture seule des données fiscales ; la journée d'un événement est calculée à la lecture (dernière ouverture avant lui ; après sa clôture Z, journée suivante).
