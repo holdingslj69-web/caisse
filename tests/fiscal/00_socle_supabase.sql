@@ -17,6 +17,11 @@ exception when duplicate_object then null; end $$;
 create or replace function extensions.http_header(f varchar, v varchar) returns extensions.http_header language sql as $$ select row(f, v)::extensions.http_header $$;
 create or replace function extensions.http(r extensions.http_request) returns extensions.http_response language sql as $$ select row(503, 'text/plain', null, 'test')::extensions.http_response $$;
 create or replace function extensions.http_set_curlopt(a varchar, b varchar) returns boolean language sql as $$ select true $$;
+-- pg_net (appels asynchrones) : imitation qui note les appels, pour les tests du scellement
+create schema if not exists net;
+create table if not exists net.appels (id bigserial primary key, url text, body jsonb, headers jsonb, le timestamptz default now());
+create or replace function net.http_post(url text, body jsonb default '{}'::jsonb, params jsonb default '{}'::jsonb, headers jsonb default '{}'::jsonb,
+  timeout_milliseconds int default 5000) returns bigint language sql as $$ insert into net.appels (url, body, headers) values (url, body, headers) returning id $$;
 -- Schedule : équipe et rôles
 create table if not exists public.employees (id uuid primary key default gen_random_uuid(), owner_id uuid references auth.users(id), user_id uuid,
   first_name text not null default 'Prénom', last_name text not null default 'Nom', access_level text default 'employee', active boolean default true,

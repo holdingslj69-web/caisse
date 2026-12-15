@@ -224,3 +224,9 @@ Même thème que Les Fidèles du Bistrot : bandeau vert bouteille, fond crème, 
 - **Journal › une journée › 📧 Envoyer la copie par e-mail** : pour une journée plus ancienne ou un renvoi.
 - Envoi par GitHub Actions (`.github/workflows/sauvegarde-journees.yml`, toutes les heures, gratuit) avec Gmail : secrets `CAISSE_CODE_CONTROLE`, `GMAIL_ADRESSE`, `GMAIL_MOT_DE_PASSE` (les mêmes que le contrôle mensuel). Un échec est retenté jusqu'à 5 fois.
 - Sauvegarde en plus des archives fiscales de la caisse, qui restent la référence.
+
+## Version fiscale 16 (caisse_v27.sql, version 16.0)
+- **Signature hors de la base** : chaque ticket, événement du journal, clôture, archive et export est signé (ECDSA P-256) par le service Cloudflare `signature-caisse` (`worker/signature-caisse.js`), qui garde seul sa clé privée et refuse de re-signer un numéro.
+- **N° de caisse dans l'empreinte** de chaque ticket. **Journal** : versions de l'appli, codes refusés, appareil retiré, vérifications.
+- **Contrôle fiscal** (espace gérant) : « Vérifier l'intégrité » → CHAÎNE INTÈGRE ou liste exacte des ruptures ; vérifier un fichier de clé USB ; dossier .zip avec CSV + README_STRUCTURE, scellé avant téléchargement (+ fichier `.sceau.json`).
+- Installation du service : voir l'en-tête de `worker/signature-caisse.js`, puis `select caisse_scellement_appairer(...)` dans Supabase.

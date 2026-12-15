@@ -248,3 +248,11 @@ tr.avoir td { color: var(--f-ko, #b3402e); }
   .resultats-notes td:first-child { white-space: nowrap; font-size: .8rem; }
   .notes-jour th:nth-child(4), .notes-jour td:nth-child(4) { display: none; }
 }
+
+/* Vérification d'intégrité (version fiscale 16) */
+.verif-resultat { font: 700 1.6rem/1.2 Georgia, serif; text-align: center; padding: 18px; border-radius: 12px; margin: 4px 0 14px; letter-spacing: .02em; }
+.verif-resultat.ok { background: #e3f1e5; color: #1f5e2c; border: 2px solid #8cc596; }
+.verif-resultat.ko { background: #fbe3e1; color: #8e1c12; border: 2px solid #e39a92; }
+#res-fichiers { margin-top: 10px; }
+#res-fichiers td { vertical-align: top; }
+#etat-signature { margin-top: 12px; }

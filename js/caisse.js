@@ -69,10 +69,13 @@ async function appel(nom, args = {}) {
     return await rpc(nom, { p_token: S.jeton, p_op: S.op, ...args });
   } catch (e) {
     if (e.code === 'session') { verrouiller(false); toast(e.message, 'err'); }
-    if (e.code === 'appareil') oublierAppareil();
+    if (e.code === 'appareil') { signalerAccesRefuse(); oublierAppareil(); }
     throw e;
   }
 }
+
+// Appareil retiré qui essaie encore de se servir de la caisse : inscrit au journal (caisse_v27.sql)
+function signalerAccesRefuse() { if (S.jeton) rpc('caisse_acces_refuse', { p_token: S.jeton }).catch(() => {}); }
 
 function oublierAppareil() {
   ['caisse-jeton', 'caisse-op', 'caisse-moi'].forEach(k => localStorage.removeItem(k));
@@ -91,7 +94,9 @@ async function demarrer() {
     try { const tc = await rpc('caisse_ticket_client', { p_token: S.jeton }); if (tc && S.init?.parametres) S.init.parametres.ticket_client = tc; } catch {}
   }
   catch (e) { S.vue = 'erreur'; S.erreur = e.message; return rendre(); }
-  if (!S.init) return oublierAppareil();
+  if (!S.init) { signalerAccesRefuse(); return oublierAppareil(); }
+  // Version de l'application en service sur cet appareil : chaque nouvelle version est inscrite au journal (déploiements)
+  rpc('caisse_version_appareil', { p_token: S.jeton, p_version: CONFIG.version }).catch(() => {});
   S.init.salles ||= []; S.init.decors ||= []; S.init.options ||= [];
   try { const p = await rpc('caisse_postes', { p_token: S.jeton }); if (p?.length) S.postes = p; } catch {}  // base pas encore en v11 : Cuisine et Bar
   chargerPhotos();
@@ -259,7 +264,7 @@ function etatService() {
 }
 
 function topbar() {
-  return (params().environnement === 'test' ? '<div class="bandeau-test">MODE TEST · base de simulation : rien n\'a de valeur fiscale</div>' : '') + topbarBase();
+  return (params().environnement === 'test' ? '<div class="bandeau-test">MODE FORMATION · base séparée : FORMATION - NON VALABLE, rien n\'a de valeur fiscale</div>' : '') + topbarBase();
 }
 function topbarBase() {
   const t = horloge(), sv = etatService(), n = S.prets.length;
@@ -2790,8 +2795,10 @@ function controleFiscal() {
     if (debut && fin && fin < debut) return toast('La date de fin est avant la date de début.', 'err');
     ok.disabled = true; ok.textContent = 'Préparation…';
     try {
-      const r = await telechargerDossierControle((d, f) => appel('caisse_dossier_controle_caisse', { p_debut: d, p_fin: f }), { debut, fin, enseigne: enseigne() });
-      toast(`Dossier téléchargé : ${r.nom}${r.ok ? '' : ' — attention : la vérification signale une anomalie'}`, r.ok ? '' : 'err');
+      const r = await telechargerDossierControle((d, f) => appel('caisse_dossier_controle_caisse', { p_debut: d, p_fin: f }), { debut, fin, enseigne: enseigne(),
+        sceller: (nom, empreinte, nb, d, f) => appel('caisse_export_sceller_caisse', { p_nom: nom, p_empreinte: empreinte, p_fichiers: nb, p_debut: d, p_fin: f }),
+        sceau: id => appel('caisse_export_sceau_caisse', { p_export: id }) });
+      toast(`Dossier téléchargé et scellé : ${r.nom} + son fichier de sceau${r.ok ? '' : ' — attention : la vérification signale une anomalie'}`, r.ok ? '' : 'err');
       m.fermer();
     } catch (e) { toast(e.message, 'err'); ok.disabled = false; ok.textContent = '⬇︎ Tout télécharger'; }
   };

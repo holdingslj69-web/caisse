@@ -56,8 +56,8 @@ function entete(p) {
 
 // Option repas : la note reprend le ticket (numéro, total, TVA, règlements, empreinte) mais présente
 // les consommations en « N x Repas complet » (note de frais), N = nombre de couverts choisi après le règlement.
-// Base de TEST : chaque document porte « SIMULATION — FACTICE » (BOFiP BOI-TVA-DECLA-30-10-30 § 150)
-const simulation = p => (p?.environnement === 'test' ? [texte('*** SIMULATION - TICKET FACTICE ***', { align: 'center', gras: true }), texte('Base de test : sans valeur fiscale', { align: 'center' })] : []);
+// Base de FORMATION / TEST : chaque document porte « FORMATION - NON VALABLE » (BOFiP BOI-TVA-DECLA-30-10-30 § 150)
+const simulation = p => (p?.environnement === 'test' ? [texte('*** FORMATION - NON VALABLE ***', { align: 'center', gras: true }), texte('Base de formation : sans valeur fiscale', { align: 'center' })] : []);
 
 export function docTicket(t, p, { repas = 0 } = {}) {
   const tc = p.ticket_client || {};

@@ -93,8 +93,11 @@ annulé et celle qui a autorisé.
 (`hash_precedent`). Son propre `hash` est le SHA-256 d'un texte canonique qui reprend tous ses champs. Il y a quatre
 chaînes indépendantes : tickets, journal, clôtures et archives.
 
-**Signature.** `signature = HMAC-SHA256(hash, clé de l'établissement)`. La clé est générée aléatoirement sur 32 octets
-(`caisse_secrets`). Elle n'est lisible par aucun rôle de l'application, et elle ne peut être ni changée ni supprimée.
+**Signature.** Double depuis la version fiscale 16 (`caisse_v27.sql`) :
+- `signature = HMAC-SHA256(hash, clé de l'établissement)`. La clé est générée aléatoirement sur 32 octets
+  (`caisse_secrets`). Elle n'est lisible par aucun rôle de l'application, et elle ne peut être ni changée ni supprimée.
+- **sceau ECDSA P-256 / SHA-256** fait par un service de signature **extérieur à la base** (voir § 15) : la clé privée n'est
+  jamais dans Supabase et le service refuse de signer deux fois un même numéro.
 
 **Vérification.** La fonction `caisse_verifier()` (espace gérant › Rapports › Vérifier l'intégrité) recalcule toutes les
 empreintes et signatures. Elle contrôle aussi :
@@ -106,11 +109,12 @@ empreintes et signatures. Elle contrôle aussi :
 Le résultat est inscrit au journal. Une falsification faite directement en base, en contournant les déclencheurs, est
 détectée : c'est démontré par les tests (§ 8).
 
-**Mode test (§ 150).** Une base est soit de production, soit de test. Ce choix est gravé et ne peut plus être changé
-(`caisse_environnement`). Dans une base de test :
+**Mode formation / test (§ 150).** Une base est soit de production, soit de formation (test). Ce choix est gravé et ne
+peut plus être changé (`caisse_environnement`) : il n'existe donc **aucun basculement** production ↔ formation dans une même
+base, et les tickets de formation ne peuvent jamais entrer dans les totaux fiscaux. Dans une base de formation :
 
-- la caisse affiche en permanence un bandeau « MODE TEST » ;
-- chaque document imprimé porte « SIMULATION - TICKET FACTICE » ;
+- la caisse affiche en permanence un bandeau « MODE FORMATION » ;
+- chaque document imprimé porte « FORMATION - NON VALABLE » ;
 - les archives indiquent `environnement: test`.
 
 La production n'a pas de mode « école ». La formation se fait dans un projet Supabase de test séparé (§ 7).
@@ -227,12 +231,12 @@ Lancer les tests en local (PostgreSQL 16 installé) : `BASE_TEST=caisse_tests_fi
 ## 9. Limites connues et points à faire valider
 
 1. **Administrateur de la base.** Une personne qui a les droits d'administration du projet Supabase peut désactiver les
-   déclencheurs. La modification reste **détectée** par le chaînage et les signatures (§ 100, « inaltérabilité de bas
-   niveau »). En revanche, cette même personne peut lire la clé HMAC dans la base. Elle pourrait donc, en théorie,
-   recalculer une chaîne entière. Parades en place : archives mensuelles téléchargées et conservées hors de la base,
-   empreintes imprimées sur les tickets, clôtures chaînées. **Amélioration recommandée avant certification** : signature
-   asymétrique avec une clé privée hors de la base (boîtier ou service de signature), et/ou dépôt périodique des
-   empreintes des clôtures chez un tiers horodateur.
+   déclencheurs et lire la clé HMAC. Depuis la version fiscale 16, elle ne peut plus réécrire le passé sans être détectée :
+   chaque enregistrement est signé (ECDSA) par un service extérieur qui garde sa propre copie des empreintes et refuse de
+   re-signer un numéro (§ 15). Fenêtre résiduelle : un enregistrement pas encore signé (quelques secondes, au plus une minute
+   si le service est momentanément injoignable ; un retard de plus d'une heure est signalé comme anomalie). Le service de
+   signature et la base doivent rester sous deux comptes distincts (Cloudflare et Supabase) ; idéalement, le compte
+   Cloudflare est tenu par une autre personne que l'administrateur de Supabase.
 2. **Hors connexion.** Sans réseau, la caisse garde seulement les articles en attente sur l'appareil. **Aucun paiement
    n'est enregistré hors ligne** : l'encaissement exige le serveur.
 3. **Identifiant de caisse.** Il s'agit du nom de l'appareil autorisé. Il faut des noms uniques et stables (ex. « Caisse
@@ -324,3 +328,76 @@ gérant : ouvertures, tickets et avoirs ligne par ligne (avec `hash_precedent`, 
 et clôture Z. L'empreinte SHA-256 du fichier envoyé est inscrite au journal chaîné (`sauvegarde_envoyee`).
 Ce n'est **pas** l'archivage fiscal (§ 6) : c'est un support de sauvegarde supplémentaire. Les données fiscales ne sont
 que lues ; seuls la file d'envoi (`caisse_sauvegardes`) et le journal reçoivent des écritures.
+
+## 15. Version fiscale 16 (`caisse_v27.sql`, version 16.0) — schéma et empreintes
+
+### 15.1 Tables fiscales (toutes : RLS, aucun droit d'écriture pour l'application, `UPDATE` / `DELETE` / `TRUNCATE` refusés par déclencheur)
+
+| Table | Rôle | Colonnes principales |
+|---|---|---|
+| `caisse_tickets` | Justificatifs (ventes et avoirs) ; lignes, paiements et TVA y sont enregistrés en JSON (`lignes`, `reglements`, `detail_tva`) | `numero` (continu par établissement), `type`, `format`, `jour`, `cree_le`, `appareil_nom` (n° de caisse), `employe_nom`, `table_nom`, `couverts`, `total_ht`, `total_tva`, `total_ttc`, `rendu`, `ticket_origine`, `motif`, `cumul` (grand total perpétuel), `cumul_abs`, `hash_precedent`, `hash`, `signature` |
+| `caisse_journal` | Journal des événements techniques (JET) | `numero`, `cree_le`, `code`, `libelle`, `employe_nom`, `appareil_nom`, `donnees`, `hash_precedent`, `hash`, `signature` |
+| `caisse_clotures` | Clôtures jour / mois / année | `numero`, `type`, `debut`, `fin`, `cree_le`, `totaux` (HT, TVA par taux, TTC, règlements, `grand_total_periode`, `total_perpetuel`), `cumul`, `cumul_abs`, `hash_precedent`, `hash`, `signature` |
+| `caisse_archives` | Archives figées | `numero`, `type`, `debut`, `fin`, `cree_le`, `contenu`, `empreinte` (= SHA-256 de `contenu`), `hash_precedent`, `hash`, `signature` |
+| `caisse_exports` | Exports scellés (dossier pour clé USB) | `numero`, `cree_le`, `nom`, `empreinte` (SHA-256 du .zip), `fichiers`, `debut`, `fin`, `genere_par`, `appareil_nom`, `archive_hash` (lien à la dernière archive), `hash_precedent`, `hash`, `signature` |
+| `caisse_sceaux` | Signatures ECDSA reçues du service | `chaine`, `numero`, `hash`, `signature` (DER base64), `cle_id`, `scelle_le` ; unique (établissement, chaîne, numéro) |
+| `caisse_cles_publiques` | Clés publiques du service | `cle_id`, `algorithme`, `pem` |
+| `caisse_ouvertures`, `caisse_fermetures` | Comptages de caisse | inaltérables, empreinte au journal |
+| `caisse_versions_vues` | Versions de l'application vues par appareil | inaltérable |
+
+### 15.2 Champs concaténés (séparateur `|`, puis SHA-256 en hexadécimal)
+
+- **Ticket, format 2** (tous les tickets créés depuis la v27) :
+  `TICKET2|établissement|numero|type|cree_le|jour|appareil_nom|employe_nom|table_nom|couverts|lignes|total_ttc|total_ht|total_tva|detail_tva|reglements|rendu|ticket_origine|motif|cumul|cumul_abs|hash_precedent`
+- **Ticket, format 1** (avant la v27, inchangé) : le même sans `appareil_nom`, préfixe `TICKET`.
+- **Journal** : `JET|établissement|numero|cree_le|code|libelle|employe_nom|appareil_nom|donnees|hash_precedent`
+- **Clôture** : `CLOTURE|établissement|numero|type|debut|fin|cree_le|totaux|cumul|cumul_abs|hash_precedent` (le grand total perpétuel est dans `cumul` et dans `totaux`).
+- **Archive** : `ARCHIVE|établissement|numero|type|debut|fin|cree_le|empreinte|hash_precedent`
+- **Export** : `EXPORT|établissement|numero|cree_le|nom|empreinte|fichiers|debut|fin|genere_par|appareil_nom|archive_hash|hash_precedent`
+
+`cree_le` est écrit `AAAA-MM-JJTHH:MI:SS.ffffffZ` (UTC, heure du serveur). Les champs JSON sont pris tels qu'enregistrés.
+Le montant HT, la TVA par taux (`detail_tva`), le TTC, les moyens de paiement (`reglements`), le numéro de caisse et le hash
+du ticket précédent font donc tous partie de l'empreinte.
+
+### 15.3 Signature asymétrique hors base
+
+- Service : Worker Cloudflare `signature-caisse` (`worker/signature-caisse.js`) avec sa base D1 (gratuits).
+- Il crée lui-même sa paire de clés **ECDSA P-256** ; la clé privée ne quitte jamais le service.
+- Texte signé : `CAISSE-SCEAU|v1|établissement|chaîne|numéro|hash` (SHA-256). Signature au format DER (openssl).
+- Registre du service : (établissement, chaîne, numéro) → hash, signature. Il **refuse** :
+  un numéro déjà signé avec une autre empreinte ; un numéro dont le précédent n'est pas signé ; un `hash_precedent` qui ne
+  correspond pas au hash signé du précédent ; toute demande sans le secret d'appairage (créé par le service, une fois).
+- La base envoie les enregistrements à signer après chaque ticket, clôture, archive ou export, et toutes les minutes
+  (`pg_net`, asynchrone : un service injoignable ne bloque jamais un encaissement). Les sceaux reviennent par
+  `caisse_sceaux_enregistrer`, qui refuse un sceau dont l'empreinte ne correspond pas à celle de la caisse (inscrit au journal).
+- Vérification : `caisse_verifier()` contrôle chaînes, HMAC et cohérence des sceaux ; l'espace gérant vérifie ensuite chaque
+  signature ECDSA avec la clé publique (WebCrypto). Résultat : **CHAÎNE INTÈGRE**, ou la liste des enregistrements en
+  rupture avec chaîne, numéro et identifiant. Le résultat est inscrit au journal (`verification`, `verification_ecdsa`,
+  `verification_echec`).
+
+### 15.4 Journal technique enrichi
+
+Nouveaux événements : `version` (nouvelle version de l'application en service sur un appareil, avec la précédente),
+`code_refuse` et `acces_bloque` (code personnel faux, blocage après 5 erreurs), `acces_refuse` (appareil retiré),
+`scellement_appaire`, `sceau_refuse`, `export_scelle`, `fichier_verifie` / `fichier_inconnu` (fichier de clé USB contrôlé),
+`verification_echec`, `verification_ecdsa`, `sauvegarde_envoyee`.
+
+### 15.5 Export pour clé USB
+
+Le dossier (.zip) contient JSON **et CSV** (tickets, lignes, paiements, TVA, clôtures, TVA des clôtures, journal, ouvertures,
+fermetures, archives, exports, sceaux), la clé publique, `README_STRUCTURE.txt` (chaque colonne, calcul des empreintes,
+vérification openssl), `LISEZ-MOI.txt` et `empreintes-sha256.txt`. Avant le téléchargement, le .zip entier est haché
+(SHA-256) et scellé : enregistrement `caisse_exports` chaîné au précédent export, lié à la dernière archive, signé HMAC et
+ECDSA, inscrit au journal. Le sceau est téléchargé à côté : `<nom>.zip.sceau.json`.
+L'espace gérant › Contrôle fiscal vérifie un fichier de clé USB en comparant son empreinte à celles scellées.
+
+### 15.6 Tests
+
+`tests/fiscal/24_version_fiscale_16.sql` (22 contrôles) et `tests/fiscal/scellement.mjs` (12 contrôles de bout en bout avec
+le vrai code du service et une vraie cryptographie ECDSA, vérifiée aussi avec openssl), lancés par GitHub Actions.
+
+### 15.7 Mise en service réelle
+
+Avant d'encaisser de vrais clients : repartir d'une base **neuve** (nouveau projet Supabase déclaré `production`, scripts
+v1 → v27, appairage avec un service de signature neuf), sans aucune donnée d'essai. Les bases d'essai ne servent qu'à la
+formation.

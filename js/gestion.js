@@ -55,6 +55,7 @@ async function ouvrir() {
   } } catch { /* base sans les accès (acces_v1.sql) : comme avant */ }
   G.admin = niveau !== 'manager';
   G.niveau = niveau;
+  rpc('caisse_version_gestion', { p_version: CONFIG.version }).catch(() => {});
   await charger();
   await chargerDossier();
   await compterProblemes();
@@ -499,15 +500,71 @@ async function exporterCsv() {
   } catch (e) { toast(e.message, 'err'); }
 }
 
+// ------------------------------------------------------------------ Vérification d'intégrité : chaînes, signatures HMAC (serveur) et sceaux ECDSA (ici, avec la clé publique)
+const CHAINES_FR = { ticket: 'Ticket', journal: 'Journal', cloture: 'Clôture', archive: 'Archive', export: 'Export', sceaux: 'Signature', compteurs: 'Compteurs' };
+function derVersBrut(der) {
+  const o = Uint8Array.from(atob(der), c => c.charCodeAt(0)); let i = 2;
+  const lire = () => { i++; const n = o[i++]; let v = o.slice(i, i + n); i += n; while (v.length > 32 && v[0] === 0) v = v.slice(1); const r = new Uint8Array(32); r.set(v, 32 - v.length); return r; };
+  const r = lire(), s2 = lire(); const b = new Uint8Array(64); b.set(r); b.set(s2, 32); return b;
+}
+async function clePublique(pem) {
+  const der = Uint8Array.from(atob(pem.replace(/-----[^-]+-----|\s/g, '')), c => c.charCodeAt(0));
+  return crypto.subtle.importKey('spki', der, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+}
+async function verifierSceaux(suivi) {
+  let apres = 0, valides = 0; const invalides = [], cles = {};
+  for (;;) {
+    const p = await rpc('caisse_sceaux_page', { p_apres: apres, p_limite: 2000 });
+    for (const k of p.cles) if (!cles[k.cle_id]) cles[k.cle_id] = await clePublique(k.pem);
+    for (const x of p.sceaux) {
+      const msg = new TextEncoder().encode(['CAISSE-SCEAU', 'v1', p.owner, x.chaine, x.numero, x.hash].join('|'));
+      let bon = false;
+      try { bon = !!cles[x.cle_id] && await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, cles[x.cle_id], derVersBrut(x.signature), msg); } catch {}
+      if (bon) valides++; else invalides.push({ chaine: x.chaine, numero: x.numero });
+      apres = x.id;
+    }
+    suivi?.(valides + invalides.length);
+    if (p.sceaux.length < 2000) break;
+  }
+  return { valides, invalides };
+}
+
 async function verifier() {
-  toast('Vérification en cours…');
+  const m = modale(html`<h2>Vérification d'intégrité</h2><p class="muted" data-suivi>Recalcul de toutes les chaînes…</p><div class="spinner"></div>`, { large: true });
   try {
     const r = await rpc('caisse_verifier');
-    modale(html`<h2>${r.ok ? '✅ Intégrité vérifiée' : '⚠️ Anomalies détectées'}</h2>
-      <p>${r.tickets} ticket(s), ${r.clotures} clôture(s), ${r.archives ?? 0} archive(s) et ${r.evenements} événement(s) du journal contrôlés : chaînage, signatures, empreintes et numérotation continue.</p>
-      ${r.erreurs.length ? html`<ul class="erreurs">${r.erreurs.map(x => html`<li>${x}</li>`)}</ul>` : ''}
-      <div class="actions"><button class="btn primary" data-fermer>OK</button></div>`);
-  } catch (e) { toast(e.message, 'err'); }
+    const suivi = m.querySelector('[data-suivi]');
+    if (suivi) suivi.textContent = 'Contrôle des signatures ECDSA avec la clé publique…';
+    const e = await verifierSceaux(n => { if (suivi) suivi.textContent = `Contrôle des signatures ECDSA… ${n}`; });
+    rpc('caisse_verification_signatures', { p_valides: e.valides, p_invalides: e.invalides }).catch(() => {});
+    const ruptures = [...(r.ruptures || []), ...e.invalides.map(x => ({ chaine: x.chaine, numero: x.numero, id: null, message: `${CHAINES_FR[x.chaine] || x.chaine} n°${x.numero} : signature ECDSA invalide (sceau falsifié ou clé inconnue).` }))];
+    const integre = r.ok && !e.invalides.length;
+    m.innerHTML = html`<div class="verif-resultat ${integre ? 'ok' : 'ko'}">${integre ? '✅ CHAÎNE INTÈGRE' : '⛔ CHAÎNE ROMPUE'}</div>
+      <p>${r.tickets} ticket(s), ${r.evenements} événement(s) du journal, ${r.clotures} clôture(s), ${r.archives ?? 0} archive(s) et ${r.exports ?? 0} export(s) contrôlés :
+        numérotation continue, chaînage SHA-256, signatures HMAC${r.sceaux ? html` et <b>${e.valides} signature(s) ECDSA</b> vérifiées avec la clé publique` : ''}.</p>
+      ${ruptures.length ? html`<h3>Enregistrements qui rompent la chaîne</h3><table class="tableau compact"><thead><tr><th>Chaîne</th><th>N°</th><th>Identifiant</th><th>Problème</th></tr></thead><tbody>
+        ${ruptures.map(x => html`<tr><td>${CHAINES_FR[x.chaine] || x.chaine || ''}</td><td>${x.numero ?? ''}</td><td><code>${x.id || '—'}</code></td><td>${x.message}</td></tr>`)}</tbody></table>` : ''}
+      ${(r.alertes || []).length ? html`<ul class="liste-simple">${r.alertes.map(a => html`<li class="${a.grave ? 'erreur' : 'muted'}">${a.message}</li>`)}</ul>` : ''}
+      <p class="muted small">Vérifié le ${dateHeure(r.verifie_le)} · le résultat est inscrit au journal sécurisé.</p>
+      <div class="actions"><button class="btn primary" data-fermer>OK</button></div>`;
+    m.querySelector('[data-fermer]').onclick = () => m.fermer();
+  } catch (err) { m.fermer(); toast(err.message, 'err'); }
+}
+
+// Un ou plusieurs fichiers de la clé USB : leur empreinte SHA-256 est comparée à celles que la caisse a scellées
+async function verifierFichiers(liste) {
+  const z = document.getElementById('res-fichiers'); if (!z) return;
+  z.innerHTML = '<div class="spinner"></div>';
+  const lignes = [];
+  for (const f of liste) {
+    const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', await f.arrayBuffer()))].map(b => b.toString(16).padStart(2, '0')).join('');
+    let r; try { r = await rpc('caisse_empreinte_chercher', { p_empreinte: h, p_nom: f.name }); } catch (e) { r = { erreur: e.message }; }
+    lignes.push({ f, h, r });
+  }
+  z.innerHTML = html`<table class="tableau compact"><thead><tr><th>Fichier</th><th>Résultat</th></tr></thead><tbody>${lignes.map(({ f, h, r }) => html`<tr>
+    <td>${f.name}<br><small class="muted"><code>${h.slice(0, 24)}…</code></small></td>
+    <td>${r.erreur ? html`<span class="erreur">${r.erreur}</span>` : r.trouve ? html`<b class="ok">✅ Authentique</b> — ${r.titre} (${dateHeure(r.le)})${r.scelle ? ' · signé ECDSA' : ''}`
+      : html`<b class="erreur">⛔ Empreinte inconnue</b> — fichier modifié, ou qui ne vient pas de cette caisse. (Pour un dossier .zip, vérifie le .zip lui-même, pas le fichier de sceau.)`}</td></tr>`)}</tbody></table>`;
 }
 
 async function archive() {
@@ -578,8 +635,10 @@ async function dossierControle(bouton) {
   const b = bouton || document.querySelector('[data-a="dossier-controle"]');
   const texte = b?.innerHTML; if (b) { b.disabled = true; b.innerHTML = 'Préparation du dossier…'; }
   try {
-    const r = await telechargerDossierControle((d, f) => rpc('caisse_dossier_controle', { p_debut: d, p_fin: f }), { debut, fin, enseigne: G.params?.enseigne });
-    toast(`Dossier téléchargé : ${r.nom} (${r.archives} archive(s))${r.ok ? '' : ' — attention : la vérification signale une anomalie'}`, r.ok ? '' : 'err');
+    const r = await telechargerDossierControle((d, f) => rpc('caisse_dossier_controle', { p_debut: d, p_fin: f }), { debut, fin, enseigne: G.params?.enseigne,
+      sceller: (nom, empreinte, nb, d, f) => rpc('caisse_export_sceller', { p_nom: nom, p_empreinte: empreinte, p_fichiers: nb, p_debut: d, p_fin: f }),
+      sceau: id => rpc('caisse_export_sceau', { p_export: id }) });
+    toast(`Dossier téléchargé et scellé : ${r.nom} et son fichier de sceau (${r.sceau === 'ecdsa' ? 'signé ECDSA' : 'signature ECDSA en attente'})${r.ok ? '' : ' — attention : la vérification signale une anomalie'}`, r.ok ? '' : 'err');
     await chargerDossier();
     if (G.onglet === 'controle' && !document.getElementById('tabs').hidden) vueControle();
   } catch (e) { toast(e.message, 'err'); }
@@ -607,6 +666,16 @@ function vueControle() {
         Chaque téléchargement est noté dans le journal sécurisé.</p>
     </section>
     <section class="bloc">
+      <h2>🔐 Vérifier que rien n'a été modifié</h2>
+      <p>Recalcule toutes les chaînes depuis le premier ticket et contrôle chaque signature. Résultat : <b>CHAÎNE INTÈGRE</b>, ou la liste exacte des enregistrements qui posent problème.</p>
+      <div class="actions gauche"><button class="btn primary" data-a="verifier">Vérifier l'intégrité</button></div>
+      <h3 style="margin-top:18px">Un fichier de la clé USB</h3>
+      <p class="muted small">Choisis un dossier .zip, une archive ou une copie de journée : la caisse dit s'il est authentique (identique à ce qui a été scellé) ou s'il a été modifié.</p>
+      <label class="btn">📂 Choisir un ou plusieurs fichiers<input type="file" id="fichiers-usb" multiple hidden></label>
+      <div id="res-fichiers"></div>
+      <div id="etat-signature" class="muted small"></div>
+    </section>
+    <section class="bloc">
       <h2>Ce qu'il y a dans le dossier</h2>
       <ul class="liste-controle">
         <li><b>Toutes les ventes</b>, ticket par ticket et ligne par ligne (prix, TVA, moyens de paiement), et les avoirs (annulations).</li>
@@ -614,7 +683,9 @@ function vueControle() {
         <li><b>Le journal</b> : annulations, remises, ouvertures du tiroir, changements de prix…</li>
         <li><b>Toutes les archives</b> mensuelles et annuelles, depuis le début.</li>
         <li><b>La vérification d'intégrité</b> : la preuve que rien n'a été modifié.</li>
+        <li>Les mêmes données en <b>tableaux CSV</b> (s'ouvrent dans Excel) et le fichier <b>README_STRUCTURE</b> qui décrit chaque colonne et le calcul des empreintes.</li>
         <li>Un fichier <b>LISEZ-MOI</b> qui explique tout au contrôleur.</li>
+        <li>À côté du .zip, son <b>fichier de sceau</b> : empreinte du dossier et signature, pour prouver qu'il n'a pas été modifié.</li>
       </ul>
     </section>
     <section class="bloc">
@@ -637,6 +708,18 @@ function vueControle() {
         Il pourra alors télécharger le dossier depuis la caisse (menu ☰ › Contrôle fiscal, avec son code), ou ici s'il a un compte manager.</p>
     </section>
   </div>`;
+  brancherControle();
+}
+
+async function brancherControle() {
+  document.getElementById('fichiers-usb')?.addEventListener('change', e => { if (e.target.files.length) verifierFichiers([...e.target.files]); e.target.value = ''; });
+  const z = document.getElementById('etat-signature'); if (!z) return;
+  try {
+    const i = await rpc('caisse_scellement_infos');
+    z.innerHTML = i.actif ? html`🔏 Signature ECDSA active (clé <code>${i.cle_id}</code>) · ${i.sceaux} enregistrement(s) signé(s)${i.en_attente ? html` · ${i.en_attente} en cours de signature` : ''}
+      · <button type="button" class="lien" data-cle>télécharger la clé publique</button>` : html`<span class="erreur">Service de signature ECDSA pas encore branché.</span>`;
+    z.querySelector('[data-cle]')?.addEventListener('click', () => telecharger(`cle-publique-${i.cle_id}.pem`, i.pem, 'application/x-pem-file'));
+  } catch { z.textContent = ''; }
 }
 
 async function vueAttestation() {
