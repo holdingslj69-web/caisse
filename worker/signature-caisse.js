@@ -133,7 +133,8 @@ export default {
         const base = await lireConfig(db, "supabase_url"), anon = await lireConfig(db, "cle_anon");
         try {
           const r = await fetch(`${base}/rest/v1/rpc/caisse_sceaux_enregistrer`, { method: "POST",
-            headers: { "Content-Type": "application/json", apikey: anon, Authorization: `Bearer ${anon}` },
+            // clé « publishable » (sb_publishable_…) : en-tête apikey seul ; ancienne clé anon (JWT) : aussi en Authorization
+            headers: { "Content-Type": "application/json", apikey: anon, ...(anon.split(".").length === 3 ? { Authorization: `Bearer ${anon}` } : {}) },
             body: JSON.stringify({ p_secret: secret, p_sceaux: faits.map(({ hash_precedent, ...s }) => s) }) });
           retour = r.ok ? await r.json() : { erreur: r.status };
         } catch (e) { retour = { erreur: String(e) }; }
