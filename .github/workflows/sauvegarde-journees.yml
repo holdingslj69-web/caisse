@@ -1,0 +1,26 @@
+# Sauvegarde par e-mail : copie de chaque journée clôturée (Z), envoyée à l'adresse choisie dans l'espace gérant › Réglages.
+# Toutes les heures (minute 23), ou à la demande (Actions › Sauvegarde des journées par e-mail › Run workflow).
+# Mêmes secrets que le contrôle fiscal mensuel : CAISSE_CODE_CONTROLE, GMAIL_ADRESSE, GMAIL_MOT_DE_PASSE.
+# Aucune donnée de l'établissement n'est écrite dans les journaux (dépôt public).
+name: Sauvegarde des journées par e-mail
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sauvegarde-journees
+  cancel-in-progress: false
+jobs:
+  envoyer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Envoyer les journées clôturées
+        env:
+          CAISSE_CODE_CONTROLE: ${{ secrets.CAISSE_CODE_CONTROLE }}
+          GMAIL_ADRESSE: ${{ secrets.GMAIL_ADRESSE }}
+          GMAIL_MOT_DE_PASSE: ${{ secrets.GMAIL_MOT_DE_PASSE }}
+        run: python3 scripts/sauvegarde_journees.py

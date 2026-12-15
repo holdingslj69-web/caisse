@@ -45,8 +45,12 @@ begin
   perform pg_temp.verifier(exists (select 1 from json_array_elements(r) x where (x->>'id')::uuid = t.id), 'Recherche : retrouvée par date et montant');
   r := caisse_chercher_notes(null, null, null, 'n°' || t.numero);
   perform pg_temp.verifier(exists (select 1 from json_array_elements(r) x where (x->>'id')::uuid = t.id), 'Recherche : retrouvée par numéro');
-  r := caisse_chercher_notes(null, null, null, lower(t.lignes->0->>'nom'));
-  perform pg_temp.verifier(exists (select 1 from json_array_elements(r) x where (x->>'id')::uuid = t.id), 'Recherche : retrouvée par un article du repas');
+  perform pg_temp.verifier(coalesce(t.lignes->0->>'libelle', '') <> ''
+    and exists (select 1 from json_array_elements(j->'notes') x where (x->>'id')::uuid = t.id and x->>'articles' like '%' || (t.lignes->0->>'libelle') || '%'),
+    'Registre : les plats de la note sont affichés (nom des articles)');
+  r := caisse_chercher_notes(null, null, null, lower(t.lignes->0->>'libelle'));
+  perform pg_temp.verifier(json_array_length(r) < (select count(*) from caisse_tickets where owner_id = t.owner_id)
+    and exists (select 1 from json_array_elements(r) x where (x->>'id')::uuid = t.id), 'Recherche : retrouvée par un article du repas');
 
   -- Aperçu : rien n'est écrit ; duplicata : une ligne de journal, rien d'autre
   r := caisse_ticket_gerant(t.id, false);

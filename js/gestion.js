@@ -811,7 +811,8 @@ async function afficherJournee(jour) {
   zone.innerHTML = `<div class="jour-tete"><h3>${esc(jourLong(jour))}</h3>
       <div class="puces-stat"><span><b>${esc(eur(ca))}</b> TTC</span><span><b>${ventes.length}</b> note${ventes.length > 1 ? 's' : ''}</span>${couverts ? `<span><b>${couverts}</b> couverts</span>` : ''}
         ${d.z ? `<span class="z">Clôture Z n°${d.z.numero}</span>` : '<span class="ouvert">Pas encore clôturée</span>'}</div>
-      <button type="button" class="btn" data-imp-journee>🖨 Imprimer le journal de la journée</button></div>
+      <div class="actions gauche"><button type="button" class="btn" data-imp-journee>🖨 Imprimer le journal de la journée</button>
+        ${d.z && 'sauvegarde_email' in G.params ? `<button type="button" class="btn" data-sauv-journee>📧 Envoyer la copie par e-mail</button>` : ''}</div></div>
     <section><h4>☀️ Ouverture</h4>${d.ouvertures.length ? `<ul class="liste-simple">${d.ouvertures.map(o => `<li>${o.type === 'journee' ? 'Journée ouverte' : 'Service ouvert'} à <b>${heureSeule(o.le)}</b> par ${esc(o.qui || '—')}
         · fond compté ${esc(eur(o.fond_compte))}${Number(o.ecart) ? ` <span class="${Number(o.ecart) < 0 ? 'erreur' : ''}">(écart ${esc(eur(o.ecart))})</span>` : ''}${o.commentaire ? ` · « ${esc(o.commentaire)} »` : ''}</li>`).join('')}</ul>` : '<p class="muted small">Pas d\'ouverture enregistrée ce jour-là.</p>'}</section>
     <section><h4>🧾 Notes (${d.notes.length})</h4>
@@ -833,6 +834,14 @@ async function afficherJournee(jour) {
     const doc = docRapport(`CLÔTURE JOURNALIÈRE (Z) n°${d.z.numero} - ${dateCourte(jour)}`, { totaux: d.z.totaux, cumul: d.z.cumul }, G.params);
     const m = modale(html`<div class="apercu">${brut(versHtml(doc))}</div><div class="actions"><button class="btn" data-fermer>Fermer</button><button class="btn primary" data-imp>Imprimer</button></div>`, { large: true });
     m.querySelector('[data-imp]').onclick = () => imprimerSurPapier(doc);
+  });
+  zone.querySelector('[data-sauv-journee]')?.addEventListener('click', async () => {
+    if (!G.params.sauvegarde_email) { toast('Choisis d\'abord l\'adresse de sauvegarde : Réglages › Sauvegarde par e-mail.', 'err'); return; }
+    if (!await confirmer(`Envoyer la copie complète de la journée du ${jourLong(jour)} à ${G.params.sauvegarde_email} ?`)) return;
+    try {
+      const r = await rpc('caisse_sauvegarde_demander', { p_jour: jour });
+      toast(r.deja ? 'Cette journée attend déjà son envoi.' : 'C\'est noté : la copie part dans l\'heure ✓');
+    } catch (e) { toast(e.message, 'err'); }
   });
   zone.querySelector('[data-imp-journee]').addEventListener('click', () => {
     const p = document.getElementById('print');
@@ -898,8 +907,9 @@ async function voirNoteGerant(id) {
 // ------------------------------------------------------------------ Réglages : établissement, imprimantes, appareils
 async function vueReglages() {
   const p = G.params, imp = p.imprimantes || {};
-  let fid = null;
+  let fid = null, sauv = null;
   try { fid = (await sb.rpc('caisse_fidelite_etat')).data; } catch {}
+  try { sauv = 'sauvegarde_email' in p ? await rpc('caisse_sauvegarde_etat') : null; } catch {}
   const dis = G.admin ? '' : 'disabled';
   vue.innerHTML = html`${brut(lectureSeule())}
   <form class="bloc" id="f-etab"><h2>Établissement</h2><p class="muted small">Ces mentions s'impriment en haut de chaque note.</p>
@@ -954,6 +964,8 @@ async function vueReglages() {
 
   ${blocLegal(p, dis)}
 
+  ${brut(blocSauvegarde(p, sauv, dis))}
+
   <section class="bloc" id="apropos"><h2>À propos</h2>
     <p>${CONFIG.logiciel} <b>v${CONFIG.version}</b> (version majeure ${String(CONFIG.version).split('.')[0]}) · connecté en tant que ${G.niveau === 'proprietaire' ? 'gérant' : G.niveau}.</p>
     <p class="muted small">Le numéro de version et les liens À propos, Mentions légales, CGV et Confidentialité sont en bas de chaque page de chaque appli.</p>
@@ -967,6 +979,7 @@ async function vueReglages() {
     await enregistrerParams(v);
   };
   brancherTicketClient();
+  brancherSauvegarde();
   const fl = document.getElementById('f-legal');
   if (fl) fl.onsubmit = async e => {
     e.preventDefault();
@@ -994,6 +1007,49 @@ async function vueReglages() {
       toast(data?.ok ? `Liaison OK ✓ (${data.points_par_euro} pt par euro)` : `Échec : ${data?.message || 'inconnu'}`, data?.ok ? '' : 'err');
     };
   }
+}
+
+// ------------------------------------------------------------------ Sauvegarde : copie de chaque journée clôturée par e-mail (caisse_v26.sql)
+const ETAT_SAUV = { attente: '⏳ en attente', envoye: '✅ envoyée', echec: '⚠️ pas partie' };
+function blocSauvegarde(p, s, dis) {
+  if (!('sauvegarde_email' in p)) return `<section class="bloc"><h2>💾 Sauvegarde par e-mail</h2><p class="muted small">Mise à jour de la base à faire : exécuter <code>supabase/caisse_v26.sql</code> dans Supabase.</p></section>`;
+  const vieux = s?.derniers?.find(x => x.statut === 'attente' && Date.now() - new Date(x.demande_le) > 3 * 3600e3);
+  return `<form class="bloc" id="f-sauv"><h2>💾 Sauvegarde par e-mail</h2>
+    <p class="muted small">Après chaque clôture Z, la copie complète de la journée (ouverture, notes, journal des événements, clôture, avec empreintes et signatures)
+      part à cette adresse : un e-mail par journée, avec la copie exacte (JSON), les notes en tableau (CSV, s'ouvre dans Excel) et un mode d'emploi.
+      Envoi automatique dans l'heure qui suit la clôture. C'est une sauvegarde <b>en plus</b> des archives de la caisse, qui restent la référence.</p>
+    <div class="row"><label>Adresse qui reçoit les copies<input name="sauvegarde_email" type="email" value="${esc(p.sauvegarde_email || '')}" maxlength="120" placeholder="ex. sauvegarde.bistrot@gmail.com" ${dis}></label></div>
+    <label class="check"><input type="checkbox" name="sauvegarde_active" ${p.sauvegarde_active ? 'checked' : ''} ${dis}> Envoyer automatiquement chaque journée clôturée${p.sauvegarde_depuis ? ` <span class="muted small">(depuis le ${esc(dateCourte(p.sauvegarde_depuis))})</span>` : ''}</label>
+    ${s ? `<p>État : ${s.dernier ? `dernière copie envoyée : journée du <b>${esc(dateCourte(s.dernier.jour))}</b>, le ${esc(dateHeure(s.dernier.le))}` : 'aucune copie envoyée pour l\'instant'}
+      ${s.attente ? ` · ${s.attente} en attente` : ''}${s.echecs ? ` · <span class="erreur">${s.echecs} pas partie(s)</span>` : ''}</p>
+      ${!s.code_controle ? '<p class="erreur small">L\'envoi automatique n\'est pas encore branché : suis les 3 étapes ci-dessous (une seule fois).</p>' : ''}
+      ${vieux ? '<p class="erreur small">Des copies attendent depuis plus de 3 heures : vérifie les étapes 2 et 3 ci-dessous (adresse Gmail et mot de passe d\'application dans GitHub).</p>' : ''}
+      ${s.derniers.length ? `<details><summary>Derniers envois (${s.derniers.length})</summary><table class="tableau compact"><thead><tr><th>Journée</th><th>État</th><th>Demandé par</th><th>Détail</th></tr></thead><tbody>
+        ${s.derniers.map(x => `<tr><td>${esc(dateCourte(x.jour))}</td><td>${ETAT_SAUV[x.statut] || esc(x.statut)}</td><td>${esc(x.demande_par)}</td><td class="petit">${esc(x.statut === 'envoye' ? `à ${x.destinataire}, ${dateHeure(x.envoye_le)}` : x.detail || '')}</td></tr>`).join('')}</tbody></table></details>` : ''}` : ''}
+    <details class="muted small"><summary>Mise en route (une seule fois, 10 minutes)</summary>
+      <p><b>1. La boîte qui reçoit.</b> Crée l'adresse de ton choix (par exemple un compte Gmail réservé aux sauvegardes) et écris-la ci-dessus.</p>
+      <p><b>2. La boîte qui envoie.</b> Sur le compte Gmail qui enverra les copies (ça peut être le même) : active la validation en deux étapes,
+        puis crée un « mot de passe d'application » (Compte Google › Sécurité › Mots de passe des applications). Garde ces 16 lettres.</p>
+      <p><b>3. Les secrets GitHub</b> (dépôt <i>caisse</i> › Settings › Secrets and variables › Actions) : <code>GMAIL_ADRESSE</code> (l'adresse qui envoie),
+        <code>GMAIL_MOT_DE_PASSE</code> (les 16 lettres) et <code>CAISSE_CODE_CONTROLE</code> (dans Supabase › SQL Editor : <code>select caisse_controle_nouveau_code();</code>).
+        Ce sont les mêmes que pour le contrôle fiscal mensuel : si c'est déjà fait, il n'y a rien à refaire.</p>
+      <p>Ces codes se tapent par toi seul, jamais dans l'appli. Les copies contiennent les prénoms des serveurs et le détail des ventes, sans donnée de client : garde la boîte d'arrivée pour toi.</p></details>
+    ${G.admin ? '<div class="actions gauche"><button class="btn primary">Enregistrer</button></div>' : ''}
+  </form>`;
+}
+
+function brancherSauvegarde() {
+  const f = document.getElementById('f-sauv'); if (!f || !G.admin) return;
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const email = f.sauvegarde_email.value.trim(), active = f.sauvegarde_active.checked;
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return toast('Adresse de sauvegarde incomplète.', 'err');
+    if (active && !email) return toast('Écris d\'abord l\'adresse qui reçoit les copies.', 'err');
+    const v = { sauvegarde_email: email, sauvegarde_active: active, updated_at: new Date().toISOString() };
+    // Mise en route : les journées clôturées à partir d'aujourd'hui (les plus anciennes s'envoient depuis le Journal)
+    if (active && !G.params.sauvegarde_active) v.sauvegarde_depuis = isoJour(new Date(Date.now() - 864e5));
+    await enregistrerParams(v);
+  };
 }
 
 // ------------------------------------------------------------------ Postes de production (Cuisine, Bar, Cave…)

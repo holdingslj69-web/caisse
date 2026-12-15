@@ -218,3 +218,9 @@ Même thème que Les Fidèles du Bistrot : bandeau vert bouteille, fond crème, 
 - **Espace gérant › 🗒 Journal** : une journée par ouverture de caisse, rangée **Année › Mois › Journée** (arborescence). Chaque journée : ouverture (heure, qui, fond, écart), toutes les notes (filtre), le journal des événements de la journée, la clôture Z. Bouton « Imprimer le journal de la journée ».
 - **Retrouver une note** (un client la redemande) : par date, montant approché (±5 %), n°, table, serveur ou plat. Aperçu, puis **duplicata** (ou « repas complet » pour une note de frais) : mention DUPLICATA et ligne au journal, comme sur la caisse. Aussi depuis l'onglet Ventes.
 - Lecture seule des données fiscales ; la journée d'un événement est calculée à la lecture (dernière ouverture avant lui ; après sa clôture Z, journée suivante).
+
+## Sauvegarde de chaque journée par e-mail (caisse_v26.sql)
+- **Réglages › 💾 Sauvegarde par e-mail** : adresse qui reçoit les copies + « Envoyer automatiquement ». Après chaque clôture Z, un e-mail par journée part dans l'heure : résumé (CA, TVA, règlements, notes, journal), copie exacte en pièce jointe (JSON, empreintes et signatures comprises), notes en tableau (CSV pour Excel) et LISEZMOI. L'empreinte SHA-256 de la copie est dans l'e-mail et au journal sécurisé.
+- **Journal › une journée › 📧 Envoyer la copie par e-mail** : pour une journée plus ancienne ou un renvoi.
+- Envoi par GitHub Actions (`.github/workflows/sauvegarde-journees.yml`, toutes les heures, gratuit) avec Gmail : secrets `CAISSE_CODE_CONTROLE`, `GMAIL_ADRESSE`, `GMAIL_MOT_DE_PASSE` (les mêmes que le contrôle mensuel). Un échec est retenté jusqu'à 5 fois.
+- Sauvegarde en plus des archives fiscales de la caisse, qui restent la référence.

@@ -316,3 +316,11 @@ et texte exact archivé, vérifiable par `sha256sum`) et `empreintes-sha256.txt`
   aux rôles de l'application. Lecture seule : aucun mécanisme d'inaltérabilité, de sécurisation, de conservation ou
   d'archivage n'est modifié.
 - Le dossier n'inclut pas cette documentation ni de justificatif (§ 9.5) : ils se fournissent à part.
+
+## 14. Copie de chaque journée par e-mail (`caisse_v26.sql`, version 15.25)
+
+Après chaque clôture journalière (Z), une copie complète de la journée peut être envoyée à une adresse choisie par le
+gérant : ouvertures, tickets et avoirs ligne par ligne (avec `hash_precedent`, `hash`, `signature`), journal de la journée
+et clôture Z. L'empreinte SHA-256 du fichier envoyé est inscrite au journal chaîné (`sauvegarde_envoyee`).
+Ce n'est **pas** l'archivage fiscal (§ 6) : c'est un support de sauvegarde supplémentaire. Les données fiscales ne sont
+que lues ; seuls la file d'envoi (`caisse_sauvegardes`) et le journal reçoivent des écritures.

@@ -54,7 +54,7 @@ begin
     'notes', coalesce((select json_agg(json_build_object('id', t.id, 'numero', t.numero, 'type', t.type, 'le', t.cree_le, 'table', t.table_nom,
         'serveur', t.employe_nom, 'couverts', t.couverts, 'total', t.total_ttc,
         'modes', (select string_agg(distinct r->>'mode', ',') from jsonb_array_elements(t.reglements) r),
-        'articles', (select string_agg(l->>'nom', ', ') from (select l from jsonb_array_elements(t.lignes) l limit 6) s),
+        'articles', (select string_agg(coalesce(l->>'libelle', l->>'nom'), ', ') from (select l from jsonb_array_elements(t.lignes) l limit 6) s),
         'annule', exists (select 1 from caisse_tickets a where a.owner_id = o and a.ticket_origine = t.id),
         'origine', (select a.numero from caisse_tickets a where a.id = t.ticket_origine)) order by t.numero)
       from caisse_tickets t where t.owner_id = o and t.jour = p_jour), '[]'::json),
@@ -75,7 +75,7 @@ begin
   return coalesce((select json_agg(x order by (x->>'le') desc) from (
     select json_build_object('id', t.id, 'numero', t.numero, 'type', t.type, 'jour', t.jour, 'le', t.cree_le, 'table', t.table_nom,
       'serveur', t.employe_nom, 'couverts', t.couverts, 'total', t.total_ttc,
-      'articles', (select string_agg(l->>'nom', ', ') from (select l from jsonb_array_elements(t.lignes) l limit 6) s),
+      'articles', (select string_agg(coalesce(l->>'libelle', l->>'nom'), ', ') from (select l from jsonb_array_elements(t.lignes) l limit 6) s),
       'annule', exists (select 1 from caisse_tickets a where a.owner_id = o and a.ticket_origine = t.id)) as x
     from caisse_tickets t
     where t.owner_id = o
