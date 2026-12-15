@@ -22,7 +22,7 @@ TMP="$(mktemp -d)"
 git clone --quiet --depth 1 https://github.com/holdingslj69-web/schedule.git "$TMP/schedule"
 cd "$TMP/schedule"
 for f in *; do
-  case "$f" in supabase|README.md|CLAUDE.md) ;;
+  case "$f" in supabase|tests|README.md|CLAUDE.md) ;;
     *) cp -R "$f" "$SORTIE/schedule/" ;;
   esac
 done
