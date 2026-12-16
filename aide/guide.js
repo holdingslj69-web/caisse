@@ -17,6 +17,12 @@ export const APPLIS_AIDE = {
 
 export const FICHES = [
   // ------------------------------------------------------------------ Pour bien démarrer
+  { id: 'tableau-de-bord', appli: 'debuter', titre: 'Le tableau de bord : mes chiffres du jour', mots: 'tableau bord chiffres accueil prime cost equipe demandes indicateurs choisir',
+    etapes: ['Ouvre le Tableau de bord depuis la page d\'accueil ou le menu du logo.',
+      'Tu vois tes chiffres du jour : prime cost, chiffre d\'affaires, équipe présente, demandes à valider, coût du personnel, plats sans fiche…',
+      'Touche « Choisir mes chiffres » pour cocher ceux que tu veux voir et changer l\'ordre avec les flèches.',
+      'Touche un chiffre pour ouvrir l\'appli qui le calcule. Tes applis sont listées en dessous.',
+      'Les chiffres qui contiennent les salaires (coût du personnel, prime cost) ne s\'affichent que pour le gérant et les administrateurs.'] },
   { id: 'adresses', appli: 'debuter', titre: 'Où trouver les applis ?', mots: 'adresse site lien accueil applis page',
     etapes: ['Toutes les applis sont sur un seul site : le-bistrot.pages.dev. La page d\'accueil les montre toutes.',
       'Dans chaque appli, touche le logo en haut à gauche : la liste des applis s\'ouvre pour passer de l\'une à l\'autre.',

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Tableau de bord · Le Bistrot</title>
+  <meta name="theme-color" content="#1f2a24">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="stylesheet" href="../css/applis.css">
+  <link rel="stylesheet" href="tableau.css">
+</head>
+<body>
+  <header class="tb-tete">
+    <button class="tb-marque" id="tb-logo" type="button"><i aria-hidden="true">⌂</i><span><b>Tableau de bord</b><small id="tb-sous">Le Bistrot</small></span></button>
+    <div class="tb-actions">
+      <button class="tb-btn clair" id="tb-choisir" type="button" hidden>Choisir mes chiffres</button>
+      <button class="tb-btn clair" id="tb-sortir" type="button" hidden>Se déconnecter</button>
+    </div>
+  </header>
+
+  <main id="tb-main">
+    <section id="tb-login" class="tb-carte tb-login" hidden>
+      <h1>Connexion</h1>
+      <p class="tb-doux">Le même compte que Schedule et la caisse.</p>
+      <form id="tb-form">
+        <label for="tb-id">Identifiant ou e-mail</label>
+        <input id="tb-id" name="identifiant" autocomplete="username" required>
+        <label for="tb-mdp">Mot de passe</label>
+        <input id="tb-mdp" name="password" type="password" autocomplete="current-password" required>
+        <button class="tb-btn" type="submit">Se connecter</button>
+        <p class="tb-erreur" id="tb-erreur" role="alert"></p>
+      </form>
+    </section>
+
+    <section id="tb-tableau" hidden>
+      <div class="tb-titre">
+        <h1 id="tb-bonjour">Bonjour</h1>
+        <p class="tb-doux" id="tb-date"></p>
+      </div>
+      <div class="tb-grille" id="tb-indicateurs" aria-live="polite"></div>
+      <p class="tb-note">Estimations indicatives (coûts, prime cost) à faire valider par ton comptable. Touche un chiffre pour ouvrir l'appli qui le calcule.</p>
+
+      <h2>Mes applis</h2>
+      <div class="tb-applis" id="tb-applis"></div>
+    </section>
+
+    <dialog id="tb-choix" class="tb-dialogue" aria-labelledby="tb-choix-titre">
+      <form method="dialog">
+        <h2 id="tb-choix-titre">Choisir mes chiffres</h2>
+        <p class="tb-doux">Coche ceux que tu veux voir en arrivant. Les flèches changent l'ordre.</p>
+        <ul id="tb-choix-liste"></ul>
+        <div class="tb-ligne-btn">
+          <button class="tb-btn clair" value="annuler" type="submit">Annuler</button>
+          <button class="tb-btn" value="ok" id="tb-choix-ok" type="submit">Enregistrer</button>
+        </div>
+      </form>
+    </dialog>
+  </main>
+
+  <footer class="pied-bistrot" data-appli="tableau"></footer>
+  <script type="module" src="tableau.js"></script>
+</body>
+</html>

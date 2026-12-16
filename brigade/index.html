@@ -2778,11 +2778,19 @@ function pointSoir(ds,L){let ca=0,mat=0,caFiche=0,pers=0,persOk=!!perso.jours;co
       if(f){mat+=q*f.p;caFiche+=+i.ht||0}else{const o=sans.get(nB(i.p))||{p:i.p,ht:0,q:0};o.ht+=+i.ht||0;o.q+=q;sans.set(nB(i.p),o)}})});
   const cm=caFiche>0?mat/caFiche:null,matEst=cm!=null?cm*ca:null;
   return{ca,mat,caFiche,cm,matEst,pers,persOk,prime:persOk&&ca>0&&matEst!=null?(matEst+pers)/ca:null,sans:[...sans.values()].sort((a,b)=>b.ht-a.ht)}}
+/* résumé pour le tableau de bord commun : CA et coût matière par jour (jamais le coût du personnel, réservé aux administrateurs) */
+let resumeSig='';
+function enregistrerResume(m,jours,L,b){if(!db||!PP)return;
+  const J={};jours.forEach(d=>{const x=pointSoir([d],L);J[d]={ca:Math.round(x.ca*100)/100,mat:x.matEst!=null?Math.round(x.matEst*100)/100:null}});
+  const res={mois:m,jours:J,couverture:b.ca?Math.round(b.caFiche/b.ca*1000)/1000:0,sansFiche:b.sans.length,sansFicheNoms:b.sans.slice(0,5).map(x=>String(x.p).slice(0,60))};
+  const sig=JSON.stringify(res);if(sig===resumeSig)return;resumeSig=sig;
+  enq('resume',()=>db.doc(PP+'/resume/'+m).set({...res,at:Date.now()}))}
 function soirHTML(m){
   const jours=Object.values(ventes||{}).filter(v=>v&&v.per==='jour'&&String(v.d||'').startsWith(m)).map(v=>v.d).sort();
   if(!jours.length)return`<div class="sync"><h3>Le point du soir</h3><p class="hint" style="margin:0">Chaque soir, après la fermeture, importe le rapport de ventes du jour de ta caisse (avec le détail par produit) : Brigade calcule tout de suite ton coût matière, ton coût du personnel et ton prime cost.</p></div>`;
   chargerPerso(m);
   const L=coutsFiches(),j=jours[jours.length-1],a=pointSoir([j],L),b=pointSoir(jours,L);
+  enregistrerResume(m,jours,L,b);
   const dl=new Date(j+'T12:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
   const pr=x=>x==null?'—':`<b class="${x>.65?'up':'down'}">${pc(x)}</b>`;
   const persTxt=x=>x.persOk?eur(x.pers):'—';
