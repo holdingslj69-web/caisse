@@ -2753,6 +2753,48 @@ async function importCaisse(file){
   finally{cBusy=false;renderAll()}
 }
 const pc=x=>x==null||!isFinite(x)?'—':(x*100).toLocaleString('fr-FR',{maximumFractionDigits:1})+' %';
+/* ---------- Point du soir : coût matière théorique (ventes × fiches techniques) + coût du personnel (Schedule) = prime cost ---------- */
+let perso={k:'',at:0,jours:null,err:'',busy:false};
+function chargerPerso(m){if(perso.busy||(perso.k===m&&Date.now()-perso.at<300000))return;perso.busy=true;
+  (async()=>{let n;try{const sv=window.claude&&window.claude.use?await window.claude.use('personnel'):null;if(!sv)throw Object.assign(new Error('indisponible'),{code:'indispo'});
+      const r=await sv.jours(m+'-01',iso(new Date(+m.slice(0,4),+m.slice(5,7),0)));
+      n={k:m,at:Date.now(),jours:Object.fromEntries((r.jours||[]).map(j=>[j.d,+j.cout||0])),err:'',busy:false}}
+    catch(e){const t=String(e&&e.message||'');n={k:m,at:Date.now(),jours:null,busy:false,err:e&&e.code==='indispo'?'indispo':/Réservé|refus/i.test(t)?'admin':/cout_personnel_jours/.test(t)?'install':'erreur'}}
+    perso=n;if(tab==='marge')renderMarge()})()}
+/* coût d'une portion : prix de la mercuriale (dernières factures) quand l'ingrédient y est relié, sinon prix noté sur la fiche */
+const qBase=(q,u)=>({g:q/1000,kg:q,ml:q/1000,cl:q/100,L:q,l:q})[u]??q;
+const uBase=u=>(u==='g'||u==='kg')?'kg':(u==='ml'||u==='cl'||u==='L'||u==='l')?'L':'pièce';
+function coutsFiches(){const L=[],vu=new Set(),find=prodIndex();
+  (fichesI||[]).forEach(f=>{if(!f||!f.nom||!(f.ingredients||[]).length||vu.has(nB(f.nom)))return;vu.add(nB(f.nom));
+    let t=0;(f.ingredients||[]).forEach(i=>{const q=qBase(+i.qte||0,i.unite);if(!q)return;const u=uBase(i.unite),x=find(i.nom,u),qq=toProd(x,q,u);
+      t+=(x&&qq!=null&&+x.prix>0)?qq*(+x.prix):q*(+i.prix||0)});
+    L.push({nom:f.nom,p:t/Math.max(1,+f.portions||1)})});
+  return L}
+function ficheDe(lib,L){let best=null,bs=0;L.forEach(f=>{if(bs>=2)return;if(nB(f.nom)===nB(lib)){bs=2;best=f;return}const s=Math.min(score(f.nom,lib),score(lib,f.nom));if(s>bs){bs=s;best=f}});return bs>=.8?best:null}
+function pointSoir(ds,L){let ca=0,mat=0,caFiche=0,pers=0,persOk=!!perso.jours;const sans=new Map();
+  ds.forEach(d=>{const v=(ventes||{})['j'+d];if(v)ca+=(+v.ht55||0)+(+v.ht10||0)+(+v.ht20||0);
+    if(persOk)pers+=+perso.jours[d]||0;
+    ((vprods||{})['j'+d]||{items:[]}).items.forEach(i=>{const q=+i.q||0;if(!q)return;const f=ficheDe(i.p,L);
+      if(f){mat+=q*f.p;caFiche+=+i.ht||0}else{const o=sans.get(nB(i.p))||{p:i.p,ht:0,q:0};o.ht+=+i.ht||0;o.q+=q;sans.set(nB(i.p),o)}})});
+  const cm=caFiche>0?mat/caFiche:null,matEst=cm!=null?cm*ca:null;
+  return{ca,mat,caFiche,cm,matEst,pers,persOk,prime:persOk&&ca>0&&matEst!=null?(matEst+pers)/ca:null,sans:[...sans.values()].sort((a,b)=>b.ht-a.ht)}}
+function soirHTML(m){
+  const jours=Object.values(ventes||{}).filter(v=>v&&v.per==='jour'&&String(v.d||'').startsWith(m)).map(v=>v.d).sort();
+  if(!jours.length)return`<div class="sync"><h3>Le point du soir</h3><p class="hint" style="margin:0">Chaque soir, après la fermeture, importe le rapport de ventes du jour de ta caisse (avec le détail par produit) : Brigade calcule tout de suite ton coût matière, ton coût du personnel et ton prime cost.</p></div>`;
+  chargerPerso(m);
+  const L=coutsFiches(),j=jours[jours.length-1],a=pointSoir([j],L),b=pointSoir(jours,L);
+  const dl=new Date(j+'T12:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+  const pr=x=>x==null?'—':`<b class="${x>.65?'up':'down'}">${pc(x)}</b>`;
+  const persTxt=x=>x.persOk?eur(x.pers):'—';
+  const sous=t=>t?`<small style="display:block;margin-top:2px">${t}</small>`:'';
+  const figs=x=>`<div class="figs"><div><small>CA HT</small><b>${eur(x.ca)}</b></div><div><small>Coût matière</small><b>${x.matEst!=null?eur(x.matEst):'—'}</b>${sous(x.matEst!=null?pc(x.cm)+' du CA':'')}</div><div><small>Coût du personnel</small><b>${persTxt(x)}</b>${sous(x.persOk&&x.ca?pc(x.pers/x.ca)+' du CA':'')}</div><div><small>Prime cost</small>${pr(x.prime)}${sous(x.prime!=null?'matière + personnel':'')}</div></div>`;
+  const msgP={admin:'Coût du personnel : réservé au gérant et aux administrateurs (il contient les salaires).',install:'Coût du personnel : exécuter supabase/v23.sql (dépôt Schedule) dans Supabase.',indispo:'Coût du personnel : disponible quand Brigade est reliée à Schedule (connexion avec ton compte).',erreur:'Coût du personnel : indisponible pour le moment, réessaie plus tard.'}[perso.err]||(perso.jours?'':'Coût du personnel : calcul en cours…');
+  const couv=b.ca?b.caFiche/b.ca:0;
+  return`<div class="sync"><h3>Le point du soir · ${esc(dl)}</h3>${figs(a)}
+    <h3 style="margin-top:14px">Depuis le 1<sup>er</sup> ${esc(lab(m).split(' ')[0])} · ${jours.length} jour${jours.length>1?'s':''} importé${jours.length>1?'s':''}</h3>${figs(b)}
+    ${msgP?`<p class="note" style="margin:10px 0 0">${esc(msgP)}</p>`:''}
+    <p class="hint" style="margin:10px 0 0">Tes fiches techniques couvrent ${pc(couv)} du chiffre d’affaires${b.sans.length?` : ${b.sans.length} produit${b.sans.length>1?'s':''} vendu${b.sans.length>1?'s':''} sans fiche (${b.sans.slice(0,5).map(x=>esc(x.p)).join(', ')}${b.sans.length>5?'…':''}). Le coût matière du reste est estimé au même ratio.`:'.'}</p>
+    <p class="ex">Prime cost = coût matière + coût du personnel, divisé par le CA HT. Repère courant : moins de 60 à 65 %. Coût matière théorique = quantités vendues × coût par portion des fiches (prix des dernières factures). Coût du personnel = heures pointées (sinon prévues) dans Schedule, charges comprises. Estimations à faire valider par ton comptable.</p></div>`}
 function renderMarge(){
   const el=$('#v-marge');const m=mois,m0=shift(m,-1);
   const s0=stockSplit(m0),s1=stockSplit(m),a=achats(m),v=caMonth(m),h0=lines(m0).length>0,h1=lines(m).length>0;
@@ -2766,7 +2808,7 @@ function renderMarge(){
   const P2=prodsMonth(m),catS=new Map();P2.forEach(p=>{const k=p.c||'Sans famille';catS.set(k,(catS.get(k)||0)+p.ht)});
   el.innerHTML=`<div class="head"><h2 class="sec">${esc(title)}</h2></div>
    <div class="sync"><h3>Importer les ventes de ma caisse</h3>
-    <p class="hint" style="margin:0 0 10px">L’Addition, Zelty, Tiller, Lightspeed, SumUp… Export Excel ou CSV du back-office (ventes par jour, par produit ou détail des tickets), PDF du rapport, ou photo du ticket Z. Je reconnais les colonnes tout seul.</p>
+    <p class="hint" style="margin:0 0 10px">L’Addition, Zelty, Tiller, Lightspeed, SumUp… Chaque soir : export Excel ou CSV du back-office (ventes du jour par produit, ou détail des tickets), PDF du rapport, ou photo du ticket Z. Je reconnais les colonnes tout seul.</p>
     <label class="btn main wide" style="min-height:64px;font-size:18px">${cBusy?'Lecture en cours…':'Choisir un fichier de caisse'}<input type="file" id="cFile" accept=".xlsx,.xls,.csv,.txt,.pdf,image/*" hidden></label>
     ${cMsg?`<p class="note" style="margin:10px 0 0;${cMsgK==='bad'?'color:var(--hot)':''}">${esc(cMsg)}</p>`:''}
     <details><summary>Saisir le chiffre d’affaires du mois à la main</summary>
@@ -2774,6 +2816,7 @@ function renderMarge(){
      <div><label for="vm55">CA HT à 5,5 % (à emporter)</label><input id="vm55" inputmode="decimal"></div><div><label for="vmc">Couverts</label><input id="vmc" inputmode="numeric"></div></div>
      <button class="btn main" id="vmOk" style="margin-top:12px">Enregistrer pour ${esc(lab(m))}</button></details>
    </div>
+   ${soirHTML(m)}
    <ul class="list" style="border-top:0;margin-bottom:16px">${steps.map(([y,t])=>`<li style="grid-template-columns:auto minmax(0,1fr)"><span class="${y?'down':'up'}" aria-hidden="true">${y?'✓':'○'}</span><span>${esc(t)}</span></li>`).join('')}</ul>
    <div class="figs"><div><small>CA HT</small><b>${eur(v.t)}</b></div><div><small>Consommation</small><b>${h0&&h1?eur(cons.t):'—'}</b></div><div><small>Marge brute</small><b>${ok?eur(v.t-cons.t):'—'}</b></div><div><small>Ratio matière</small><b>${ok?pc(R('t')):'—'}</b></div></div>
    <div class="scroll"><table><thead><tr><th></th><th>Cuisine</th><th>Boissons</th><th>Total</th></tr></thead><tbody>
@@ -2840,8 +2883,14 @@ function entrees(t0){const find=prodIndex(),out=new Map(),skip=[];
   return{out,skip}}
 /* ventes de la caisse depuis le départ, transformées en ingrédients par les fiches techniques */
 async function chargerVentes(t0){const k=String(t0);if(vDepBusy||(vDepT===k&&vDep&&Date.now()-vDep.at<120000))return;vDepBusy=true;
-  try{const sv=window.claude?await window.claude.use('caisse'):null;const r=sv?await sv.ventesDepuis(new Date(t0).toISOString()):null;vDep={rows:Array.isArray(r)?r:[],at:Date.now(),ok:!!sv};vDepT=k}
-  catch(e){console.warn(e);vDep={rows:[],at:Date.now(),ok:false,err:e&&e.message};vDepT=k}finally{vDepBusy=false}if(tab==='stock')renderStock()}
+  try{const sv=window.claude?await window.claude.use('caisse'):null;const r=sv?await sv.ventesDepuis(new Date(t0).toISOString()):null;let rows=Array.isArray(r)?r:[],src='caisse';
+    if(!rows.length){const imp=ventesImporteesDepuis(t0);if(imp.length){rows=imp;src='import'}}
+    vDep={rows,at:Date.now(),ok:!!sv||src==='import',src};vDepT=k}
+  catch(e){console.warn(e);const imp=ventesImporteesDepuis(t0);vDep={rows:imp,at:Date.now(),ok:imp.length>0,src:'import',err:imp.length?null:e&&e.message};vDepT=k}finally{vDepBusy=false}if(tab==='stock')renderStock()}
+/* ventes importées (fichier ou ticket Z d'une autre caisse), jour par jour, depuis un instant : même format que la caisse maison */
+function ventesImporteesDepuis(t0){const g=new Map();
+  Object.values(vprods||{}).forEach(v=>{if(!v||!v.d||dayT(v.d)<=t0)return;(v.items||[]).forEach(i=>{const q=+i.q||0;if(!q||!i.p)return;const k=nB(i.p);const o=g.get(k)||{p:i.p,q:0};o.q+=q;g.set(k,o)})});
+  return[...g.values()].filter(o=>o.q)}
 function sorties(){const out=new Map(),find=prodIndex(),sansFiche=[],ingLibres=new Map();
   const F=(fichesI||[]).filter(f=>f&&f.nom&&(f.ingredients||[]).length),fiche=lib=>{let best=null,bs=0;F.forEach(f=>{const s=Math.min(score(f.nom,lib),score(lib,f.nom));if(nB(f.nom)===nB(lib)){bs=2;best=f}else if(s>bs){bs=s;best=f}});return bs>=.8?best:null};
   const ps=Object.values(S.prods).filter(p=>!p.ex);
@@ -2943,7 +2992,7 @@ async function boot(){
   db.collection(PP+'/ventesProd').onSnapshot(s=>{const o={};s.docs.forEach(x=>{o[x.id]=x.data()});vprods=o;if(tab==='marge')renderAll()},()=>{vprods=vprods||{}});
   db.collection('data/users/'+uid+'/compta/factures').onSnapshot(s=>{facsM=s.docs.map(x=>x.data()).filter(f=>f&&f.d);if(tab==='marge'||tab==='stock')renderAll()},()=>{facsM=facsM||[]});
   db.collection('data/users/'+uid+'/compta/bls').onSnapshot(s=>{blsI=s.docs.map(x=>x.data()).filter(b=>b&&b.id);autoMerc();if(tab==='stock')renderAll()},()=>{blsI=blsI||[]});
-  db.collection('data/users/'+uid).onSnapshot(s=>{fichesI=s.docs.map(x=>x.data()).filter(f=>f&&f.ingredients);if(tab==='stock')renderAll()},()=>{fichesI=fichesI||[]});
+  db.collection('data/users/'+uid).onSnapshot(s=>{fichesI=s.docs.map(x=>x.data()).filter(f=>f&&f.ingredients);if(tab==='stock'||tab==='marge')renderAll()},()=>{fichesI=fichesI||[]});
   db.collection(PP+'/mouvements').onSnapshot(s=>{const o={};s.docs.forEach(x=>{o[x.id]=x.data()});mvts=o;if(tab==='stock')renderAll()},()=>{});
   db.doc(RG()+'/auto').onSnapshot(s=>{regl=s.exists?{ignores:[],...s.data()}:{ignores:[]};autoMerc()},()=>{regl=regl||{ignores:[]}});
   db.collection(PP+'/mois').onSnapshot(s=>{const o={};s.docs.forEach(x=>{o[x.id]=fixInv(x.data())});S.inv=o;if(f2&&!s.metadata.fromCache){f2=0;ok()}renderAll()},fail);

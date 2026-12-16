@@ -237,6 +237,14 @@ export const FICHES = [
       'L\'écart avec ton comptage est la démarque. Export CSV possible.'] },
 
   // ------------------------------------------------------------------ La Carte
+  { id: 'brigade-point-du-soir', appli: 'brigade', titre: 'Le point du soir : coût matière, personnel et prime cost', mots: 'point soir prime cost cout matiere personnel masse salariale ventes import caisse ticket z ratio fiche technique',
+    etapes: ['Chaque soir après la fermeture, exporte les ventes du jour de ta caisse (L\'Addition, Zelty, Lightspeed, SumUp… : Excel, CSV, PDF ou photo du ticket Z).',
+      'Dans Brigade : Inventaire › Marge › « Choisir un fichier de caisse ». Brigade reconnaît les colonnes tout seul.',
+      'Le bloc « Le point du soir » montre le CA HT, le coût matière (ventes × fiches techniques), le coût du personnel (heures de Schedule, charges comprises) et le prime cost.',
+      'Repère courant : un prime cost sous 60 à 65 %. Au-dessus, il s\'affiche en rouge.',
+      'Plus tes plats ont une fiche technique (Atelier), plus le coût matière est juste : Brigade te dit quels produits vendus n\'en ont pas.',
+      'Le coût du personnel est réservé au gérant et aux administrateurs, car il contient les salaires.',
+      'Ce sont des estimations : fais valider les chiffres par ton comptable.'] },
   { id: 'carte-creer', appli: 'carte', titre: 'Créer la carte des clients', mots: 'carte client creer rubrique plat menu',
     etapes: ['Ouvre La Carte. Si la caisse maison est là, les catégories et articles arrivent tout seuls.',
       'Sinon : « Nouvelle rubrique » (Entrées, Plats, Vins…) puis ajoute les plats.',

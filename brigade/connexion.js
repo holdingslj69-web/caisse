@@ -147,7 +147,9 @@ function services(moi) {
   // Dictée : pas encore branchée hors de Claude (le bouton reste caché).
   // Lien direct avec la caisse : ventes depuis un instant (stock théorique, voir supabase/brigade_v3.sql)
   const caisse = { ventesDepuis: depuis => rpc('brigade_ventes_depuis', { p_depuis: depuis }) };
-  const table = { user, db, downloads, sample: lecteur(), dictation: null, caisse };
+  // Coût du personnel par jour, depuis Schedule (prime cost ; gérant et administrateurs, voir schedule/supabase/v23.sql)
+  const personnel = { jours: (debut, fin) => rpc('cout_personnel_jours', { p_debut: debut, p_fin: fin }) };
+  const table = { user, db, downloads, sample: lecteur(), dictation: null, caisse, personnel };
   return { db, use: nom => (nom in table ? table[nom] : null) };
 }
 
