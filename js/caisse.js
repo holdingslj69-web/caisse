@@ -2602,10 +2602,10 @@ async function encaisser(preselection = null, depart = {}) {
     const avant = arrondi(Number(c().regle || 0) - dejaSession);
     fond.innerHTML = html`<header class="enc3-tete">
         <button class="rond" data-x="fermer" aria-label="Retour à la note">✕</button>
-        <div><h2>Encaissement · ${c().table ? 'Table ' + c().table : c().libelle || 'Comptoir'}</h2>
-          <small class="muted">${c().couverts ? c().couverts + ' couvert' + (c().couverts > 1 ? 's' : '') + ' · ' : ''}${c().serveur}${c().client ? ' · 👤 ' + c().client : ''}</small></div>
+        <div><h2>Encaissement · ${c().table ? 'Table ' + c().table : c().client ? 'Note de ' + c().client : c().libelle || 'Comptoir'}</h2>
+          <small class="muted">${c().couverts ? c().couverts + ' couvert' + (c().couverts > 1 ? 's' : '') + ' · ' : ''}${c().serveur}</small></div>
         <span class="espace"></span>
-        <button class="btn-fidele ${c().client ? 'ok' : ''}" data-x="client" ${brut(E.regs.length ? 'disabled' : '')}>${c().client ? '👤 ' + c().client : '⭐ Carte fidélité / nouveau fidèle'}</button>
+        <button class="btn-fidele ${c().client ? 'ok' : ''}" data-x="client" ${brut(E.regs.length ? 'disabled' : '')} title="Points fidélité : gagnés au paiement, ce n'est pas un moyen de paiement">${c().client ? '⭐ Points fidélité · ' + c().client : '⭐ Carte fidélité / nouveau fidèle'}</button>
         <div class="enc3-total"><small>Reste sur la table</small><b>${eur(c().total)}</b></div>
       </header>
       <div class="enc3 ${E.occupe ? 'occupe' : ''}">
@@ -2881,9 +2881,9 @@ async function scannerCarte({ ouvrir = false } = {}) {
     try {
       if (ouvrir) {
         const r = await appel('caisse_client_ouvrir', { p_qr: code });
-        m.closest('.modale-fond')?.remove(); afficherCommande(r.commande);
-        toast(r.reprise ? `Note de ${r.commande.libelle} reprise` : `Note ouverte au nom de ${r.commande.libelle}`);
-        return;
+        m.closest('.modale-fond')?.remove();
+        if (r.reprise) { afficherCommande(r.commande); toast(`Note de ${r.commande.client || r.commande.libelle} reprise`); return; }
+        return placerClient(r.commande);
       }
       const r = await appel('caisse_client_scanner', { p_commande: S.cmd.id, p_qr: code });
       m.closest('.modale-fond')?.remove(); majCommande(r.commande); ficheClient(r.fiche);
@@ -2917,6 +2917,31 @@ async function scannerCarte({ ouvrir = false } = {}) {
     } catch (e) { m.querySelector('#scan-err').textContent = 'Caméra indisponible : colle ou tape le code de la carte.'; }
   }
   demarrerCamera();
+}
+
+// Après le scan d'une carte : installer le client à une table, ou garder sa note sans table (comptoir)
+async function placerClient(c) {
+  const nom = c.client || c.libelle;
+  const occupees = new Set(S.commandes.filter(x => x.table_id && x.id !== c.id).map(x => x.table_id));
+  const salles = ongletsSalles();
+  const avecTables = (S.init.tables || []).length > 0;
+  const m = modale(html`<h2>Note ouverte pour ${nom}</h2><p class="muted">Tu l'installes à une table, ou tu gardes sa note sans table (comptoir) ?</p>
+    ${avecTables ? salles.map(sa => {
+      const tables = S.init.tables.filter(t => sa.id === 'autres' ? !S.init.salles.some(x => x.id === t.salle_id) : t.salle_id === sa.id);
+      return tables.length ? html`<h3>${sa.nom}</h3><div class="grille-dest">${tables.map(t => html`<button class="dest ${occupees.has(t.id) ? 'occupee' : ''}" data-t="${t.id}" ${brut(occupees.has(t.id) ? 'disabled title="Table déjà occupée"' : '')}>${t.nom}</button>`)}</div>` : '';
+    }) : ''}
+    <div class="actions"><button class="btn primary" data-sans>Sans table (comptoir)</button></div>`, { large: true, onClose: () => afficherCommande(c) });
+  m.addEventListener('click', async e => {
+    if (e.target.closest('[data-sans]')) { m.fermer(); return; }
+    const b = e.target.closest('[data-t]'); if (!b || b.disabled) return;
+    const t = S.init.tables.find(x => x.id === b.dataset.t);
+    const couverts = await choisirCouverts(t?.places || 1, `${nom} · table ${t?.nom || ''}`);
+    if (couverts == null) return;
+    try {
+      c = await appel('caisse_commande_maj', { p_commande: c.id, p_table: b.dataset.t, p_libelle: c.libelle, p_couverts: couverts });
+      m.fermer(); toast(`${nom} installé(e) table ${t?.nom || ''}`);
+    } catch (err) { toast(err.message, 'err'); }
+  });
 }
 
 // Nouveau fidèle : la caisse affiche un QR vers l'appli fidélité ; le client crée sa carte sur son téléphone
@@ -3007,7 +3032,7 @@ async function ficheClient(f = null) {
     <h3>Cadeaux fidélité</h3>
     <div class="cadeaux">${f.cadeaux.map(k => html`<button class="cadeau ${k.possible ? '' : 'impossible'}" data-cadeau="${k.id}" ${brut(k.possible ? '' : 'disabled')}>
       <span>🎁 ${k.libelle}</span><small>${k.cout} pts</small></button>`)}</div>
-    <p class="muted small">Les points sont crédités automatiquement à l'encaissement (${f.points_par_euro} pt par euro).</p>
+    <p class="muted small">Les points sont crédités automatiquement à l'encaissement (${f.points_par_euro} pt par euro). Ce ne sont pas des euros : ils servent seulement aux cadeaux ci-dessus, jamais à payer la note.</p>
     <div class="actions"><button class="btn danger" data-retirer>Retirer le client</button><button class="btn primary" data-fermer>OK</button></div>
   </div>`);
   m.addEventListener('click', async e => {
