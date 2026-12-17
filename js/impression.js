@@ -111,6 +111,7 @@ export function docBon(dest, bon) {
   if (bon.reclame) d.push(texte(`*** RÉCLAME ${nomSuite(bon.reclame).toUpperCase()} ***`, { align: 'center', gras: true, grand: true }));
   d.push(texte(`${bon.table ? 'Table ' + bon.table : 'Comptoir'}${bon.couverts ? ' - ' + bon.couverts + ' cvts' : ''}`, { gras: true, grand: true }),
     texte(`${heure(bon.heure)} - ${bon.serveur}`));
+  if (bon.allergies) d.push(sep(), texte(`!!! ALLERGIES : ${String(bon.allergies).toUpperCase()} !!!`, { gras: true, grand: true }));
   const suites = [...new Set(bon.lignes.map(l => Number(l.suite) || 0))].sort();
   for (const s of suites) {
     const lignes = bon.lignes.filter(l => (Number(l.suite) || 0) === s);

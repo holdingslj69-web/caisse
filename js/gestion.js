@@ -82,7 +82,7 @@ async function charger() {
 }
 
 // ------------------------------------------------------------------ Navigation
-const ONGLETS = [['chiffres', 'Chiffres clés', '📈'], ['carte', 'Carte', '🍽'], ['plan', 'Plan de salle', '🪑'], ['ventes', 'Ventes', '📊'], ['journal', 'Journal', '🗒'], ['appareils', 'Appareils', '📱'], ['reglages', 'Réglages', '⚙️'], ['acces', 'Accès équipe', '🔑'], ['problemes', 'Problèmes', '🛟'], ['controle', 'Contrôle fiscal', '🛡'], ['attestation', 'Attestation', '📜']];
+const ONGLETS = [['chiffres', 'Chiffres clés', '📈'], ['carte', 'Carte', '🍽'], ['offres', 'Formules et happy hour', '🍹'], ['plan', 'Plan de salle', '🪑'], ['ventes', 'Ventes', '📊'], ['journal', 'Journal', '🗒'], ['appareils', 'Appareils', '📱'], ['pourboires', 'Pourboires', '💶'], ['reglages', 'Réglages', '⚙️'], ['acces', 'Accès équipe', '🔑'], ['problemes', 'Problèmes', '🛟'], ['controle', 'Contrôle fiscal', '🛡'], ['attestation', 'Attestation', '📜']];
 // Onglet « Contrôle fiscal » : gérant et administrateurs, ou manager qui a le droit « Contrôle fiscal » (caisse › Profils et droits)
 const voitControle = () => G.admin || !!G.dossier?.acces;
 async function chargerDossier() { try { G.dossier = await rpc('caisse_dossier_infos'); } catch { G.dossier = null; } }
@@ -91,7 +91,7 @@ function afficher() {
     .map(([k, l, i]) => `<button class="${k === G.onglet ? 'actif' : ''}" data-onglet="${k}"><span>${i}</span>${l}${k === 'problemes' && G.problemesOuverts ? ` <b class="badge-pb">${G.problemesOuverts}</b>` : ''}</button>`).join('');
   // l'éditeur de plan pose ses propres gestionnaires : on les retire en changeant d'onglet
   vue.onclick = vue.onchange = vue.onpointerdown = vue.onpointermove = vue.onpointerup = null;
-  ({ chiffres: vueChiffres, carte: vueCarte, plan: () => editeurPlan(vue, G, { recharger: charger }), ventes: vueVentes, journal: vueJournal, appareils: vueAppareils, reglages: vueReglages, acces: vueAcces, problemes: vueProblemes, controle: vueControle, attestation: vueAttestation })[G.onglet]();
+  ({ chiffres: vueChiffres, carte: vueCarte, plan: () => editeurPlan(vue, G, { recharger: charger }), ventes: vueVentes, journal: vueJournal, appareils: vueAppareils, offres: vueOffres, pourboires: vuePourboires, reglages: vueReglages, acces: vueAcces, problemes: vueProblemes, controle: vueControle, attestation: vueAttestation })[G.onglet]();
 }
 document.getElementById('tabs').addEventListener('click', e => {
   const b = e.target.closest('[data-onglet]'); if (!b) return;
@@ -1524,3 +1524,169 @@ vue.addEventListener('submit', async e => {
 enregistrerSW();
 sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') { document.getElementById('ecran-login').hidden = false; document.getElementById('ecran-app').hidden = true; } });
 ouvrir();
+
+
+// ------------------------------------------------------------------ Formules (menus) et happy hour (caisse_v28.sql)
+const JOURS = [[1, 'Lun'], [2, 'Mar'], [3, 'Mer'], [4, 'Jeu'], [5, 'Ven'], [6, 'Sam'], [7, 'Dim']];
+const NOMS_SUITES = ['Direct', 'Suite 1', 'Suite 2', 'Suite 3', 'Suite 4'];
+const joursTexte = j => (j?.length === 7 ? 'tous les jours' : JOURS.filter(([k]) => (j || []).includes(k)).map(([, l]) => l).join(', '));
+const heureCourte = t => (t ? String(t).slice(0, 5).replace(':', 'h') : '');
+async function vueOffres() {
+  let formules = [], etapes = [], hh = [];
+  try {
+    [formules, etapes, hh] = await Promise.all([
+      sb.from('caisse_formules').select('*').order('ordre').order('nom').then(check),
+      sb.from('caisse_formule_etapes').select('*').order('ordre').then(check),
+      sb.from('caisse_happy_hours').select('*').order('debut').then(check)]);
+  } catch (e) {
+    vue.innerHTML = html`<section class="bloc"><h2>Formules et happy hour</h2><p class="erreur">${/caisse_formules|caisse_happy/.test(e.message) ? 'Mise à jour de la base à faire : exécuter supabase/caisse_v28.sql.' : e.message}</p></section>`;
+    return;
+  }
+  const nomCat = id => G.cats.find(c => c.id === id)?.nom || '?';
+  vue.innerHTML = html`${brut(lectureSeule())}
+  <section class="bloc"><div class="titre-ligne"><h2>Formules et menus</h2>${G.admin ? html`<button class="btn primary" data-a="formule-nouvelle">＋ Nouvelle formule</button>` : ''}</div>
+    <p class="muted small">Un prix pour plusieurs plats (entrée + plat, plat + dessert…). À la caisse : catégorie « Formules ». Le prix est réparti sur les plats choisis au prorata de leur prix à la carte, chacun avec son taux de TVA (ventilation exacte quand la formule comprend une boisson alcoolisée).</p>
+    ${formules.length ? html`<table class="tableau compact"><thead><tr><th>Formule</th><th>Prix</th><th>Étapes</th><th>Quand</th><th></th></tr></thead><tbody>
+      ${formules.map(f => html`<tr class="${f.actif ? '' : 'archive'}"><td><b>${f.nom}</b></td><td>${eur(f.prix)}</td>
+        <td>${etapes.filter(e => e.formule_id === f.id).map(e => `${e.nom}${e.obligatoire ? '' : ' (facultatif)'} : ${e.categories.map(nomCat).join(', ')}`).join(' · ')}</td>
+        <td>${joursTexte(f.jours)}${f.debut && f.fin ? ' · ' + heureCourte(f.debut) + '–' + heureCourte(f.fin) : ''}${f.actif ? '' : ' · désactivée'}</td>
+        <td>${G.admin ? html`<button class="btn petit" data-formule="${f.id}">Modifier</button>` : ''}</td></tr>`)}</tbody></table>` : html`<p class="muted">Aucune formule.</p>`}
+  </section>
+  <section class="bloc"><div class="titre-ligne"><h2>Happy hour</h2>${G.admin ? html`<button class="btn primary" data-a="hh-nouvelle">＋ Nouvelle happy hour</button>` : ''}</div>
+    <p class="muted small">Pendant le créneau, la caisse applique toute seule le prix réduit. <b>La loi</b> (code de la santé publique, art. L3323-1 et R3351-2) : quand des boissons alcoolisées sont à prix réduit, des boissons sans alcool doivent l'être aussi, avec la même publicité des prix. L'appli refuse une happy hour qui ne le respecte pas.</p>
+    ${hh.length ? html`<table class="tableau compact"><thead><tr><th>Nom</th><th>Quand</th><th>Réduction</th><th>Boissons</th><th></th></tr></thead><tbody>
+      ${hh.map(h => html`<tr class="${h.actif ? '' : 'archive'}"><td><b>${h.nom}</b></td><td>${joursTexte(h.jours)} · ${heureCourte(h.debut)}–${heureCourte(h.fin)}</td>
+        <td>${h.type === 'pourcent' ? '−' + nb2(h.valeur).replace(',00', '') + ' %' : h.type === 'moins' ? '−' + eur(h.valeur) : 'prix ' + eur(h.valeur)}</td>
+        <td>${[...h.alcool_categories, ...h.sans_alcool_categories].map(nomCat).join(', ')}</td>
+        <td>${G.admin ? html`<button class="btn petit" data-hh="${h.id}">Modifier</button>` : ''}</td></tr>`)}</tbody></table>` : html`<p class="muted">Aucune happy hour.</p>`}
+  </section>`;
+  vue.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.a === 'formule-nouvelle') editerFormule(null, []);
+    if (b.dataset.formule) editerFormule(formules.find(f => f.id === b.dataset.formule), etapes.filter(x => x.formule_id === b.dataset.formule));
+    if (b.dataset.a === 'hh-nouvelle') editerHH(null);
+    if (b.dataset.hh) editerHH(hh.find(h => h.id === b.dataset.hh));
+  };
+}
+const casesJours = (nom, choisis) => html`<div class="cases-jours">${JOURS.map(([k, l]) => html`<label class="check"><input type="checkbox" name="${nom}" value="${k}" ${brut((choisis || [1, 2, 3, 4, 5, 6, 7]).includes(k) ? 'checked' : '')}> ${l}</label>`)}</div>`;
+const casesCats = (nom, choisis) => html`<div class="cases-cats">${G.cats.map(c => html`<label class="check"><input type="checkbox" name="${nom}" value="${c.id}" ${brut((choisis || []).includes(c.id) ? 'checked' : '')}> ${c.nom}</label>`)}</div>`;
+const lireCases = (f, nom) => [...f.querySelectorAll(`[name="${nom}"]:checked`)].map(x => x.value);
+
+function editerFormule(f, etapesF) {
+  let etapes = etapesF.length ? etapesF.map(e => ({ ...e })) : [{ nom: 'Entrée', obligatoire: true, suite: 1, categories: [] }, { nom: 'Plat', obligatoire: true, suite: 2, categories: [] }];
+  const m = modale('', { large: true });
+  const dessiner = () => {
+    m.innerHTML = html`<form><h2>${f ? 'Modifier la formule' : 'Nouvelle formule'}</h2>
+      <div class="deux"><label>Nom (sur le ticket)<input name="nom" maxlength="24" required value="${f?.nom || ''}" placeholder="Ex. : Formule midi"></label>
+        <label>Prix TTC (€)<input name="prix" inputmode="decimal" required value="${f ? nb2(f.prix) : ''}"></label></div>
+      <p class="titre-section">Jours</p>${casesJours('jours', f?.jours)}
+      <div class="deux"><label>De (vide = toute la journée)<input type="time" name="debut" value="${f?.debut ? String(f.debut).slice(0, 5) : ''}"></label>
+        <label>À<input type="time" name="fin" value="${f?.fin ? String(f.fin).slice(0, 5) : ''}"></label></div>
+      <p class="titre-section">Étapes</p>
+      ${etapes.map((e, i) => html`<fieldset class="etape-formule" data-i="${i}"><div class="deux">
+          <label>Étape<input name="e-nom-${i}" maxlength="30" required value="${e.nom}"></label>
+          <label>Envoi en cuisine<select name="e-suite-${i}">${NOMS_SUITES.map((n, k) => html`<option value="${k}" ${brut(Number(e.suite) === k ? 'selected' : '')}>${n}</option>`)}</select></label></div>
+        <label class="check"><input type="checkbox" name="e-oblig-${i}" ${brut(e.obligatoire ? 'checked' : '')}> Obligatoire</label>
+        <p class="small muted">Plats au choix (catégories de la carte) :</p>${casesCats('e-cats-' + i, e.categories)}
+        <button type="button" class="lien" data-retirer="${i}">Retirer cette étape</button></fieldset>`)}
+      <button type="button" class="btn petit" data-ajouter-etape>＋ Ajouter une étape</button>
+      ${f ? html`<label class="check"><input type="checkbox" name="actif" ${brut(f.actif ? 'checked' : '')}> Proposée à la caisse</label>` : ''}
+      <div class="actions">${f ? html`<button type="button" class="btn danger" data-supprimer>Supprimer</button>` : ''}<button type="button" class="btn" data-fermer>Annuler</button><button class="btn primary">Enregistrer</button></div></form>`;
+  };
+  const lireEtapes = fo => etapes.map((e, i) => ({ nom: fo[`e-nom-${i}`].value.trim(), suite: Number(fo[`e-suite-${i}`].value), obligatoire: fo[`e-oblig-${i}`].checked, categories: lireCases(fo, 'e-cats-' + i) }));
+  dessiner();
+  m.addEventListener('click', async e => {
+    const fo = m.querySelector('form');
+    if (e.target.closest('[data-ajouter-etape]')) { etapes = lireEtapes(fo); etapes.push({ nom: 'Dessert', obligatoire: true, suite: 3, categories: [] }); return dessiner(); }
+    const r = e.target.closest('[data-retirer]');
+    if (r) { etapes = lireEtapes(fo); etapes.splice(Number(r.dataset.retirer), 1); return dessiner(); }
+    if (e.target.closest('[data-supprimer]') && f) {
+      if (!(await confirmer(`Supprimer la formule « ${f.nom} » ? Les tickets déjà faits ne changent pas.`, { ok: 'Supprimer', danger: true }))) return;
+      try { check(await sb.from('caisse_formules').update({ actif: false }).eq('id', f.id)); m.fermer(); toast('Formule désactivée'); vueOffres(); } catch (x) { toast(x.message, 'err'); }
+    }
+  });
+  m.addEventListener('submit', async e => {
+    e.preventDefault();
+    const fo = e.target, prix = Number(fo.prix.value.replace(',', '.'));
+    const et = lireEtapes(fo);
+    if (!(prix > 0)) return toast('Indique un prix.', 'err');
+    if (!et.length || et.some(x => !x.categories.length)) return toast('Chaque étape doit proposer au moins une catégorie de plats.', 'err');
+    const v = { nom: fo.nom.value.trim(), prix, jours: lireCases(fo, 'jours').map(Number), debut: fo.debut.value || null, fin: fo.fin.value || null, actif: f ? fo.actif.checked : true };
+    if (!v.jours.length) return toast('Choisis au moins un jour.', 'err');
+    try {
+      const [ff] = check(f ? await sb.from('caisse_formules').update(v).eq('id', f.id).select() : await sb.from('caisse_formules').insert(v).select());
+      check(await sb.from('caisse_formule_etapes').delete().eq('formule_id', ff.id));
+      check(await sb.from('caisse_formule_etapes').insert(et.map((x, i) => ({ ...x, formule_id: ff.id, ordre: i + 1 }))));
+      m.fermer(); toast('Formule enregistrée'); vueOffres();
+    } catch (x) { toast(x.message, 'err'); }
+  });
+}
+
+function editerHH(h) {
+  const m = modale(html`<form><h2>${h ? 'Modifier la happy hour' : 'Nouvelle happy hour'}</h2>
+    <label>Nom<input name="nom" maxlength="30" required value="${h?.nom || 'Happy hour'}"></label>
+    <p class="titre-section">Jours</p>${casesJours('jours', h?.jours)}
+    <div class="deux"><label>De<input type="time" name="debut" required value="${h?.debut ? String(h.debut).slice(0, 5) : '18:00'}"></label>
+      <label>À<input type="time" name="fin" required value="${h?.fin ? String(h.fin).slice(0, 5) : '20:00'}"></label></div>
+    <div class="deux"><label>Réduction<select name="type"><option value="pourcent" ${brut(h?.type === 'pourcent' ? 'selected' : '')}>− x %</option><option value="moins" ${brut(h?.type === 'moins' ? 'selected' : '')}>− x €</option><option value="prix" ${brut(h?.type === 'prix' ? 'selected' : '')}>Prix fixe</option></select></label>
+      <label>Valeur<input name="valeur" inputmode="decimal" required value="${h ? nb2(h.valeur) : '20'}"></label></div>
+    <p class="titre-section">Boissons alcoolisées en réduction</p>${casesCats('alcool', h?.alcool_categories)}
+    <p class="titre-section">Boissons sans alcool en réduction <small class="muted">(obligatoire s'il y a de l'alcool)</small></p>${casesCats('sans', h?.sans_alcool_categories)}
+    ${h ? html`<label class="check"><input type="checkbox" name="actif" ${brut(h.actif ? 'checked' : '')}> Active</label>` : ''}
+    <p class="small muted">Affiche les prix « happy hour » de la même façon pour les boissons avec et sans alcool.</p>
+    <div class="actions">${h ? html`<button type="button" class="btn danger" data-supprimer>Supprimer</button>` : ''}<button type="button" class="btn" data-fermer>Annuler</button><button class="btn primary">Enregistrer</button></div></form>`, { large: true });
+  m.querySelector('[data-supprimer]')?.addEventListener('click', async () => {
+    try { check(await sb.from('caisse_happy_hours').delete().eq('id', h.id)); m.fermer(); toast('Happy hour supprimée'); vueOffres(); } catch (x) { toast(x.message, 'err'); }
+  });
+  m.querySelector('form').onsubmit = async e => {
+    e.preventDefault(); const fo = e.target;
+    const v = { nom: fo.nom.value.trim(), jours: lireCases(fo, 'jours').map(Number), debut: fo.debut.value, fin: fo.fin.value, type: fo.type.value,
+      valeur: Number(fo.valeur.value.replace(',', '.')), alcool_categories: lireCases(fo, 'alcool'), sans_alcool_categories: lireCases(fo, 'sans'), actif: h ? fo.actif.checked : true };
+    if (v.alcool_categories.length && !v.sans_alcool_categories.length) return toast('La loi impose aussi des boissons sans alcool en réduction pendant la happy hour.', 'err');
+    if (!v.alcool_categories.length && !v.sans_alcool_categories.length) return toast('Choisis les boissons concernées.', 'err');
+    try { check(h ? await sb.from('caisse_happy_hours').update(v).eq('id', h.id) : await sb.from('caisse_happy_hours').insert(v)); m.fermer(); toast('Happy hour enregistrée'); vueOffres(); }
+    catch (x) { toast(/sans_alcool/.test(x.message) ? 'La loi impose aussi des boissons sans alcool en réduction.' : x.message, 'err'); }
+  };
+}
+
+// ------------------------------------------------------------------ Pourboires : réglages et registre par salarié (caisse_v28.sql)
+async function vuePourboires() {
+  const p = G.params?.pourboires || { proposer: false, taux: [5, 10, 15], rendre_especes: true };
+  const auj = new Date(), debut = isoJour(new Date(auj.getFullYear(), auj.getMonth() - (G.pbMois || 0), 1)), fin = isoJour(new Date(auj.getFullYear(), auj.getMonth() - (G.pbMois || 0) + 1, 0));
+  let liste = [];
+  try { liste = check(await sb.from('caisse_pourboires').select('*').gte('jour', debut).lte('jour', fin).order('cree_le', { ascending: false }).limit(2000)); }
+  catch (e) { vue.innerHTML = html`<section class="bloc"><h2>Pourboires</h2><p class="erreur">${/caisse_pourboires/.test(e.message) ? 'Mise à jour de la base à faire : exécuter supabase/caisse_v28.sql.' : e.message}</p></section>`; return; }
+  const parSalarie = {};
+  liste.forEach(x => { const k = x.beneficiaire_nom || 'Équipe'; (parSalarie[k] ||= { n: 0, total: 0 }); parSalarie[k].n++; parSalarie[k].total = arrondi(parSalarie[k].total + Number(x.montant)); });
+  const mois = new Date(debut + 'T12:00:00').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+  vue.innerHTML = html`${brut(lectureSeule())}
+  <section class="bloc"><h2>Pourboires : réglages</h2>
+    <form id="form-pb">
+      <label class="check"><input type="checkbox" name="proposer" ${brut(p.proposer ? 'checked' : '')} ${brut(G.admin ? '' : 'disabled')}> Proposer un pourboire quand le client paie par carte</label>
+      <div class="deux"><label>Suggestions (%)<input name="taux" value="${(p.taux || []).join(', ')}" placeholder="5, 10, 15" ${brut(G.admin ? '' : 'disabled')}></label></div>
+      <label class="check"><input type="checkbox" name="rendre" ${brut(p.rendre_especes !== false ? 'checked' : '')} ${brut(G.admin ? '' : 'disabled')}> Rendre le pourboire en espèces au serveur depuis le tiroir</label>
+      <p class="small muted">Même sans proposition, si un client paie plus que la note par carte, la caisse demande si c'est un pourboire. Le pourboire n'entre ni dans le chiffre d'affaires ni dans la TVA ; il est noté ici, au nom du serveur de la table, et la fermeture de caisse en tient compte (carte et tiroir).</p>
+      ${G.admin ? html`<div class="actions gauche"><button class="btn primary">Enregistrer</button></div>` : ''}
+    </form></section>
+  <section class="bloc"><div class="titre-ligne"><h2>Pourboires de ${mois}</h2>
+      <span><button class="btn petit" data-mois="1">‹ Mois précédent</button> ${G.pbMois ? html`<button class="btn petit" data-mois="-1">Mois suivant ›</button>` : ''}
+      <button class="btn petit" data-a="pb-export">Exporter (CSV)</button></span></div>
+    ${Object.keys(parSalarie).length ? html`<table class="tableau compact"><thead><tr><th>Salarié</th><th>Pourboires</th><th>Total</th></tr></thead><tbody>
+      ${Object.entries(parSalarie).sort((a, b) => b[1].total - a[1].total).map(([n, v]) => html`<tr><td>${n}</td><td>${v.n}</td><td><b>${eur(v.total)}</b></td></tr>`)}</tbody></table>
+      <p class="small muted">À transmettre au cabinet de paie avec les variables du mois (le régime social et fiscal des pourboires est à vérifier avec lui).</p>`
+      : html`<p class="muted">Aucun pourboire ce mois-ci.</p>`}
+  </section>`;
+  vue.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.mois) { G.pbMois = Math.max(0, (G.pbMois || 0) + Number(b.dataset.mois)); vuePourboires(); }
+    if (b.dataset.a === 'pb-export') telecharger(`pourboires-${debut.slice(0, 7)}.csv`, '\ufeffDate;Salarié;Montant;Rendu en espèces;Saisi par\n'
+      + liste.map(x => [dateHeure(x.cree_le), x.beneficiaire_nom, nb2(x.montant), x.rendu_especes ? 'oui' : 'non', x.operateur_nom].join(';')).join('\n'), 'text/csv');
+  };
+  document.getElementById('form-pb').onsubmit = async e => {
+    e.preventDefault(); const fo = e.target;
+    const taux = fo.taux.value.split(/[ ,;]+/).map(Number).filter(x => x > 0 && x <= 50).slice(0, 4);
+    const v = { proposer: fo.proposer.checked, taux: taux.length ? taux : [5, 10, 15], rendre_especes: fo.rendre.checked };
+    try { check(await sb.from('caisse_parametres').update({ pourboires: v }).eq('owner_id', G.params.owner_id)); G.params.pourboires = v; toast('Réglages des pourboires enregistrés'); }
+    catch (x) { toast(x.message, 'err'); }
+  };
+}

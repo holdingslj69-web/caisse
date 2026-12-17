@@ -40,6 +40,10 @@ const S = {
   filtreTel: 'toutes', // téléphone : filtre des tables
   horsLigne: !navigator.onLine,
   version: 0,          // augmente à chaque enregistrement d'articles (évite d'écraser la note avec un état plus ancien)
+  formules: [],        // menus et formules (caisse_v28.sql) — facultatif
+  hh: null,            // happy hour en cours { nom, fin, articles: [{ id, prix }] }
+  pb: null,            // réglages des pourboires
+  resas: [],           // réservations du jour
 };
 // Droits du profil connecté (Administrateur, Directeur, Manager, Serveur — réglables dans « Profils »)
 const DROITS_RESPONSABLE = ['encaisser', 'transferer', 'remise', 'annuler_envoye', 'autoriser', 'avoir', 'tiroir', 'rapport_x', 'profils'];
@@ -99,11 +103,30 @@ async function demarrer() {
   rpc('caisse_version_appareil', { p_token: S.jeton, p_version: CONFIG.version }).catch(() => {});
   S.init.salles ||= []; S.init.decors ||= []; S.init.options ||= [];
   try { const p = await rpc('caisse_postes', { p_token: S.jeton }); if (p?.length) S.postes = p; } catch {}  // base pas encore en v11 : Cuisine et Bar
+  chargerV28();
   chargerPhotos();
   chargerFiches();
   if (!ongletsSalles().some(o => o.id === S.salle)) S.salle = ongletsSalles()[0]?.id || null;
   if (S.op) { S.vue = 'salle'; await chargerDroits(); await rafraichir(); } else { S.vue = 'equipe'; rendre(); }
 }
+
+// Formules, happy hour, pourboires, réservations (caisse_v28.sql) : facultatif, rien ne casse si la base n'est pas à jour
+async function chargerV28() {
+  try { S.formules = await rpc('caisse_formules_liste', { p_token: S.jeton }) || []; } catch { S.formules = []; }
+  try { S.pb = await rpc('caisse_pourboires_reglages', { p_token: S.jeton }); } catch { S.pb = null; }
+  chargerHH();
+}
+async function chargerHH() {
+  try { S.hh = await rpc('caisse_happy_hour_actuelle', { p_token: S.jeton }); } catch { S.hh = null; }
+}
+async function chargerResas() {
+  if (!S.op) return;
+  const j = new Date(); const iso = new Date(j.getTime() - j.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  try { S.resas = await appel('caisse_reservations_liste', { p_debut: iso, p_fin: iso }) || []; } catch { S.resas = []; }
+}
+const prixHH = a => { const h = S.hh?.articles?.find(x => x.id === a.id); return h && Number(h.prix) < Number(a.prix) ? Number(h.prix) : null; };
+const prixVente = a => prixHH(a) ?? Number(a.prix);
+const texteAllergies = c => [...(c?.allergies || []).map(a => ALLERGENES[a] || a), c?.allergies_note].filter(Boolean).join(', ');
 
 // Stock restant par article (badges « reste 3 » / « Épuisé » sur la carte)
 async function chargerStockArticles() {
@@ -132,6 +155,8 @@ async function chargerJour() {
 async function rafraichir() {
   chargerStockArticles();
   chargerPrets();
+  chargerHH();
+  chargerResas();
   await chargerJour();
   const v = S.version;
   try {
@@ -294,7 +319,8 @@ const motOuverture = () => (S.jour?.premiere_ouverture === false ? 'Ouvrir le se
 function bandeaux() {
   return html`${S.jour && !S.jour.ouverture ? html`<div class="bandeau-ouverture"><span>☀️ La journée n'est pas encore ouverte${S.jour.peut_ouvrir ? '' : ' : demande à un responsable'}.</span>
       ${S.jour.peut_ouvrir ? brut(`<button class="btn primary" data-a="ouvrir-caisse">${motOuverture()}</button>`) : ''}</div>` : ''}
-    ${S.horsLigne ? html`<div class="bandeau-reseau">${icone('wifi')}<span>Pas de connexion. Les articles tapés restent sur cet appareil et partiront dès le retour du réseau.</span></div>` : ''}`;
+    ${S.horsLigne ? html`<div class="bandeau-reseau">${icone('wifi')}<span>Pas de connexion. Les articles tapés restent sur cet appareil et partiront dès le retour du réseau.</span></div>` : ''}
+    ${S.hh ? html`<div class="bandeau-hh">🍹 <span><b>${S.hh.nom}</b> jusqu'à ${S.hh.fin} : les prix réduits s'appliquent tout seuls.</span></div>` : ''}`;
 }
 
 // Outils (menu ☰ sur tablette, onglet « Plus » sur téléphone) ; chacun est réservé aux profils qui ont le droit
@@ -302,6 +328,7 @@ function outils() {
   return [
     S.jour && { a: S.jour.ouverture ? 'aujourdhui' : (S.jour.peut_ouvrir ? 'ouvrir-caisse' : 'aujourdhui'), i: 'soleil', nom: S.jour.ouverture ? 'Aujourd\'hui' : motOuverture(), sous: 'Fond de caisse, équipe connectée, chiffres du jour' },
     { a: 'prets', i: 'cloche', nom: 'Prêts à servir', sous: S.prets.length ? `${S.prets.length} bon${S.prets.length > 1 ? 's' : ''} prêt${S.prets.length > 1 ? 's' : ''}` : 'Rien à servir pour l\'instant' },
+    { a: 'reservations', i: 'horloge', nom: 'Réservations', sous: S.resas.filter(r => r.statut === 'prevue').length ? `${S.resas.filter(r => r.statut === 'prevue').length} à venir aujourd'hui` : 'Carnet, clients des Fidèles' },
     { a: 'tickets', i: 'ticket', nom: 'Tickets du jour', sous: 'Duplicatas, avoirs' },
     peut('tiroir') && { a: 'tiroir', i: 'tiroir', nom: 'Ouvrir le tiroir', sous: 'Sans vente, motif gardé dans le journal' },
     peut('rapport_x') && { a: 'rapport-x', i: 'graphique', nom: 'Rapport X', sous: 'Lecture des ventes du jour' },
@@ -458,7 +485,8 @@ function listeTables(onglets, salleId, parTable) {
         const c = parTable[t.id];
         return html`<button class="ligne-table etat-${etatCommande(c)}" data-a="table" data-id="${t.id}" data-nom="${String(t.nom).toLowerCase()}">
           <span class="lt-cv">${c ? c.couverts || '–' : t.places} 🍴</span><span class="lt-nom"><b>${t.nom}</b><small>${s.nom}</small></span>
-          ${c ? html`<span class="lt-info"><b>${eur(c.total)}</b><small>${minutes(c.ouverte_le)} · ${c.serveur}${c.addition_le ? ' · addition' : ''}</small></span>` : brut('<span class="lt-plus">＋</span>')}
+          ${c ? html`<span class="lt-info"><b>${eur(c.total)}</b><small>${minutes(c.ouverte_le)} · ${c.serveur}${c.addition_le ? ' · addition' : ''}</small></span>`
+            : resaDeTable(t) ? html`<span class="lt-info resa-lt"><b>${resaDeTable(t).heure}</b><small>Résa ${resaDeTable(t).nom} · ${resaDeTable(t).couverts} pers.</small></span>` : brut('<span class="lt-plus">＋</span>')}
         </button>`;
       })}</section>`;
   })}</div>`;
@@ -469,7 +497,7 @@ function listeTables(onglets, salleId, parTable) {
 function vueCommande() {
   const c = S.cmd;
   const n = comptes();
-  const cats = [...S.init.categories];
+  const cats = [...(S.formules.length ? [{ id: '__formules', nom: 'Formules', couleur: '#c8a45c' }] : []), ...S.init.categories];
   if (S.init.articles.some(a => !a.categorie)) cats.push({ id: '', nom: 'Divers', couleur: '#8a8f98' });
   const nonEnvoyes = c.lignes.some(l => !l.envoye && l.destination !== 'aucune') || S.attente.some(a => a.destination !== 'aucune');
   const titre = c.table ? `Table ${c.table}` : (c.libelle || 'Comptoir');
@@ -478,8 +506,9 @@ function vueCommande() {
   const q = (S.rechercheArticle || '').trim().toLowerCase();
   const parCat = k => S.init.articles.filter(a => (a.categorie || '') === k.id && (!q || a.nom.toLowerCase().includes(q)));
   // Une catégorie touchée = on ne montre que ses produits (en recherche : tous les produits trouvés)
-  const actif = cats.some(k => k.id === S.categorie && parCat(k).length) ? S.categorie : (cats.find(k => parCat(k).length) || cats[0])?.id ?? null;
+  const actif = cats.some(k => k.id === S.categorie && (k.id === '__formules' || parCat(k).length)) ? S.categorie : (cats.find(k => parCat(k).length) || cats[0])?.id ?? null;
   const visibles = q ? cats : cats.filter(k => k.id === actif);
+  const formulesVisibles = !q && actif === '__formules';
   const nbCat = k => S.init.articles.filter(a => (a.categorie || '') === k.id).reduce((t, a) => t + (n[a.id] || 0), 0);
   return html`<main class="commande2 ${tel ? 'tel onglet-' + S.ongletTel : ''}">
     <aside class="rail">
@@ -488,6 +517,7 @@ function vueCommande() {
       <button class="rail-table" data-a="infos-cmd"><b>${titre}</b><small>${heure(c.ouverte_le)} · ${minutes(c.ouverte_le)}</small>
         <span class="rail-chips"><i>${nb2(totalAffiche())}</i><i>👥 ${c.couverts || 0}</i></span></button>
       <button class="rail-btn ${c.client ? 'client-ok' : ''}" data-a="client">👤<span>${c.client || 'Client'}</span></button>
+      <button class="rail-btn ${texteAllergies(c) ? 'allergies-ok' : ''}" data-a="allergenes">⚠️<span>Allergies</span></button>
       <button class="rail-btn" data-a="plus">⚙️<span>Actions</span></button>
       <button class="rail-btn" data-a="envoyer" ${brut(nonEnvoyes ? '' : 'disabled')}>🍳<span>Envoyer</span></button>
       <button class="rail-btn ${aReclamer != null ? 'a-reclamer' : ''}" data-a="reclamer-suivante" ${brut(aReclamer != null ? '' : 'disabled')}>📣<span>${aReclamer != null ? 'Réclamer S' + aReclamer : 'Réclamer'}</span></button>
@@ -496,19 +526,22 @@ function vueCommande() {
     </aside>
     <section class="note2">
       <div class="note2-tete"><h2>${titre}</h2>${c.client ? html`<button class="puce client" data-a="client">👤 ${c.client}</button>` : ''}</div>
+      ${texteAllergies(c) ? html`<button class="bandeau-allergies" data-a="allergenes">⚠️ Allergies : ${texteAllergies(c)}</button>` : ''}
       <div class="lignes2">${brut(blocLignes(c))}</div>
       <div class="note2-pied">${Number(c.regle) ? html`<span class="muted">Déjà réglé ${eur(c.regle)}</span>` : ''}<span>${Number(c.regle) ? 'Reste' : 'Total'}</span><strong>${eur(totalAffiche())}</strong></div>
     </section>
     <section class="produits" id="produits" data-cle="${c.id}|${S.rechercheOuverte ? 1 : 0}|${q}|${q ? '' : actif}|${Object.keys(S.photos || {}).length}">
       ${S.rechercheOuverte ? html`<label class="recherche-art"><span>🔍</span><input id="recherche-article" placeholder="Chercher un produit" value="${S.rechercheArticle || ''}" autocomplete="off"><button class="lien-suite" data-a="fermer-recherche">Fermer</button></label>` : ''}
+      ${formulesVisibles ? html`<h4 class="sec" style="--c:#c8a45c"><i></i>Formules</h4><div class="grille2">${S.formules.map(f => html`<button class="tuile formule ${f.dispo ? '' : 'epuise'}" style="--c:${f.couleur || '#c8a45c'}" data-a="formule" data-id="${f.id}">
+          <span class="t-nom">${f.nom}</span><span class="t-prix">${nb2(f.prix)}</span><i class="t-stock ${f.dispo ? '' : 'zero'}">${f.dispo ? f.etapes.map(e => e.nom).join(' + ') : f.horaires ? 'servie ' + f.horaires : 'pas maintenant'}</i></button>`)}</div>` : ''}
       ${visibles.map(k => { const arts = parCat(k); return arts.length ? html`<h4 class="sec" id="sec-${k.id || 'divers'}" style="--c:${k.couleur}">${k.logo ? html`<span class="sec-logo">${logoCat(k)}</span>` : brut('<i></i>')}${k.nom}</h4>
         <div class="grille2">${arts.map(a => { const nb = n[a.id] || 0; const st = S.stockArt?.[a.id]; const reste = st?.reste;
           const epuise = st && st.reste <= 0;
           const photo = S.photos?.[a.id];
           return html`<button class="tuile ${nb ? 'choisie' : ''} ${epuise ? 'epuise' : ''} ${photo ? 'avec-photo' : ''}" style="--c:${a.couleur || k.couleur}" data-a="art" data-id="${a.id}">
-          ${photo ? html`<img class="t-photo" src="${photo}" alt="" loading="lazy" decoding="async">` : ''}<span class="t-nom">${a.nom}</span><span class="t-prix">${a.options?.length ? '⋯ ' : ''}${nb2(a.prix)}</span>${nb ? html`<b class="nb">${nb}</b>` : ''}
+          ${photo ? html`<img class="t-photo" src="${photo}" alt="" loading="lazy" decoding="async">` : ''}<span class="t-nom">${a.nom}</span><span class="t-prix">${a.options?.length ? '⋯ ' : ''}${prixHH(a) != null ? html`<s>${nb2(a.prix)}</s> <b class="hh">${nb2(prixHH(a))}</b>` : nb2(a.prix)}</span>${nb ? html`<b class="nb">${nb}</b>` : ''}
           ${st && (epuise || st.alerte || st.reste <= 5) ? html`<i class="t-stock ${epuise ? 'zero' : 'bas'}">${epuise ? 'Épuisé' : 'reste ' + reste}</i>` : ''}</button>`; })}</div>` : ''; })}
-      ${brut(q && !cats.some(k => parCat(k).length) ? '<p class="muted vide">Aucun produit trouvé.</p>' : !q && !visibles.some(k => parCat(k).length) ? '<p class="muted vide">Aucun produit dans cette catégorie.</p>' : '')}
+      ${brut(q && !cats.some(k => parCat(k).length) ? '<p class="muted vide">Aucun produit trouvé.</p>' : !q && !formulesVisibles && !visibles.some(k => parCat(k).length) ? '<p class="muted vide">Aucun produit dans cette catégorie.</p>' : '')}
     </section>
     <nav class="rail-envoi" aria-label="Suite et place des prochains articles">
       <small class="re-titre">Envoi</small>
@@ -568,7 +601,7 @@ function grilleTables(tables, parTable, c) {
     const x = parTable[t.id]; const attente = suiteEnAttente(x);
     return html`<button class="t tg etat-${etatCommande(x)} ${c?.table_id === t.id ? 'choisie' : ''}" data-a="table" data-id="${t.id}" data-nom="${String(t.nom).toLowerCase()}">
       <b>${nomTable(t.nom)}</b><small class="cv">${icone('personne')}${x ? x.couverts || '–' : t.places}</small>
-      ${x ? html`<span class="m">${eur(x.total)}</span>` : ''}${attente ? html`<em class="att">S${attente}</em>` : ''}
+      ${x ? html`<span class="m">${eur(x.total)}</span>` : resaDeTable(t) ? html`<em class="resa-t">${resaDeTable(t).heure} ${resaDeTable(t).nom}</em>` : ''}${attente ? html`<em class="att">S${attente}</em>` : ''}
     </button>`;
   })}</div>`;
 }
@@ -617,7 +650,7 @@ function planSalle(salle, parTable, c) {
       return html`<button class="t forme-${t.forme} etat-${etatCommande(x)} ${c?.table_id === t.id ? 'choisie' : ''}" data-a="table" data-id="${t.id}" data-nom="${String(t.nom).toLowerCase()}"
         style="left:${t.x}px;top:${t.y}px;width:${t.largeur}px;height:${t.hauteur}px">
         <b>${nomTable(t.nom)}</b><small class="cv">👤 ${x ? x.couverts || '–' : t.places}</small>
-        ${x ? html`<span class="m">${eur(x.total)}</span><small>${minutes(x.ouverte_le)}</small>${attente ? html`<em class="att">S${attente}</em>` : ''}` : ''}
+        ${x ? html`<span class="m">${eur(x.total)}</span><small>${minutes(x.ouverte_le)}</small>${attente ? html`<em class="att">S${attente}</em>` : ''}` : resaDeTable(t) ? html`<em class="resa-t">${resaDeTable(t).heure} ${resaDeTable(t).nom}</em>` : ''}
       </button>`;
     })}
   </div></div></div>`;
@@ -692,9 +725,9 @@ function comptes() {
 }
 
 function categoriesCarte() {
-  const cats = [...S.init.categories];
+  const cats = [...(S.formules.length ? [{ id: '__formules', nom: 'Formules', couleur: '#c8a45c' }] : []), ...S.init.categories];
   if (S.init.articles.some(a => !a.categorie)) cats.push({ id: '', nom: 'Divers', couleur: '#8FA58A' });
-  return cats.filter(k => S.init.articles.some(a => (a.categorie || '') === k.id));
+  return cats.filter(k => k.id === '__formules' || S.init.articles.some(a => (a.categorie || '') === k.id));
 }
 function categorieActive(cats) {
   return cats.some(k => k.id === S.categorie) ? S.categorie : cats[0]?.id ?? null;
@@ -725,6 +758,7 @@ function grilleProduits(c) {
   const cats = categoriesCarte();
   const actif = categorieActive(cats);
   const q = (S.rechercheArticle || '').trim().toLowerCase();
+  if (!q && actif === '__formules') return grilleFormules(c);
   const arts = S.init.articles.filter(a => (q ? a.nom.toLowerCase().includes(q) : (a.categorie || '') === actif));
   const catDe = a => cats.find(k => k.id === (a.categorie || '')) || {};
   return html`<section class="produits" id="produits" data-cle="${c?.id || '-'}|${actif}|${q}|${Object.keys(S.photos).length}">
@@ -734,7 +768,7 @@ function grilleProduits(c) {
       const epuise = st && st.reste <= 0; const photo = S.photos[a.id];
       return html`<button class="tuile pcarte ${nb ? 'choisie' : ''} ${epuise ? 'epuise' : ''} ${photo ? 'avec-photo' : ''}" style="--c:${a.couleur || k.couleur || '#8FA58A'}" data-a="art" data-id="${a.id}">
         <span class="p-photo">${photo ? html`<img src="${photo}" alt="" loading="lazy" decoding="async">` : html`<i>${logoCat(k.id != null ? k : { nom: a.nom })}</i>`}</span>
-        <span class="p-info"><span class="t-nom">${a.nom}</span><span class="t-prix">${a.options?.length ? html`<small>options</small>` : ''}${eur(a.prix)}</span></span>
+        <span class="p-info"><span class="t-nom">${a.nom}</span><span class="t-prix">${a.options?.length ? html`<small>options</small>` : ''}${prixHH(a) != null ? html`<s>${eur(a.prix)}</s> <b class="hh">${eur(prixHH(a))}</b>` : eur(a.prix)}</span></span>
         ${nb ? html`<b class="nb">${nb}</b>` : ''}
         ${st ? html`<i class="t-stock ${epuise ? 'zero' : st.alerte || st.reste <= 5 ? 'bas' : 'ok'}">${epuise ? 'Épuisé' : st.alerte || st.reste <= 5 ? 'Reste ' + st.reste : 'Disponible'}</i>` : ''}
       </button>`;
@@ -742,6 +776,181 @@ function grilleProduits(c) {
     ${brut(!arts.length ? `<p class="muted vide">${q ? 'Aucun produit trouvé.' : 'Aucun produit dans cette catégorie.'}</p>` : '')}
   </section>`;
 }
+
+// ------------------------------------------------------------------ Formules (menus) : on choisit un plat par étape, la base répartit le prix
+function grilleFormules(c) {
+  return html`<section class="produits" id="produits" data-cle="${c?.id || '-'}|formules">
+    <div class="grille-produits">${S.formules.map(f => html`<button class="tuile pcarte formule ${f.dispo ? '' : 'epuise'}" style="--c:${f.couleur || '#c8a45c'}" data-a="formule" data-id="${f.id}">
+      <span class="p-photo"><i>${f.nom.slice(0, 1)}</i></span>
+      <span class="p-info"><span class="t-nom">${f.nom}</span><span class="t-prix">${eur(f.prix)}</span></span>
+      <i class="t-stock ${f.dispo ? 'ok' : 'zero'}">${f.dispo ? f.etapes.map(e => e.nom).join(' + ') : f.horaires ? 'Servie ' + f.horaires : 'Pas maintenant'}</i>
+    </button>`)}</div>
+    ${brut(!S.formules.length ? '<p class="muted vide">Aucune formule : elles se créent dans l\'espace gérant (Carte › Formules).</p>' : '')}
+  </section>`;
+}
+async function choisirFormule(id) {
+  const f = S.formules.find(x => x.id === id);
+  if (!f) return;
+  if (!S.cmd || S.vue !== 'commande') return toast('Choisis d\'abord une table (ou « Sans table »).', 'err');
+  if (!f.dispo) return toast(`La formule « ${f.nom} » n'est pas proposée à cette heure-ci.`, 'err');
+  const choix = {};
+  const nomArt = aid => S.init.articles.find(a => a.id === aid)?.nom || '?';
+  const m = modale('', { large: true });
+  const dessiner = () => {
+    m.innerHTML = html`<h2>${f.nom} · ${eur(f.prix)}</h2>
+      ${f.etapes.map(e => html`<h3 class="titre-section">${e.nom}${e.obligatoire ? '' : ' (facultatif)'}</h3>
+        <div class="choix-formule">${e.articles.map(aid => html`<button class="puce ${choix[e.id] === aid ? 'actif' : ''}" data-e="${e.id}" data-art="${aid}">${nomArt(aid)}</button>`)}
+          ${e.obligatoire ? '' : html`<button class="puce ${!choix[e.id] ? 'actif' : ''}" data-e="${e.id}" data-art="">Sans</button>`}</div>`)}
+      <p class="muted small">Le prix de la formule est réparti sur les plats choisis ; chaque plat part en cuisine avec sa suite.</p>
+      <div class="actions"><button class="btn" data-fermer>Annuler</button><button class="btn primary" data-ok ${brut(f.etapes.every(e => !e.obligatoire || choix[e.id]) ? '' : 'disabled')}>Ajouter la formule</button></div>`;
+  };
+  dessiner();
+  m.addEventListener('click', async e => {
+    const b = e.target.closest('[data-e]');
+    if (b) { if (b.dataset.art) choix[b.dataset.e] = b.dataset.art; else delete choix[b.dataset.e]; return dessiner(); }
+    if (!e.target.closest('[data-ok]')) return;
+    try {
+      await vider();
+      const c = await appel('caisse_ajouter_formule', { p_commande: S.cmd.id, p_formule: f.id,
+        p_choix: Object.entries(choix).map(([etape, article]) => ({ etape, article, place: S.place || 0 })) });
+      m.fermer(); S.version++; majCommande(c); toast(`${f.nom} ajoutée`);
+    } catch (err) { toast(err.message, 'err'); }
+  });
+}
+
+// ------------------------------------------------------------------ Allergies de la table (en tête des bons cuisine et bar)
+function allergenesTable() {
+  const c = S.cmd; if (!c) return;
+  const choisis = new Set(c.allergies || []);
+  const m = modale(html`<h2>Allergies · ${titreCmd(c)}</h2>
+    <p class="muted">Touche les allergies annoncées par les clients : elles s'affichent en rouge en tête de chaque bon, en cuisine et au bar.</p>
+    <div class="grille-allergenes">${Object.entries(ALLERGENES).map(([k, v]) => html`<button class="puce ${choisis.has(k) ? 'actif danger' : ''}" data-k="${k}">${v}</button>`)}</div>
+    <label>Précision (place, plat, intolérance…)<input name="note" maxlength="120" value="${c.allergies_note || ''}" placeholder="Ex. : P2, allergie sévère ; P3 sans lactose"></label>
+    <div class="actions"><button class="btn" data-fermer>Annuler</button><button class="btn primary" data-ok>Enregistrer</button></div>`);
+  m.addEventListener('click', async e => {
+    const b = e.target.closest('[data-k]');
+    if (b) { choisis.has(b.dataset.k) ? choisis.delete(b.dataset.k) : choisis.add(b.dataset.k); b.classList.toggle('actif'); b.classList.toggle('danger'); return; }
+    if (!e.target.closest('[data-ok]')) return;
+    try {
+      const r = await appel('caisse_commande_allergies', { p_commande: c.id, p_liste: [...choisis], p_note: m.querySelector('[name=note]').value });
+      m.fermer(); majCommande(r); toast(choisis.size || r.allergies_note ? 'Allergies notées : elles sont sur les bons' : 'Allergies retirées');
+    } catch (err) { toast(err.message, 'err'); }
+  });
+}
+
+// ------------------------------------------------------------------ Réservations (carnet du jour, clients des Fidèles)
+const isoJour = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const STATUTS_RESA = { prevue: 'Prévue', arrivee: 'Installée', annulee: 'Annulée', absent: 'Absent' };
+async function ecranReservations(jour = isoJour(new Date())) {
+  let liste = [];
+  try { liste = await appel('caisse_reservations_liste', { p_debut: jour, p_fin: jour }) || []; }
+  catch (e) { return toast(/caisse_reservations_liste/.test(e.message) ? 'Réservations : mise à jour de la base à faire (caisse_v28.sql).' : e.message, 'err'); }
+  const d = new Date(jour + 'T12:00:00');
+  const couverts = liste.filter(r => r.statut !== 'annulee' && r.statut !== 'absent').reduce((t, r) => t + r.couverts, 0);
+  const m = modale(html`<div class="resa-tete"><button class="rond" data-j="-1" aria-label="Jour précédent">‹</button>
+      <div><h2>Réservations</h2><small class="muted">${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} · ${couverts} couvert${couverts > 1 ? 's' : ''}</small></div>
+      <button class="rond" data-j="1" aria-label="Jour suivant">›</button></div>
+    <div class="liste-resa">${liste.length ? liste.map(r => html`<div class="resa ${r.statut}">
+        <div class="h">${r.heure}</div>
+        <div class="q"><b>${r.nom}</b> · ${r.couverts} pers.${r.table ? ' · T' + r.table : ''}${r.fidele ? html` <span class="puce mini">⭐ ${r.client_prenom || 'Fidèle'}</span>` : ''}
+          ${r.allergies?.length || r.allergies_note ? html`<small class="alerte-txt">⚠️ ${[...(r.allergies || []).map(a => ALLERGENES[a] || a), r.allergies_note].filter(Boolean).join(', ')}</small>` : ''}
+          ${r.notes ? html`<small>${r.notes}</small>` : ''}${r.telephone ? html`<small>${r.telephone}</small>` : ''}</div>
+        <div class="b">${r.statut === 'prevue' ? html`<button class="btn primary petit" data-installer="${r.id}">Installer</button><button class="btn petit" data-modifier="${r.id}">Modifier</button>`
+          : html`<span class="etat-resa">${STATUTS_RESA[r.statut]}</span>`}</div></div>`) : brut('<p class="muted">Aucune réservation ce jour-là.</p>')}</div>
+    <div class="actions"><button class="btn" data-fermer>Fermer</button><button class="btn primary" data-nouvelle>＋ Nouvelle réservation</button></div>`, { large: true });
+  m.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.j) { m.fermer(); const n = new Date(d); n.setDate(n.getDate() + Number(b.dataset.j)); return ecranReservations(isoJour(n)); }
+    if (b.dataset.nouvelle != null) { m.fermer(); return formulaireResa({ jour }); }
+    if (b.dataset.modifier) { m.fermer(); return formulaireResa(liste.find(r => r.id === b.dataset.modifier)); }
+    if (b.dataset.installer) { m.fermer(); return installerResa(b.dataset.installer); }
+  });
+}
+function formulaireResa(r = {}) {
+  const sel = new Set(r.allergies || []);
+  let fidele = r.fidele ? { jeton: r.client_jeton, prenom: r.client_prenom } : null;
+  const tables = [...S.init.tables].sort(triNum);
+  const m = modale(html`<h2>${r.id ? 'Modifier la réservation' : 'Nouvelle réservation'}</h2>
+    <form class="form-resa">
+      <div class="deux"><label>Jour<input type="date" name="jour" required value="${r.jour || isoJour(new Date())}"></label><label>Heure<input type="time" name="heure" required value="${r.heure || '20:00'}"></label></div>
+      <label>Nom<input name="nom" maxlength="60" required value="${r.nom || ''}" autocomplete="off"></label>
+      <div class="deux"><label>Téléphone<input name="telephone" type="tel" maxlength="20" value="${r.telephone || ''}"></label><label>Personnes<input name="couverts" type="number" min="1" max="99" required value="${r.couverts || 2}"></label></div>
+      <div class="fidele-resa"><button type="button" class="btn petit" data-chercher>⭐ Chercher dans Les Fidèles</button><span class="fid-choisi">${fidele ? 'Fidèle : ' + (fidele.prenom || '') : ''}</span></div>
+      <div class="resultats-fideles"></div>
+      <label>Table<select name="table_id"><option value="">À choisir à l'arrivée</option>${tables.map(t => html`<option value="${t.id}" ${brut(t.id === r.table_id ? 'selected' : '')}>Table ${t.nom} (${t.places} pl.)</option>`)}</select></label>
+      <label>Notes (occasion, placement…)<input name="notes" maxlength="300" value="${r.notes || ''}" placeholder="Ex. : anniversaire, près de la fenêtre, chaise bébé"></label>
+      <p class="titre-section">Allergies annoncées <small class="muted">(effacées 2 jours après le repas)</small></p>
+      <div class="grille-allergenes">${Object.entries(ALLERGENES).map(([k, v]) => html`<button type="button" class="puce ${sel.has(k) ? 'actif danger' : ''}" data-k="${k}">${v}</button>`)}</div>
+      <label>Précision allergies<input name="allergies_note" maxlength="120" value="${r.allergies_note || ''}"></label>
+      <p class="small muted">Nom et téléphone servent seulement à gérer la réservation ; ils sont effacés au bout d'un an.</p>
+      <div class="actions">${r.id ? html`<button type="button" class="btn danger" data-statut="annulee">Annuler la résa</button><button type="button" class="btn" data-statut="absent">Pas venus</button>` : ''}
+        <span class="espace"></span><button type="button" class="btn" data-fermer>Fermer</button><button class="btn primary">Enregistrer</button></div>
+    </form>`, { large: true });
+  const f = m.querySelector('form');
+  m.addEventListener('click', async e => {
+    const k = e.target.closest('[data-k]');
+    if (k) { sel.has(k.dataset.k) ? sel.delete(k.dataset.k) : sel.add(k.dataset.k); k.classList.toggle('actif'); k.classList.toggle('danger'); return; }
+    if (e.target.closest('[data-chercher]')) {
+      const q = (f.telephone.value.replace(/\D/g, '').length >= 6 ? f.telephone.value : f.nom.value).trim();
+      const zone = m.querySelector('.resultats-fideles');
+      if (q.length < 3) return toast('Tape au moins 3 lettres du nom, ou le téléphone.', 'err');
+      zone.innerHTML = '<div class="spinner"></div>';
+      try {
+        const l = await appel('caisse_fidele_chercher', { p_texte: q });
+        zone.innerHTML = html`${(l || []).length ? l.map(x => html`<button type="button" class="puce" data-fid="${x.jeton}" data-prenom="${x.prenom}" data-nom="${x.nom}">⭐ ${x.prenom} ${x.nom}${x.tel_fin ? ' · …' + x.tel_fin : ''}${x.statut ? ' · ' + x.statut : ''}</button>`) : brut('<p class="muted small">Aucun client des Fidèles trouvé.</p>')}`;
+      } catch (err) { zone.innerHTML = ''; toast(err.message.replace(/^FIDELITE: /, ''), 'err'); }
+      return;
+    }
+    const fid = e.target.closest('[data-fid]');
+    if (fid) {
+      fidele = { jeton: fid.dataset.fid, prenom: fid.dataset.prenom };
+      if (!f.nom.value.trim()) f.nom.value = (fid.dataset.prenom + ' ' + fid.dataset.nom).trim();
+      m.querySelector('.fid-choisi').textContent = 'Fidèle : ' + fidele.prenom;
+      m.querySelector('.resultats-fideles').innerHTML = '';
+      try {
+        const fc = await appel('caisse_fidele_fiche', { p_jeton: fidele.jeton });
+        m.querySelector('.resultats-fideles').innerHTML = html`<div class="fiche-resa"><b>${fc.prenom} · ${fc.statut || ''}</b><small>${fc.points ?? 0} points${fc.visites_resa ? ' · ' + fc.visites_resa + ' visite(s) réservée(s)' : ''}${fc.abonnement?.actif ? ' · abonné café' : ''}</small>
+          ${(fc.notes_resa || []).map(n => html`<small>${new Date(n.jour + 'T12:00:00').toLocaleDateString('fr-FR')} : ${n.notes}</small>`)}</div>`;
+      } catch { /* fiche indisponible : la réservation reste possible */ }
+      return;
+    }
+    const st = e.target.closest('[data-statut]');
+    if (st && r.id) {
+      try { await appel('caisse_reservation_statut', { p_resa: r.id, p_statut: st.dataset.statut }); m.fermer(); chargerResas().then(rendre); ecranReservations(r.jour); }
+      catch (err) { toast(err.message, 'err'); }
+    }
+  });
+  f.onsubmit = async e => {
+    e.preventDefault();
+    try {
+      await appel('caisse_reservation_enregistrer', { p_resa: { id: r.id || null, jour: f.jour.value, heure: f.heure.value, nom: f.nom.value.trim(), telephone: f.telephone.value.trim(),
+        couverts: Number(f.couverts.value), table_id: f.table_id.value || null, notes: f.notes.value.trim(), allergies: [...sel], allergies_note: f.allergies_note.value.trim(),
+        client_jeton: fidele?.jeton || null, client_prenom: fidele?.prenom || null } });
+      m.fermer(); toast('Réservation enregistrée'); chargerResas().then(rendre); ecranReservations(f.jour.value);
+    } catch (err) { toast(err.message, 'err'); }
+  };
+}
+async function installerResa(id) {
+  if (!exigerService()) return;
+  const r = S.resas.find(x => x.id === id) || (await appel('caisse_reservations_liste', { p_debut: isoJour(new Date()), p_fin: isoJour(new Date()) }).catch(() => [])).find(x => x.id === id);
+  let table = r?.table_id || null;
+  if (r && !table && S.init.tables.length) {
+    const libres = S.init.tables.filter(t => !S.commandes.some(c => c.table_id === t.id)).sort(triNum);
+    table = await new Promise(resolve => {
+      const m = modale(html`<h2>Installer ${r.nom} (${r.couverts} pers.)</h2><p class="muted">Quelle table ?</p>
+        <div class="choix-formule">${libres.map(t => html`<button class="puce" data-t="${t.id}">T${t.nom} · ${t.places} pl.</button>`)}<button class="puce" data-t="">Sans table</button></div>
+        <div class="actions"><button class="btn" data-fermer>Annuler</button></div>`, { onClose: () => resolve(undefined) });
+      m.addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { resolve(b.dataset.t || null); m.closest('.modale-fond').remove(); } });
+    });
+    if (table === undefined) return;
+  }
+  try {
+    const c = await appel('caisse_reservation_installer', { p_resa: id, p_table: table });
+    chargerResas(); afficherCommande(c);
+    toast(`${r?.nom || 'Réservation'} installée${texteAllergies(c) ? ' · ⚠️ allergies notées' : ''}`);
+  } catch (e) { toast(e.message, 'err'); }
+}
+const resaDeTable = t => S.resas.find(r => r.statut === 'prevue' && r.table_id === t.id);
 
 // ------------------------------------------------------------------ Ticket (colonne droite sur tablette, écran dédié sur téléphone)
 function lignesAffichees(c) {
@@ -766,7 +975,8 @@ function ligneTicket(l) {
   const statut = l.type === 'attente' ? '<i class="st attente" title="Pas encore enregistré">…</i>'
     : l.envoye ? `<i class="st envoye" title="Envoyé">${l.reclame || Number(l.suite) <= 1 ? '✓' : '⏸'}</i>` : '<i class="st"></i>';
   return html`<div class="ligne2 ${l.type === 'attente' ? 'attente' : ''} ${l.envoye ? 'envoyee' : ''}" data-type="${l.type}" ${ref}>
-    <div class="stepper-mp"><button data-a="qte-moins" data-type="${l.type}" ${ref} aria-label="Retirer un">${icone('moins')}</button><b>${l.quantite}</b><button data-a="qte-plus" data-type="${l.type}" ${ref} aria-label="Ajouter un">${icone('plus')}</button></div>
+    ${l.formule ? html`<div class="stepper-mp formule" title="Plat d'une formule : touche le plat pour l'annuler"><b>F</b></div>`
+      : html`<div class="stepper-mp"><button data-a="qte-moins" data-type="${l.type}" ${ref} aria-label="Retirer un">${icone('moins')}</button><b>${l.quantite}</b><button data-a="qte-plus" data-type="${l.type}" ${ref} aria-label="Ajouter un">${icone('plus')}</button></div>`}
     <button class="lib" data-a="${l.type}" ${ref}><span>${details}${l.libelle}</span>${infos.map(x => brut(`<small>• ${x}</small>`))}${brut(remise)}</button>
     <span class="m">${eur(l.montant)}</span>${brut(statut)}
   </div>`;
@@ -832,6 +1042,7 @@ function colonneTicket(c) {
   return html`<aside class="col-ticket mp-carte">
     <button class="tk-tete" data-a="infos-cmd">${icone('table')}<span><b>${titreCmd(c)}</b><small>${sousTitreCmd(c)} · ${minutes(c.ouverte_le)}</small></span><i class="etat ${et.cls}">${et.txt}</i></button>
     ${c.client ? html`<button class="puce client" data-a="client">${icone('etoile')} ${c.client}</button>` : ''}
+    ${texteAllergies(c) ? html`<button class="bandeau-allergies" data-a="allergenes">⚠️ Allergies : ${texteAllergies(c)}</button>` : ''}
     ${brut(barrePlaces(c))}
     <div class="lignes2">${brut(blocLignes(c))}</div>
     <div class="tk-ajout-ligne"><button class="tk-ajouter" data-a="ajouter-article">${icone('plus')}<span>Ajouter un article</span></button>
@@ -1045,6 +1256,8 @@ async function ouvrirTable(t) {
   const existante = S.commandes.find(c => c.table_id === t.id);
   if (existante) return afficherCommande(existante);
   if (!exigerService()) return;
+  const resa = resaDeTable(t);
+  if (resa && await confirmer(`Réservation ${resa.nom} à ${resa.heure} (${resa.couverts} pers.) sur cette table : les installer maintenant ?`, { ok: 'Installer la réservation' })) return installerResa(resa.id);
   const couverts = await choisirCouverts(t.places, `Table ${t.nom}`);
   if (couverts == null) return;
   try { afficherCommande(await appel('caisse_commande_ouvrir', { p_table: t.id, p_libelle: '', p_couverts: couverts })); }
@@ -1094,7 +1307,7 @@ function ajouterArticle(id) {
   const suite = suiteDe(a);
   const deja = S.attente.find(x => x.article === id && !x.note && !x.options?.length && x.suite === suite && x.place === S.place);
   if (deja) deja.quantite++;
-  else S.attente.push({ article: id, nom: a.nom, prix: Number(a.prix), destination: a.destination, quantite: 1, note: '', suite, place: S.place || 0, options: [] });
+  else S.attente.push({ article: id, nom: a.nom, prix: prixVente(a), destination: a.destination, quantite: 1, note: '', suite, place: S.place || 0, options: [] });
   if (navigator.vibrate) navigator.vibrate(10);
   rendre();
   retourVisuel(id);
@@ -1435,7 +1648,8 @@ async function fermetureCaisse() {
   const num = v => Number(String(v ?? '').replace(',', '.').replace(/[^\d.]/g, '')) || 0;
   const especesComptees = () => F.modeTotal ? num(F.totalDirect) : VALEURS_ESPECES.reduce((t, v) => t + Number(v) * (F.billets[v] || 0), 0);
   const regl = m => Number(tot.reglements?.[m] || 0);
-  const theo = m => m === 'especes' ? arrondi(num(F.fond) + regl('especes') - num(F.sorties)) : regl(m);
+  const PB = prep.pourboires || { cb: 0, rendus_especes: 0 };   // pourboires par carte (caisse_v28.sql) : dans le terminal, sortis du tiroir
+  const theo = m => m === 'especes' ? arrondi(num(F.fond) + regl('especes') - num(F.sorties) - Number(PB.rendus_especes || 0)) : m === 'cb' ? arrondi(regl('cb') + Number(PB.cb || 0)) : regl(m);
   const compte = m => m === 'especes' ? arrondi(especesComptees()) : (F.compte[m] === '' ? regl(m) : num(F.compte[m]));
   const modesUtiles = ['cb', 'titre_resto', 'cheque', 'autre'].filter(m => regl(m) || F.compte[m] !== '' || m !== 'autre');
   const fond = document.createElement('div'); fond.className = 'enc3-fond ferm-fond'; document.body.appendChild(fond);
@@ -1460,6 +1674,7 @@ async function fermetureCaisse() {
       <div class="ferm-ligne"><label>Fond de caisse du matin<input data-champ="fond" inputmode="decimal" value="${F.fond}"></label>
         <label>Sorties d'espèces (achats, avances…)<input data-champ="sorties" inputmode="decimal" placeholder="0" value="${F.sorties}"></label>
         <label>Pour quoi ?<input data-champ="sortiesLib" maxlength="60" placeholder="ex. pain, glaçons" value="${F.sortiesLib}"></label></div>
+      ${Number(PB.cb) ? html`<p class="ferm-ok">💶 Pourboires par carte aujourd'hui : <b>${eur(PB.cb)}</b>${Number(PB.rendus_especes) ? html` (rendus en espèces : ${eur(PB.rendus_especes)}, déjà déduits du tiroir)` : ''}. Ils sont aussi dans le total du terminal de carte.</p>` : ''}
       <div class="segment ferm-mode"><button class="${F.modeTotal ? '' : 'actif'}" data-f="mode-billets">Je compte billet par billet</button><button class="${F.modeTotal ? 'actif' : ''}" data-f="mode-total">Je tape le total</button></div>
       ${F.modeTotal ? html`<label class="ferm-total">Total des espèces dans le tiroir<input data-champ="totalDirect" inputmode="decimal" value="${F.totalDirect}" placeholder="0,00"></label>`
         : html`<div class="billets-grille">${VALEURS_ESPECES.map(v => html`<div class="billet ${Number(v) >= 5 ? 'papier' : 'piece'}">
@@ -1958,6 +2173,7 @@ function menuPlus() {
       <button data-x="addition" ${brut(c.lignes.length ? '' : 'disabled')}>${icone('imprimer')} Imprimer l'addition</button>
       <button data-x="encaisser" ${brut(c.lignes.length && peut('encaisser') ? '' : 'disabled')}>${icone('carte')} Encaisser</button>` : ''}
     <button data-x="client">${icone('etoile')} ${c.client ? 'Client : ' + c.client : 'Carte fidélité / nouveau fidèle'}</button>
+    <button data-x="allergenes">⚠️ Allergènes de la table${texteAllergies(c) ? ' : ' + texteAllergies(c) : ''}</button>
     <button data-x="payer-articles" ${brut(c.lignes.length ? '' : 'disabled')}>💳 Payer une partie (par articles)</button>
     ${avecPlaces() ? html`<button data-x="payer-place" ${brut(c.lignes.some(l => l.place) ? '' : 'disabled')}>🪑 Payer par place</button>` : ''}
     <button data-x="addition-separee" ${brut(c.lignes.length ? '' : 'disabled')}>🧾 Imprimer une addition séparée</button>
@@ -1980,6 +2196,7 @@ function menuPlus() {
     if (b.dataset.x === 'addition') addition();
     if (b.dataset.x === 'encaisser') encaisser();
     if (b.dataset.x === 'client') ouvrirClient();
+    if (b.dataset.x === 'allergenes') allergenesTable();
     if (b.dataset.x === 'abandonner') {
       if (!(await confirmer('Supprimer cette commande vide ?', { ok: 'Supprimer', danger: true }))) return;
       try { await appel('caisse_commande_abandonner', { p_commande: c.id }); S.cmd = null; S.vue = 'salle'; rafraichir(); } catch (err) { toast(err.message, 'err'); }
@@ -2161,7 +2378,7 @@ const nomPoste = code => S.postes.find(p => p.code === code)?.nom || code;
 async function imprimerBons(bons, base) {
   const erreurs = [];
   for (const [dest, lignes] of Object.entries(bons || {})) {
-    const doc = docBon(dest, { ...base, lignes, poste: nomPoste(dest) });
+    const doc = docBon(dest, { allergies: texteAllergies(S.cmd), ...base, lignes, poste: nomPoste(dest) });
     const res = await imprimer(dest, doc, imprimantes());
     if (!res.ok && !res.absente) erreurs.push({ dest, doc, message: res.message });
   }
@@ -2232,7 +2449,7 @@ async function encaisser(preselection = null, depart = {}) {
   try { await vider(); } catch { return; }
   if (!S.cmd?.lignes.length) return toast('Rien à encaisser.', 'err');
   const cmdId = S.cmd.id;
-  const E = { sel: {}, regs: [], saisie: '', choix: depart.choix || 'reste', parts: depart.parts || 2, occupe: false, articles: false };
+  const E = { sel: {}, regs: [], saisie: '', choix: depart.choix || 'reste', parts: depart.parts || 2, occupe: false, articles: false, pourboire: 0 };
   for (const x of preselection || []) E.sel[x.id] = x.quantite;
   const faits = (S.reglesCmd[cmdId] ||= []);
   const fond = document.createElement('div');
@@ -2275,7 +2492,7 @@ async function encaisser(preselection = null, depart = {}) {
           <div><span>Déjà réglé</span><b>${eur(Number(c().regle || 0) + paye())}</b></div>
           <div class="reste"><span>Reste à payer</span><b>${eur(Math.max(0, Number(c().total) - paye()))}</b></div>
         </div>
-        ${E.regs.length ? html`<div class="enc-regs">${E.regs.map((x, i) => html`<div class="reg"><span>${ICONES_MODES[x.mode]} ${MODES[x.mode]}</span><strong>${eur(x.montant)}</strong><button class="lien" data-suppr="${i}">retirer</button></div>`)}</div>` : ''}
+        ${E.regs.length ? html`<div class="enc-regs">${E.regs.map((x, i) => html`<div class="reg"><span>${ICONES_MODES[x.mode]} ${MODES[x.mode]}</span><strong>${eur(x.montant)}</strong><button class="lien" data-suppr="${i}">retirer</button></div>`)}${E.pourboire ? html`<div class="reg pourboire"><span>💶 Pourboire (carte)</span><strong>${eur(E.pourboire)}</strong><button class="lien" data-x="sans-pourboire">retirer</button></div>` : ''}</div>` : ''}
         ${solde ? '' : html`
         <div class="segment large" role="tablist">
           <button class="${E.choix === 'reste' && !E.articles ? 'actif' : ''}" data-choix="reste">${ts && E.regs.length ? 'Le reste' : 'Tout'}</button>
@@ -2345,7 +2562,7 @@ async function encaisser(preselection = null, depart = {}) {
             : brut('<p class="muted e3-vide">Touche les articles à gauche pour les mettre sur cette note,<br>ou choisis directement un moyen de paiement pour régler toute la table.</p>')}</div>
           <div class="e3-pied fort"><span>Total de la note partielle</span><b>${eur(ts)}</b></div>
           <div class="e3-paiement">
-            ${E.regs.length ? html`<div class="enc-regs">${E.regs.map((x, i) => html`<div class="reg"><span>${ICONES_MODES[x.mode]} ${MODES[x.mode]}</span><strong>${eur(x.montant)}</strong><button class="lien" data-suppr="${i}">retirer</button></div>`)}</div>` : ''}
+            ${E.regs.length ? html`<div class="enc-regs">${E.regs.map((x, i) => html`<div class="reg"><span>${ICONES_MODES[x.mode]} ${MODES[x.mode]}</span><strong>${eur(x.montant)}</strong><button class="lien" data-suppr="${i}">retirer</button></div>`)}${E.pourboire ? html`<div class="reg pourboire"><span>💶 Pourboire (carte)</span><strong>${eur(E.pourboire)}</strong><button class="lien" data-x="sans-pourboire">retirer</button></div>` : ''}</div>` : ''}
             ${ts > 0 && r <= 0 ? html`<div class="solde-ok"><p>${r < 0 ? html`À rendre : <b class="rendu">${eur(-r)}</b>` : 'Note partielle soldée.'}</p>
                 <button class="btn primary grand" data-x="valider">Valider l'encaissement · ${eur(ts)}</button></div>`
               : html`<div class="suggestions compactes">
@@ -2384,13 +2601,26 @@ async function encaisser(preselection = null, depart = {}) {
     if (E.choix === 'part' || E.choix === 'reste') montant = aPayer();
     montant = arrondi(montant);
     if (!(montant > 0)) { E.sel = avant; return toast('Indique un montant.', 'err'); }
-    if (mode !== 'especes' && montant > reste() + 0.001) { E.sel = avant; return toast('Seules les espèces peuvent dépasser le montant dû.', 'err'); }
+    let pourboire = 0;
+    if (mode !== 'especes' && montant > reste() + 0.001) {
+      // Carte : ce qui dépasse la note est un pourboire (hors chiffre d'affaires), rendu en espèces au serveur
+      if (mode === 'cb' && S.pb) {
+        const pb = arrondi(montant - reste());
+        const ok = await confirmer(`Le client paie ${eur(pb)} de plus par carte. C'est un pourboire pour ${c().serveur || 'l\'équipe'} ?${S.pb.rendre_especes !== false ? ` Les ${eur(pb)} lui sont rendus en espèces depuis le tiroir.` : ''}`, { ok: 'Oui, c\'est un pourboire' });
+        if (!ok) { E.sel = avant; return; }
+        pourboire = pb; montant = reste();
+      } else { E.sel = avant; return toast('Seules les espèces peuvent dépasser le montant dû.', 'err'); }
+    } else if (mode === 'cb' && S.pb?.proposer && !E.pourboire) {
+      pourboire = await proposerPourboire(montant);
+      if (pourboire == null) { E.sel = avant; return; }
+    }
     // Terminal de paiement connecté (plus tard) : on attend son accord ; aujourd'hui, saisie manuelle sur le TPE
     E.occupe = true; dessiner();
-    const t = await payerAuTerminal({ montant, mode, reference: cmdId });
+    if (pourboire) toast(`À taper sur le terminal : ${eur(arrondi(montant + pourboire))} (dont ${eur(pourboire)} de pourboire)`);
+    const t = await payerAuTerminal({ montant: arrondi(montant + pourboire), mode, reference: cmdId });
     E.occupe = false;
     if (!t.ok) { toast(t.message, 'err'); return dessiner(); }
-    E.regs.push({ mode, montant }); E.saisie = ''; if (E.choix === 'libre') E.choix = 'reste';
+    E.regs.push({ mode, montant }); E.pourboire = arrondi(E.pourboire + pourboire); E.saisie = ''; if (E.choix === 'libre') E.choix = 'reste';
     E.articles = false;
     if (navigator.vibrate) navigator.vibrate(12);
     dessiner();
@@ -2402,8 +2632,16 @@ async function encaisser(preselection = null, depart = {}) {
     const fusion = Object.values(E.regs.reduce((acc, r) => { (acc[r.mode] ||= { mode: r.mode, montant: 0 }).montant = arrondi(acc[r.mode].montant + r.montant); return acc; }, {}));
     const client = c().client, couverts = Number(c().couverts) || 0;
     try {
-      const r = await appel('caisse_encaisser_lignes', { p_commande: cmdId, p_reglements: fusion,
-        p_lignes: toutPris() ? null : selection().map(({ id, quantite }) => ({ id, quantite })) });
+      const pLignes = toutPris() ? null : selection().map(({ id, quantite }) => ({ id, quantite }));
+      const r = E.pourboire > 0
+        ? await appel('caisse_encaisser_pourboire', { p_commande: cmdId, p_reglements: fusion, p_lignes: pLignes, p_pourboire: E.pourboire })
+        : await appel('caisse_encaisser_lignes', { p_commande: cmdId, p_reglements: fusion, p_lignes: pLignes });
+      if (Number(r.pourboire_especes) > 0) {
+        ouvrirTiroir(imprimantes()).catch(() => {});
+        await new Promise(ok => { const m = modale(html`<p class="question">💶 Pourboire : donne <b>${eur(r.pourboire_especes)}</b> en espèces à ${c().serveur || 'l\'équipe'}, pris dans le tiroir.</p>
+          <div class="actions"><button class="btn primary" data-fermer>C'est fait</button></div>`, { onClose: ok }); });
+      }
+      E.pourboire = 0;
       const fait = { ticket: r.ticket, imprime: false };
       faits.push(fait);
       E.sel = {}; E.regs = []; E.saisie = ''; E.choix = 'reste'; E.occupe = false;
@@ -2426,6 +2664,7 @@ async function encaisser(preselection = null, depart = {}) {
     }
     if (d.x === 'client') return ouvrirClient();
     if (d.x === 'articles') { E.articles = !E.articles; return dessiner(); }
+    if (d.x === 'sans-pourboire') { E.pourboire = 0; return dessiner(); }
     if (d.x === 'autre-mode') {
       const mode = await new Promise(resolve => {
         const m = modale(html`<h2>Autre moyen de paiement</h2><div class="menu-actions">${Object.entries(MODES).filter(([k]) => !['especes', 'cb', 'titre_resto'].includes(k)).map(([k, v]) => html`<button data-mode="${k}">${ICONES_MODES[k]} ${v}</button>`)}</div>
@@ -2473,6 +2712,26 @@ async function encaisser(preselection = null, depart = {}) {
 }
 
 // Nombre de parts pour diviser un article (ex. une bouteille partagée)
+// Proposition de pourboire au paiement par carte (Réglages › Pourboires de l'espace gérant)
+function proposerPourboire(montant) {
+  const taux = (S.pb?.taux || [5, 10, 15]).filter(x => Number(x) > 0);
+  return new Promise(resolve => {
+    const m = modale(html`<h2>Un pourboire ?</h2><p class="muted">Paiement par carte de ${eur(montant)}. Le pourboire est pour ${S.cmd?.serveur || 'l\'équipe'}, hors chiffre d'affaires.</p>
+      <div class="choix-formule"><button class="puce" data-pb="0">Sans pourboire</button>${taux.map(t => html`<button class="puce" data-pb="${arrondi(montant * t / 100)}">${t} % · ${eur(arrondi(montant * t / 100))}</button>`)}<button class="puce" data-pb="libre">Autre montant</button></div>
+      <div class="actions"><button class="btn" data-fermer>Annuler</button></div>`, { onClose: () => resolve(null) });
+    m.addEventListener('click', async e => {
+      const b = e.target.closest('[data-pb]'); if (!b) return;
+      if (b.dataset.pb === 'libre') {
+        m.closest('.modale-fond').remove();
+        const v = await demander('Montant du pourboire (€)', { placeholder: 'ex. 3' });
+        const n = arrondi(Number(String(v || '').replace(',', '.')));
+        return resolve(v == null ? null : n > 0 && n <= 500 ? n : 0);
+      }
+      resolve(Number(b.dataset.pb)); m.closest('.modale-fond').remove();
+    });
+  });
+}
+
 function choisirParts(l) {
   return new Promise(resolve => {
     const m = modale(html`<h2>Diviser l'article</h2><p class="muted">${l.libelle} · ${eur(prixU(l))} l'unité</p>
@@ -3173,6 +3432,10 @@ async function agir(a, b) {
   if (a === 'editeur-carte') editeurCarte();
   if (a === 'stock') ecranStock();
   if (a === 'prets') ecranPrets();
+  if (a === 'formule') choisirFormule(id);
+  if (a === 'allergenes') allergenesTable();
+  if (a === 'reservations') ecranReservations();
+  if (a === 'resa-installer') installerResa(id);
 }
 
 app.addEventListener('input', e => {

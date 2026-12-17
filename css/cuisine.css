@@ -55,3 +55,6 @@ body.kds:not(.sombre) .bon.pret footer .btn.primary { background: #fff; }
 .bon.en-retard .bon-temps b { color: #ffe7a3; }
 .bon.tres-en-retard { box-shadow: 0 0 0 3px var(--err); }
 .bon.tres-en-retard .bon-temps b { color: #fff; background: var(--err); border-radius: 8px; padding: 0 .35rem; }
+
+/* Allergies de la table (caisse v28) */
+.bon-allergies { background: #b3402e; color: #fff; font-weight: 800; padding: .4rem .6rem; font-size: 1.05rem; letter-spacing: .01em; }

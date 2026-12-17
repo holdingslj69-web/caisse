@@ -145,6 +145,7 @@ function carteBon(b) {
       <div class="bon-temps"><b>${min} min</b><small>${hhmm(b.cree_le)}</small></div>
     </header>
     <div class="bon-sous"><span>${p.nom}</span><span>${b.serveur}</span></div>
+    ${b.allergies ? html`<div class="bon-allergies">⚠️ ALLERGIES : ${b.allergies}</div>` : ''}
     ${titre ? html`<div class="bon-type">${titre}${b.info ? ' · ' + b.info : ''}</div>` : ''}
     <ol class="bon-lignes">
       ${suites.map(s => html`${suites.length > 1 || s > 0 ? html`<li class="bon-suite">${nomSuite(s)}${b.type === 'envoi' && b.lignes.some(l => (Number(l.suite) || 0) === s && !l.demarre) ? ' · en attente' : ''}</li>` : ''}

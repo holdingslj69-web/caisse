@@ -185,3 +185,41 @@ body.terminal input { user-select: text; -webkit-user-select: text; }
 .suites.places { padding-top: .4rem; }
 .suite.place.actif { background: #3b6ea8; border-color: #3b6ea8; }
 em.pl { font-style: normal; font-size: .72rem; font-weight: 700; background: #3b6ea8; color: #fff; border-radius: 5px; padding: 1px 5px; margin-right: .35rem; vertical-align: 1px; }
+
+/* ---------- v28 : happy hour, allergies, formules, réservations, pourboires ---------- */
+.bandeau-hh { display: flex; gap: .5rem; align-items: center; background: #f3e8cf; color: #6b5420; border-bottom: 1px solid #c8a45c; padding: .45rem 1rem; font-size: .92rem; }
+.t-prix s { opacity: .55; font-weight: 400; margin-right: .2rem; }
+.t-prix .hh { color: #8a6a22; }
+.tuile.formule .p-photo i { background: #c8a45c; color: #1f2a24; }
+.bandeau-allergies { display: block; width: calc(100% - 1rem); margin: .3rem .5rem; text-align: left; background: #f6e2dc; color: #8f2f20; border: 1.5px solid #b3402e;
+  border-radius: 10px; padding: .45rem .7rem; font: inherit; font-weight: 700; cursor: pointer; }
+.grille-allergenes, .choix-formule { display: flex; flex-wrap: wrap; gap: .4rem; margin: .4rem 0 .8rem; }
+.grille-allergenes .puce.actif.danger, .puce.actif.danger { background: #b3402e; border-color: #b3402e; color: #fff; }
+.choix-formule .puce.actif { background: #1f2a24; border-color: #1f2a24; color: #f5efe4; }
+.resa-tete { display: flex; align-items: center; gap: .8rem; justify-content: space-between; }
+.resa-tete h2 { margin: 0; }
+.liste-resa { display: grid; gap: .45rem; margin: .8rem 0; max-height: 60vh; overflow: auto; }
+.liste-resa .resa { display: grid; grid-template-columns: 3.6rem 1fr auto; gap: .6rem; align-items: center; background: #fffdf8; border: 1px solid #ddd2c0; border-left: 4px solid #c8a45c; border-radius: 12px; padding: .55rem .7rem; }
+.liste-resa .resa.arrivee { border-left-color: #2e7d4f; opacity: .75; }
+.liste-resa .resa.annulee, .liste-resa .resa.absent { border-left-color: #b3402e; opacity: .55; }
+.liste-resa .resa .h { font-family: Georgia, serif; font-size: 1.25rem; }
+.liste-resa .resa small { display: block; color: #5a6660; font-size: .82rem; }
+.liste-resa .resa .b { display: flex; gap: .35rem; flex-wrap: wrap; justify-content: flex-end; }
+.alerte-txt { color: #b3402e !important; font-weight: 700; }
+.etat-resa { font-size: .8rem; font-weight: 700; color: #5a6660; }
+.puce.mini { font-size: .72rem; padding: .05rem .45rem; min-height: 0; }
+.form-resa .deux { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.form-resa .actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.form-resa .espace { flex: 1; }
+.fidele-resa { display: flex; gap: .6rem; align-items: center; margin: .4rem 0; }
+.fid-choisi { font-weight: 700; color: #8a6a22; }
+.resultats-fideles { display: flex; flex-wrap: wrap; gap: .4rem; }
+.fiche-resa { display: grid; gap: .15rem; background: #f3e8cf; border-radius: 10px; padding: .5rem .7rem; width: 100%; }
+.fiche-resa small { color: #5a6660; }
+.resa-t { display: block; font-style: normal; font-size: .68rem; font-weight: 700; color: #8a6a22; background: #f3e8cf; border-radius: 6px; padding: 0 .3rem; margin-top: .15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.reg.pourboire { color: #8a6a22; }
+@media (max-width: 600px) { .form-resa .deux { grid-template-columns: 1fr; } .liste-resa .resa { grid-template-columns: 3rem 1fr; } .liste-resa .resa .b { grid-column: 1 / -1; justify-content: flex-start; } }
+.lt-info.resa-lt b { color: #8a6a22; } .lt-info.resa-lt small { color: #8a6a22; font-weight: 600; }
+.rail-btn.allergies-ok { background: #b3402e !important; color: #fff !important; }
+.tuile.formule .t-stock { position: static; display: block; font-style: normal; font-size: .68rem; margin-top: .2rem; }
+.stepper-mp.formule { justify-content: center; } .stepper-mp.formule b { background: #c8a45c; color: #1f2a24; border-radius: 8px; padding: 0 .45rem; }

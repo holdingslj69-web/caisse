@@ -256,3 +256,11 @@ tr.avoir td { color: var(--f-ko, #b3402e); }
 #res-fichiers { margin-top: 10px; }
 #res-fichiers td { vertical-align: top; }
 #etat-signature { margin-top: 12px; }
+
+/* Formules, happy hour, pourboires (caisse v28) */
+.gestion .cases-jours, .gestion .cases-cats { display: flex; flex-wrap: wrap; gap: .3rem 1rem; margin: .2rem 0 .6rem; }
+.gestion .cases-jours label.check, .gestion .cases-cats label.check { margin: 0; }
+.gestion .etape-formule { border: 1px solid var(--f-ligne, #ddd2c0); border-radius: 12px; padding: .6rem .8rem; margin: .5rem 0; }
+.gestion .titre-ligne { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.gestion .deux { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+@media (max-width: 600px) { .gestion .deux { grid-template-columns: 1fr; } }

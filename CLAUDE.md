@@ -33,6 +33,10 @@ Toujours **répondre en français**, simplement (« un enfant doit pouvoir l'uti
   publique `supabase/fideles/points-ticket` (déployée sans « Verify JWT ») : création de la carte ou e-mail d'une carte existante, crédit unique par `crediter_achat`.
   Avoir → bon annulé et points retirés. Rien n'est écrit dans les tickets fiscaux ; tests `tests/fiscal/20_ticket_client.sql`.
 
+- **Caisse v28** (`supabase/caisse_v28.sql`, tests `tests/fiscal/25_caisse_v28.sql`) : allergies de la table (`caisse_commandes.allergies`, en tête des bons écran et papier) ; **formules** (`caisse_formules`, `caisse_formule_etapes`, prix réparti au prorata des prix carte, TVA de chaque plat, lignes `formule_groupe` à quantité figée) ; **happy hour** (`caisse_happy_hours`, prix appliqué par `caisse_ajouter`, alcool ⇒ sans alcool aussi, art. L3323-1 CSP) ; **pourboires** (`caisse_parametres.pourboires`, `caisse_pourboires` hors CA, `caisse_encaisser_pourboire`, fermeture : CB théorique + pourboires, espèces − pourboires rendus) ; **réservations** (`caisse_reservations`, allergies effacées à J+2, identité à 1 an ; recherche des Fidèles par `caisse_fidele_chercher` → fonction `caisse_chercher` de `supabase/fidelite_pont_caisse_v2.sql`, à exécuter dans le projet fideles-du-seze). Espace gérant : onglets Formules et happy hour, Pourboires.
+- **Prénom du gérant** : `supabase/prenoms_v1.sql` (`prenom_moi`, `prenom_definir`, `nom_affiche_moi`) ; à relancer après `acces_v1.sql`, `macom_v2.sql` ou `hygiene_v1.sql`. Bandeau « Comment t'appelles-tu ? » : `proposerPrenom` de `js/applis.js`.
+- **Hygiène v3** (`supabase/hygiene_v3.sql`, tests `33_hygiene_cuisson.sql`) : refroidissement rapide, remise en température, huiles de friture ; page « clients malades » (TIAC).
+
 ## Organisation du code
 - Vanilla JS (modules ES), sans framework ni étape de construction. `js/caisse.js` (caisse), `js/gestion.js` (espace gérant), `js/cuisine.js`, `js/impression.js`.
 - Brigade : `brigade/` (appli d'origine en un fichier + `connexion.js` qui la branche sur Supabase).

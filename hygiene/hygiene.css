@@ -51,7 +51,7 @@ body.hyg { font-size: 16px; }
 .hyg .alerte-douce ol { margin: .3rem 0 0; padding-left: 1.2rem; display: grid; gap: .3rem; }
 .hyg .tuiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: .7rem; margin: 1rem 0; }
 @media (max-width: 899px) { .hyg .tuile.principale { grid-column: span 2; min-height: 6.5rem; } }
-@media (min-width: 900px) { .hyg .tuiles { grid-template-columns: repeat(5, 1fr); } }
+@media (min-width: 900px) { .hyg .tuiles { grid-template-columns: repeat(3, 1fr); } }
 .hyg .tuile { text-align: left; background: var(--f-carte); border: 1.5px solid var(--f-ligne); border-radius: 16px; padding: 1rem; font: inherit; color: var(--f-vert); cursor: pointer;
   display: grid; gap: .25rem; align-content: start; min-height: 8.5rem; }
 .hyg .tuile:hover, .hyg .tuile:focus-visible { border-color: var(--f-vert); }

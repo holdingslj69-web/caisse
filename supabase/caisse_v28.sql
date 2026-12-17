@@ -51,6 +51,13 @@ begin
     coalesce(caisse_allergies_texte(c.allergies, c.allergies_note), ''));
 end $$;
 
+-- Bon vu par l'écran cuisine : même fonction que caisse_v11.sql, avec les allergies
+create or replace function public.caisse_bon_json(b caisse_bons_poste) returns json language sql stable as $$
+  select json_build_object('id', b.id, 'poste', b.poste, 'type', b.type, 'suite', b.suite, 'table', b.table_nom, 'ancienne_table', b.ancienne_table,
+    'couverts', b.couverts, 'serveur', b.serveur, 'info', b.info, 'lignes', b.lignes, 'statut', b.statut, 'allergies', b.allergies,
+    'cree_le', b.cree_le, 'commence_le', b.commence_le, 'pret_le', b.pret_le, 'servi_le', b.servi_le, 'maj_le', b.maj_le);
+$$;
+
 create or replace function public.caisse_commande_allergies(p_token text, p_op text, p_commande uuid, p_liste text[], p_note text)
 returns json language plpgsql security definer set search_path = public, extensions as $$
 declare x record; c caisse_commandes;
@@ -512,7 +519,7 @@ $$;
 create or replace function public.caisse_resa_json(r caisse_reservations) returns jsonb language sql stable as $$
   select jsonb_build_object('id', r.id, 'jour', r.jour, 'heure', to_char(r.heure, 'HH24:MI'), 'nom', r.nom, 'telephone', r.telephone,
     'couverts', r.couverts, 'table_id', r.table_id, 'table', (select nom from caisse_tables where id = r.table_id), 'notes', r.notes,
-    'allergies', r.allergies, 'allergies_note', r.allergies_note, 'fidele', r.client_jeton is not null, 'client_prenom', r.client_prenom,
+    'allergies', r.allergies, 'allergies_note', r.allergies_note, 'fidele', r.client_jeton is not null, 'client_jeton', r.client_jeton, 'client_prenom', r.client_prenom,
     'statut', r.statut, 'commande_id', r.commande_id, 'source', r.source, 'cree_par', r.cree_par);
 $$;
 
