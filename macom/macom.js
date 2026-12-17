@@ -3,7 +3,7 @@
 // L'IA (légendes, réponses aux avis, idées) passe par le Worker Cloudflare gratuit de Brigade (CONFIG.iaUrl).
 import { CONFIG } from '../js/config.js';
 import { sb, rpc, traduire } from '../js/outils.js';
-import { brancherMenuApplis } from '../js/applis.js';
+import { brancherMenuApplis, proposerPrenom } from '../js/applis.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -112,6 +112,7 @@ async function demarrer() {
   if (moi.role !== 'deposant') brancherMenuApplis('#logo-applis', 'macom');
   await toutCharger();
   allerA(moi.role === 'deposant' ? 'depot' : (location.hash.slice(1) || 'accueil'));
+  if ('prenom' in moi && !moi.prenom) proposerPrenom(null, p => rpc('prenom_definir', { p_prenom: p }));
 }
 
 async function toutCharger() {

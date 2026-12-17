@@ -7,7 +7,7 @@
 // Le choix des chiffres est gardé sur l'appareil (pratique, sans donnée sensible).
 import { CONFIG } from '../js/config.js';
 import { sb, rpc, traduire, eur, esc, isoJour } from '../js/outils.js';
-import { APPLIS, brancherMenuApplis } from '../js/applis.js';
+import { APPLIS, brancherMenuApplis, proposerPrenom } from '../js/applis.js';
 
 const $ = s => document.querySelector(s);
 const pc = x => (x == null || !isFinite(x) ? '—' : (x * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' %');
@@ -83,6 +83,7 @@ async function demarrer() {
   $('#tb-login').hidden = true; $('#tb-tableau').hidden = false; $('#tb-choisir').hidden = false;
   const h = new Date().getHours();
   $('#tb-bonjour').textContent = h >= 18 ? 'Bonsoir' : 'Bonjour';
+  rpc('prenom_moi').then(p => { if (p) $('#tb-bonjour').textContent += ' ' + p; else proposerPrenom(null, x => rpc('prenom_definir', { p_prenom: x })); }).catch(() => {});
   $('#tb-date').textContent = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   dessinerApplis();
   dessiner(true);

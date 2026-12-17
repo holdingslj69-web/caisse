@@ -7,6 +7,7 @@ create schema if not exists extensions;
 create extension if not exists pgcrypto;
 create schema if not exists auth;
 create table if not exists auth.users (id uuid primary key, email text);
+alter table auth.users add column if not exists raw_user_meta_data jsonb;
 create or replace function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
 -- extension http (pont fidélité) : simple imitation, jamais appelée par les tests
 do $$ begin

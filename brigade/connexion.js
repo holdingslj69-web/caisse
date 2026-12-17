@@ -2,7 +2,7 @@
 // Les données de Brigade sont des documents (table brigade_docs, voir supabase/brigade_v1.sql), propres à l'établissement.
 import { CONFIG } from '../js/config.js';
 import { sb, rpc, traduire } from '../js/outils.js';
-import { brancherMenuApplis } from '../js/applis.js';
+import { brancherMenuApplis, proposerPrenom } from '../js/applis.js';
 brancherMenuApplis('#bg-logo', 'brigade');
 
 const $ = s => document.querySelector(s);
@@ -58,6 +58,7 @@ async function demarrer() {
   }
   voile.hidden = true;
   $('#bg-qui').textContent = moi.nom;
+  if ('prenom' in moi && !moi.prenom) proposerPrenom(null, p => rpc('prenom_definir', { p_prenom: p }));
   const sv = services(moi);
   window.__brigadeBrancher(sv);
   relierCaisse(moi, sv.db);

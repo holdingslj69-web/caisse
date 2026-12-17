@@ -4,7 +4,7 @@
 // Le registre ne se modifie pas : une erreur se corrige par une non-conformité ou un nouveau relevé (règle tenue par la base).
 import { CONFIG } from '../js/config.js';
 import { sb, rpc, traduire, esc, toast, modale } from '../js/outils.js';
-import { brancherMenuApplis } from '../js/applis.js';
+import { brancherMenuApplis, proposerPrenom } from '../js/applis.js';
 
 const $ = s => document.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -68,6 +68,7 @@ async function demarrer() {
   brancherMenuApplis('#logo-applis', 'hygiene');
   await toutCharger();
   allerA(location.hash.slice(1) || 'accueil');
+  if (moi.nom === 'Gérant') proposerPrenom(null, p => rpc('prenom_definir', { p_prenom: p }));
 }
 
 async function toutCharger() {
