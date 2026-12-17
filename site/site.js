@@ -105,6 +105,8 @@ if (APERCU) {
     if (!d) racine.innerHTML = `<div class="attente"><div><h1>Bientôt en ligne</h1><p>Notre site se prépare. À très vite !</p></div></div>`;
     else afficher(d);
   } catch (e) {
-    racine.innerHTML = `<div class="attente"><div><h1>Oups</h1><p>${esc(e.message)}</p></div></div>`;
+    racine.innerHTML = /site_public|function/i.test(e.message)
+      ? `<div class="attente"><div><h1>Bientôt en ligne</h1><p>Notre site se prépare. À très vite !</p></div></div>`
+      : `<div class="attente"><div><h1>Oups</h1><p>${esc(e.message)}</p></div></div>`;
   }
 }
