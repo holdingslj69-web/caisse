@@ -1,0 +1,67 @@
+/* Verbatim — comptes rendus de réunion (thème Bistrot) */
+.vb-main { max-width: 860px; margin: 0 auto; padding: 18px 16px 70px; }
+.vb .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.vb .grand-btn { width: 100%; min-height: 62px; font-size: 1.15rem; border-radius: 16px; }
+.vb .note { font-size: .84rem; color: var(--f-gris, #6b6b6b); margin: 10px 0 0; }
+.vb .liste { list-style: none; padding: 0; margin: 18px 0 0; display: grid; gap: 10px; }
+.vb .liste button { width: 100%; text-align: left; background: #fffaf1; border: 1px solid var(--f-ligne, #e2d8c6); border-radius: 14px; padding: 14px 16px; display: grid; gap: 3px; cursor: pointer; font: inherit; color: inherit; }
+.vb .liste button:hover { border-color: var(--f-or, #c8a45c); }
+.vb .liste b { font-family: Georgia, serif; font-size: 1.12rem; }
+.vb .liste small { color: var(--f-gris); font-size: .82rem; }
+.vb .vide { background: #fffaf1; border: 1px solid var(--f-ligne); border-radius: 16px; padding: 20px; margin-top: 18px; }
+.vb .vide ol { margin: 8px 0 0; padding-left: 20px; }
+.vb .recherche { width: 100%; margin-top: 18px; }
+.vb .champs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 0 14px; }
+.vb label { display: grid; gap: 5px; font-weight: 600; font-size: .9rem; margin-bottom: 12px; }
+.vb input:not([type=checkbox]), .vb select, .vb textarea { font: inherit; font-weight: 400; padding: 10px 12px; border: 1px solid var(--f-ligne); border-radius: 10px; background: #fff; width: 100%; }
+.vb .accord { display: block; position: relative; padding: 14px 14px 14px 48px; background: #fff6e0; border: 1px solid #e8c76d; border-radius: 14px; font-weight: 500; }
+.vb .accord input { position: absolute; left: 14px; top: 15px; width: 22px; height: 22px; margin: 0; }
+.vb .accord small { display: block; color: var(--f-gris); font-weight: 400; margin-top: 3px; }
+.vb .enreg { background: #fffaf1; border: 1px solid var(--f-ligne); border-radius: 18px; padding: 14px; margin-top: 6px; }
+.vb .enreg-barre { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.vb .micro { display: inline-flex; align-items: center; gap: 8px; }
+.vb .micro .point { width: 12px; height: 12px; border-radius: 50%; background: currentColor; }
+.vb .micro.on { background: #b3261e; border-color: #b3261e; color: #fff; }
+.vb .micro.on .point { animation: vb-clign 1s infinite; }
+@keyframes vb-clign { 50% { opacity: .25; } }
+.vb .chrono { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 1.1rem; }
+.vb .onde { flex: 1; display: flex; gap: 3px; align-items: center; height: 28px; min-width: 60px; }
+.vb .onde i { flex: 1; max-width: 5px; background: var(--f-or); border-radius: 3px; height: 20%; transition: height .2s; }
+.vb #tr { min-height: 240px; resize: vertical; }
+.vb .direct { color: var(--f-gris); font-style: italic; min-height: 1.4em; font-size: .9rem; margin-top: 6px; }
+.vb .rediger { width: 100%; margin-top: 16px; min-height: 56px; font-size: 1.05rem; }
+.vb .erreur { color: #b3261e; font-weight: 600; margin-top: 10px; }
+.vb .entete-r small { color: var(--f-gris); }
+.vb .entete-r h2 { font-family: Georgia, serif; font-size: clamp(1.7rem, 5vw, 2.4rem); margin: 4px 0; }
+.vb .onglets-r { display: flex; gap: 4px; margin: 16px 0; border-bottom: 2px solid var(--f-ligne); overflow-x: auto; }
+.vb .onglets-r button { background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -2px; padding: 10px 12px; font: inherit; font-weight: 600; color: var(--f-gris); cursor: pointer; flex: none; }
+.vb .onglets-r button[aria-selected=true] { color: var(--f-vert, #1f2a24); border-color: var(--f-or); }
+.vb .resume { font-size: 1.1rem; line-height: 1.55; background: #fffaf1; border-left: 5px solid var(--f-or); border-radius: 0 14px 14px 0; padding: 16px 18px; margin: 0 0 18px; }
+.vb .vb-bloc { margin-bottom: 20px; }
+.vb .vb-bloc h3 { font-family: Georgia, serif; font-size: 1.15rem; margin: 0 0 8px; }
+.vb .vb-bloc ul { margin: 0; padding-left: 20px; }
+.vb .vb-bloc li { margin-bottom: 5px; }
+.vb .actions-l { list-style: none; padding: 0 !important; display: grid; gap: 8px; }
+.vb .actions-l li { display: flex; gap: 10px; align-items: flex-start; background: #fffaf1; border: 1px solid var(--f-ligne); border-radius: 12px; padding: 10px 12px; margin: 0; }
+.vb .actions-l input { width: 22px; height: 22px; flex: none; margin-top: 2px; }
+.vb .actions-l li.fait span { text-decoration: line-through; opacity: .6; }
+.vb .actions-l small { display: block; color: var(--f-gris); }
+.vb .chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 10px; }
+.vb .chiffres div { border-left: 4px solid var(--f-or); background: #fffaf1; border-radius: 0 12px 12px 0; padding: 10px 12px; }
+.vb .chiffres b { display: block; font-family: Georgia, serif; font-size: 1.3rem; }
+.vb .outils { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.vb pre.texte { white-space: pre-wrap; font: inherit; background: #fffaf1; border: 1px solid var(--f-ligne); border-radius: 14px; padding: 16px; margin: 0; }
+.vb .fil { display: grid; gap: 10px; margin-bottom: 12px; }
+.vb .msg { padding: 12px 14px; border-radius: 14px; white-space: pre-wrap; }
+.vb .msg.moi { background: var(--f-vert); color: var(--f-creme); justify-self: end; max-width: 85%; }
+.vb .msg.ia { background: #fffaf1; border: 1px solid var(--f-ligne); }
+.vb .demande { display: flex; gap: 8px; }
+.vb .demande input { flex: 1; }
+.vb .idees { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.vb .idees button { background: #fff; border: 1px solid var(--f-ligne); border-radius: 20px; padding: 8px 14px; font: inherit; font-size: .88rem; cursor: pointer; }
+.vb .attente { display: flex; gap: 12px; align-items: center; padding: 26px 0; font-weight: 600; }
+.vb .bas { margin-top: 28px; border-top: 1px solid var(--f-ligne); padding-top: 16px; }
+@media print {
+  .vb .topbar, .vb .onglets-r, .vb .outils, .vb .bas, .pied-bistrot, #toast { display: none !important; }
+  .vb .vb-main { padding: 0; }
+}

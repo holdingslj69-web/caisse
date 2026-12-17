@@ -12,6 +12,7 @@ export const APPLIS_AIDE = {
   macom: { nom: 'Ma Com\'', lettre: 'M' },
   hygiene: { nom: 'Hygiène', lettre: 'H' },
   site: { nom: 'Mon site internet', lettre: 'W' },
+  verbatim: { nom: 'Verbatim', lettre: 'V' },
   schedule: { nom: 'Schedule et pointeuse', lettre: 'S' },
   fideles: { nom: 'Les Fidèles du Bistrot', lettre: 'F' },
   souci: { nom: 'En cas de souci', lettre: '!' },
@@ -332,6 +333,13 @@ export const FICHES = [
       'Le total par salarié est dans l\'espace gérant › Pourboires (export pour la paie).'] },
 
   // ------------------------------------------------------------------ Site internet et boutique
+  { id: 'verbatim-reunion', appli: 'verbatim', titre: 'Faire le compte rendu d\'un rendez-vous', mots: 'verbatim reunion compte rendu transcription dictee fournisseur comptable entretien resume',
+    etapes: ['Ouvre Verbatim (menu du logo) puis « Nouvelle réunion ». Donne un titre et choisis le modèle (fournisseur, comptable, équipe, entretien…).',
+      'Préviens les personnes présentes et coche la case : c\'est obligatoire.',
+      'Touche « Dicter en direct », ou colle la transcription de l\'app Dictaphone de ton téléphone.',
+      'Touche « Rédiger le compte rendu » : résumé, décisions, actions à cocher, chiffres cités.',
+      'Onglet Questions : demande par exemple « quel prix a été annoncé ? ». Copier, Partager ou Imprimer pour l\'envoyer.'],
+    astuce: 'Tes comptes rendus ne sont visibles que par toi. Relis toujours le résumé : il est rédigé par une IA.' },
   { id: 'site-modifier', appli: 'site', titre: 'Modifier mon site internet', mots: 'site internet web page modifier texte photo couleur police section publier createur',
     etapes: ['Ouvre « Mon site » (menu du logo, ou lien « Espace réservé » en bas du site) et connecte-toi avec le compte du gérant.',
       'À gauche les réglages, à droite l\'aperçu. Touche un bloc dans l\'aperçu pour le modifier.',
