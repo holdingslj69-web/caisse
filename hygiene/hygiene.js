@@ -210,6 +210,7 @@ async function lireBluetooth() {
 
 // ====================================================================== Températures
 function vueTemperatures(el) {
+  const wifi = e => moi.regler && D.v2 && !aSonde(e);
   const eq = equipementsActifs(), rj = relevesDuJour();
   el.innerHTML = `
     <h2>Températures</h2>
@@ -221,7 +222,7 @@ function vueTemperatures(el) {
         return `<div class="ligne-temp" data-id="${e.id}" data-min="${e.min_c}" data-max="${e.max_c}">
           <div><b>${esc(e.nom)}</b><small>entre ${num(e.min_c)} et ${num(e.max_c)} °C${r.length ? ` · aujourd'hui : ${r.map(x => `<span class="${x.conforme ? '' : 'ko'}">${num(x.valeur)} °C à ${heure(x.cree_le)}${x.source === 'sonde' ? ' (sonde)' : ''}</span>`).join(', ')}` : ' · pas encore relevé aujourd\'hui'}</small>${infoSonde(e)}</div>
           <input name="t-${e.id}" inputmode="decimal" placeholder="°C" aria-label="Température ${esc(e.nom)}" autocomplete="off">
-          ${prendre || BT ? `<div class="outils-temp">${prendre ? `<button type="button" class="btn petit" data-prendre="${e.id}">Prendre ${num(e.sonde_derniere_valeur)} °C de la sonde</button>` : ''}${BT ? `<button type="button" class="btn petit" data-bt="${e.id}">Lire une sonde Bluetooth</button>` : ''}</div>` : ''}
+          ${prendre || BT || wifi(e) ? `<div class="outils-temp">${prendre ? `<button type="button" class="btn petit" data-prendre="${e.id}">Prendre ${num(e.sonde_derniere_valeur)} °C de la sonde</button>` : ''}${BT ? `<button type="button" class="btn petit" data-bt="${e.id}">Lire une sonde Bluetooth</button>` : ''}${wifi(e) ? `<button type="button" class="btn petit" data-wifi="${e.id}">Brancher une sonde Wi-Fi</button>` : ''}</div>` : ''}
           <label class="action-temp" hidden>Hors limites : qu'as-tu fait ?<textarea name="a-${e.id}" rows="2" maxlength="500" placeholder="Ex. : porte mal fermée, refermée ; produits contrôlés ; nouveau relevé dans 1 h"></textarea></label>
         </div>`;
       }).join('') : '<p class="vide">Aucun équipement : ajoute-les dans les réglages (⚙︎).</p>'}
@@ -236,6 +237,7 @@ function vueTemperatures(el) {
       const v = lireNombre(i.value), hors = v != null && (v < Number(l.dataset.min) || v > Number(l.dataset.max));
       l.classList.toggle('hors', hors); l.querySelector('.action-temp').hidden = !hors;
     });
+    l.querySelector('[data-wifi]')?.addEventListener('click', () => editerEquipement(D.equipements.find(e => e.id === l.dataset.id)));
     l.querySelector('[data-prendre]')?.addEventListener('click', () => remplir(l, D.equipements.find(e => e.id === l.dataset.id).sonde_derniere_valeur, 'manuel'));
     l.querySelector('[data-bt]')?.addEventListener('click', async ev => {
       const b = ev.currentTarget; b.disabled = true; b.textContent = 'Connexion…';
