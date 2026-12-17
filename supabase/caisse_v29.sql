@@ -6,7 +6,7 @@
 --   · s'il a déjà une note ouverte, on la reprend (jamais deux notes ouvertes pour la même carte).
 -- Rien ne change dans les données fiscales (tickets, clôtures, journal) : l'encaissement reste celui de la caisse.
 -- Étapes suivantes (pas encore faites) : paiement sur le téléphone du client, et « note restée en compte ».
--- 📌 La vente d'alcool à crédit est interdite en débit de boissons : le compte client devra être validé par un juriste avant d'être codé.
+-- Compte client (étape 3) : une note mise en compte porte toujours la mention « Parti sans payer » (impayé constaté, alcool compris).
 
 create unique index if not exists caisse_une_note_par_client on public.caisse_commandes (owner_id, client_jeton)
   where statut = 'ouverte' and client_jeton is not null;
