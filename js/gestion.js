@@ -1432,6 +1432,7 @@ const APPLIS_ACCES = [
   ['brigade', 'Brigade', 'Factures, prix, inventaire'],
   ['carte', 'La Carte', 'Carte des clients, QR code'],
   ['macom', 'Ma Com\'', 'Réseaux sociaux, avis'],
+  ['hygiene', 'Hygiène', 'Températures, nettoyage, traçabilité (toute l\'équipe par défaut)'],
   ['aide_ia', 'Assistant', 'Assistant du mode d\'emploi'],
   ['problemes', 'Problèmes', 'Voir et régler les problèmes signalés'],
 ];

@@ -2,7 +2,7 @@
 -- Accès des salariés aux applis — v1 (ré-exécutable, après les scripts de la caisse, Brigade, La Carte et Ma Com')
 -- Espace gérant › « Accès de l'équipe » : une case à cocher par salarié et par appli.
 -- Sans case modifiée, rien ne change : chacun garde l'accès de son niveau dans Schedule
--- (gérant : tout ; administrateurs et managers : applis de gestion ; salariés : caisse seulement).
+-- (gérant : tout ; administrateurs et managers : applis de gestion ; salariés : caisse et hygiène).
 -- Le gérant propriétaire a toujours tout ; un administrateur ne change pas ses propres accès.
 -- Contrôlé dans la base (pas seulement à l'écran) pour Brigade, La Carte, Ma Com', l'assistant et la caisse.
 -- Les scripts futurs de ces applis doivent utiliser public.acces_appli('<appli>') au lieu de public.peut_gerer().
@@ -11,12 +11,16 @@
 create table if not exists public.acces_applis (
   owner_id uuid not null default public.mon_etablissement() references auth.users(id) on delete cascade,
   employee_id uuid not null references public.employees(id) on delete cascade,
-  appli text not null check (appli in ('caisse', 'gestion', 'brigade', 'carte', 'macom', 'aide_ia', 'problemes')),
+  appli text not null check (appli in ('caisse', 'gestion', 'brigade', 'carte', 'macom', 'aide_ia', 'problemes', 'hygiene')),
   autorise boolean not null,
   maj_le timestamptz not null default now(),
   maj_par uuid default auth.uid(),
   primary key (owner_id, employee_id, appli)
 );
+-- Liste des applis tenue à jour quand on en ajoute une (ex. Hygiène) : la règle est refaite à chaque exécution
+alter table public.acces_applis drop constraint if exists acces_applis_appli_check;
+alter table public.acces_applis add constraint acces_applis_appli_check
+  check (appli in ('caisse', 'gestion', 'brigade', 'carte', 'macom', 'aide_ia', 'problemes', 'hygiene'));
 alter table public.acces_applis enable row level security;
 revoke all on public.acces_applis from anon, authenticated;   -- seulement par les fonctions ci-dessous
 
@@ -26,7 +30,7 @@ language sql immutable as $$
   select case
     when p_niveau = 'proprietaire' then true
     when p_niveau not in ('admin', 'manager', 'employe', 'employee') or p_niveau is null then false
-    when p_appli = 'caisse' then true
+    when p_appli in ('caisse', 'hygiene') then true   -- l'hygiène se remplit par toute l'équipe (cuisine, salle, bar)
     when p_appli in ('gestion', 'brigade', 'carte', 'macom', 'aide_ia', 'problemes') then p_niveau in ('admin', 'manager')
     else false end;
 $$;
@@ -62,7 +66,7 @@ begin
       'poste', coalesce(e.role, ''),
       'acces', (select json_object_agg(x.appli, json_build_object('ok', public.acces_employe(o, e.id, x.appli),
                   'perso', exists (select 1 from acces_applis a where a.owner_id = o and a.employee_id = e.id and a.appli = x.appli)))
-                from unnest(array['caisse', 'gestion', 'brigade', 'carte', 'macom', 'aide_ia', 'problemes']) as x(appli)))
+                from unnest(array['caisse', 'gestion', 'brigade', 'carte', 'macom', 'aide_ia', 'problemes', 'hygiene']) as x(appli)))
       order by case e.access_level when 'admin' then 1 when 'manager' then 2 else 3 end, e.first_name)
     from employees e where e.owner_id = o and e.active), '[]'::json));
 end $$;
@@ -75,7 +79,7 @@ begin
   select * into e from employees where id = p_employee and owner_id = o and active;
   if e.id is null then raise exception 'Salarié introuvable.'; end if;
   if e.id = public.mon_employe_id() then raise exception 'Tu ne peux pas changer tes propres accès : demande au gérant.'; end if;
-  if p_appli not in ('caisse', 'gestion', 'brigade', 'carte', 'macom', 'aide_ia', 'problemes') then raise exception 'Appli inconnue.'; end if;
+  if p_appli not in ('caisse', 'gestion', 'brigade', 'carte', 'macom', 'aide_ia', 'problemes', 'hygiene') then raise exception 'Appli inconnue.'; end if;
   -- L'espace gérant de la caisse dépend du niveau de Schedule : on peut le retirer à un responsable, pas le donner à un salarié
   if p_autorise and p_appli = 'gestion' and e.access_level not in ('admin', 'manager') then
     raise exception 'L''espace gérant est réservé aux responsables : passe d''abord ce salarié en manager dans Schedule › Équipe.';

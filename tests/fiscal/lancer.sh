@@ -23,4 +23,9 @@ psql -X -v ON_ERROR_STOP=1 -d "$BASE" -f "$ICI/23_sauvegarde_email.sql" 2>&1 | s
 test "${PIPESTATUS[0]}" -eq 0
 psql -X -v ON_ERROR_STOP=1 -d "$BASE" -f "$ICI/24_version_fiscale_16.sql" 2>&1 | sed -n 's/^.*NOTICE:  //p; /ÉCHEC\|ERROR/p'
 test "${PIPESTATUS[0]}" -eq 0
+# Hygiène (appli à part, même base) : accès des applis puis registre HACCP
+psql -X -q -v ON_ERROR_STOP=1 -d "$BASE" -c "create or replace function public.mon_niveau() returns text language sql stable as \$\$ select coalesce(nullif(current_setting('test.niveau', true), ''), 'proprietaire') \$\$;" > /dev/null
+for f in acces_v1 hygiene_v1; do echo "→ $f.sql"; $P -f "$RACINE/supabase/$f.sql" > /dev/null; done
+psql -X -v ON_ERROR_STOP=1 -d "$BASE" -f "$ICI/30_hygiene.sql" 2>&1 | sed -n 's/^.*NOTICE:  //p; /ÉCHEC\|ERROR/p'
+test "${PIPESTATUS[0]}" -eq 0
 [ -n "${GARDER:-}" ] || dropdb "$BASE"

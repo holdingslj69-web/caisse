@@ -1,0 +1,457 @@
+// Hygiène — le registre HACCP du Bistrot : températures, nettoyage, réception des produits (lots, DLC),
+// étiquettes DLC des préparations, non-conformités, registre pour le contrôle sanitaire.
+// Même compte et même base que la caisse, Brigade et Schedule (supabase/hygiene_v1.sql). Ne dépend pas de la caisse.
+// Le registre ne se modifie pas : une erreur se corrige par une non-conformité ou un nouveau relevé (règle tenue par la base).
+import { CONFIG } from '../js/config.js';
+import { sb, rpc, traduire, esc, toast, modale } from '../js/outils.js';
+import { brancherMenuApplis } from '../js/applis.js';
+
+const $ = s => document.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const FREQ = { quotidienne: 'Chaque jour', hebdomadaire: 'Chaque semaine', mensuelle: 'Chaque mois' };
+const num = n => (n == null || n === '') ? '—' : String(Number(n)).replace('.', ',');
+const lireNombre = v => { const x = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(x) ? x : null; };
+const jourParis = (d = new Date()) => new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(new Date(d));   // AAAA-MM-JJ
+const ajoutJours = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+const dateFr = d => new Date(String(d).length === 10 ? d + 'T12:00:00' : d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const dateLongue = d => new Date(String(d).length === 10 ? d + 'T12:00:00' : d).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+const heure = d => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+const dateHeure = d => `${dateFr(d)} ${heure(d)}`;
+
+let moi = null, vue = 'accueil';
+let D = { equipements: [], taches: [], releves: [], nettoyages: [], lots: [], etiquettes: [], nc: [] };
+let filtreNC = 'ouverte', rechercheLot = '', periodeRegistre = 30;
+
+// ====================================================================== Connexion (même logique que Ma Com' et l'espace gérant)
+async function connexion(identifiant, motdepasse) {
+  const id = identifiant.trim();
+  if (id.includes('@')) {
+    const { error } = await sb.auth.signInWithPassword({ email: id, password: motdepasse });
+    if (error) throw new Error(traduire(error.message));
+    return;
+  }
+  const r = await fetch(`${CONFIG.supabaseUrl}/functions/v1/compte-salarie`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CONFIG.supabaseKey },
+    body: JSON.stringify({ action: 'connexion', login: id.toLowerCase(), password: motdepasse }),
+  }).catch(() => { throw new Error('Pas de connexion internet.'); });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.erreur || 'Identifiant ou mot de passe incorrect.');
+  const { error } = await sb.auth.setSession(j.session);
+  if (error) throw new Error(traduire(error.message));
+}
+$('#form-login').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target, err = $('#login-erreur');
+  err.textContent = ''; f.querySelector('button').disabled = true;
+  try { await connexion(f.identifiant.value, f.password.value); await demarrer(); }
+  catch (ex) { err.textContent = ex.message; }
+  finally { f.querySelector('button').disabled = false; }
+});
+$('#btn-sortir').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
+
+function ecran(id) { ['#ecran-login', '#ecran-chargement', '#ecran-app'].forEach(s => $(s).hidden = s !== id); }
+
+async function demarrer() {
+  const s = (await sb.auth.getSession()).data.session;
+  if (!s) return ecran('#ecran-login');
+  try { moi = await rpc('hyg_moi'); }
+  catch (e) {
+    ecran('#ecran-login');
+    $('#login-erreur').textContent = /hyg_moi/.test(e.message)
+      ? 'Hygiène n\'est pas encore installée dans la base : exécuter supabase/acces_v1.sql puis supabase/hygiene_v1.sql dans Supabase.'
+      : e.message || 'Hygiène : accès non autorisé pour ce compte.';
+    $('#btn-sortir').hidden = false;
+    return;
+  }
+  ecran('#ecran-app');
+  brancherMenuApplis('#logo-applis', 'hygiene');
+  await toutCharger();
+  allerA(location.hash.slice(1) || 'accueil');
+}
+
+async function toutCharger() {
+  const depuis = new Date(Date.now() - 95 * 864e5).toISOString();
+  const depuisJour = ajoutJours(jourParis(), -95);
+  const r = await Promise.all([
+    sb.from('hyg_equipements').select('*').order('ordre').order('nom'),
+    sb.from('hyg_taches').select('*').order('ordre').order('libelle'),
+    sb.from('hyg_releves').select('*').gte('cree_le', depuis).order('cree_le', { ascending: false }).limit(5000),
+    sb.from('hyg_nettoyages').select('*').gte('jour', depuisJour).order('cree_le', { ascending: false }).limit(5000),
+    sb.from('hyg_lots').select('*').order('recu_le', { ascending: false }).limit(1000),
+    sb.from('hyg_etiquettes').select('*').order('prepare_le', { ascending: false }).limit(500),
+    sb.from('hyg_non_conformites').select('*').order('cree_le', { ascending: false }).limit(1000),
+  ]);
+  const err = r.find(x => x.error);
+  if (err) toast('Chargement incomplet : ' + traduire(err.error.message), 'err');
+  [D.equipements, D.taches, D.releves, D.nettoyages, D.lots, D.etiquettes, D.nc] = r.map(x => x.data || []);
+  const n = D.nc.filter(x => x.statut === 'ouverte').length;
+  ['#pastille-nc', '#pastille-nc-bas'].forEach(s => { $(s).hidden = !n; $(s).textContent = n; });
+}
+
+// ====================================================================== Navigation
+const VUES = { accueil: vueAccueil, temperatures: vueTemperatures, nettoyage: vueNettoyage, reception: vueReception,
+  etiquettes: vueEtiquettes, nc: vueNC, registre: vueRegistre, reglages: vueReglages };
+function allerA(v) {
+  if (!VUES[v]) v = 'accueil';
+  vue = v;
+  if (location.hash.slice(1) !== v) history.replaceState(null, '', '#' + v);
+  $$('[data-vue]').forEach(b => b.classList.toggle('actif', b.dataset.vue === v));
+  VUES[v]($('#vue'));
+  window.scrollTo(0, 0);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-vue], [data-aller]');
+  if (b) { e.preventDefault(); allerA(b.dataset.vue || b.dataset.aller); }
+});
+async function recharger() { await toutCharger(); allerA(vue); }
+
+// ====================================================================== Calculs du jour
+const aujourdhui = () => jourParis();
+const equipementsActifs = () => D.equipements.filter(e => e.actif);
+const tachesActives = () => D.taches.filter(t => t.actif);
+const relevesDuJour = () => D.releves.filter(r => jourParis(r.cree_le) === aujourdhui());
+function debutPeriode(freq) {
+  const j = aujourdhui();
+  if (freq === 'hebdomadaire') { const d = new Date(j + 'T12:00:00'); const n = (d.getDay() + 6) % 7; return ajoutJours(j, -n); }
+  if (freq === 'mensuelle') return j.slice(0, 8) + '01';
+  return j;
+}
+const faitePour = t => D.nettoyages.find(n => n.tache_id === t.id && n.jour >= debutPeriode(t.frequence));
+const dlcProches = () => D.lots.filter(l => l.dlc && l.dlc <= ajoutJours(aujourdhui(), 2) && l.dlc >= ajoutJours(aujourdhui(), -1));
+
+// ====================================================================== Aujourd'hui
+function vueAccueil(el) {
+  const eq = equipementsActifs(), rj = relevesDuJour();
+  const eqReleves = eq.filter(e => rj.some(r => r.equipement_id === e.id)).length;
+  const quot = tachesActives().filter(t => t.frequence === 'quotidienne'), faites = quot.filter(faitePour).length;
+  const ouvertes = D.nc.filter(n => n.statut === 'ouverte'), dlc = dlcProches();
+  const dernier = D.releves[0];
+  el.innerHTML = `
+    <h2>Bonjour ${esc(moi.nom.split(' ')[0])}</h2>
+    <p class="muted">${esc(dateLongue(aujourdhui()))}${dernier ? ` · dernier relevé ${jourParis(dernier.cree_le) === aujourdhui() ? 'aujourd\'hui' : 'le ' + dateFr(dernier.cree_le)} à ${heure(dernier.cree_le)} par ${esc(dernier.par_nom || '—')}` : ''}</p>
+    <div class="chiffres">
+      <button data-aller="temperatures" class="${eqReleves < eq.length ? 'a-faire' : 'ok'}"><small>Températures du jour</small><b>${eqReleves} / ${eq.length}</b></button>
+      <button data-aller="nettoyage" class="${faites < quot.length ? 'a-faire' : 'ok'}"><small>Nettoyage du jour</small><b>${faites} / ${quot.length}</b></button>
+      <button data-aller="nc" class="${ouvertes.length ? 'alerte' : 'ok'}"><small>Non-conformités ouvertes</small><b>${ouvertes.length}</b></button>
+      <button data-aller="reception" class="${dlc.length ? 'alerte' : 'ok'}"><small>DLC dans les 48 h</small><b>${dlc.length}</b></button>
+    </div>
+    ${dlc.length ? `<div class="bandeau-alerte"><b>À surveiller</b><ul>${dlc.map(l => `<li>${esc(l.produit)}${l.numero_lot ? ' · lot ' + esc(l.numero_lot) : ''} · DLC ${dateFr(l.dlc)}</li>`).join('')}</ul></div>` : ''}
+    ${ouvertes.length ? `<div class="bandeau-alerte"><b>À traiter</b><ul>${ouvertes.slice(0, 5).map(n => `<li>${esc(n.constat)}</li>`).join('')}</ul></div>` : ''}
+    <div class="tuiles">
+      <button class="tuile principale" data-aller="temperatures"><i>°</i><b>Relever les températures</b><span>Frigos, chambre froide, congélateur</span></button>
+      <button class="tuile" data-aller="nettoyage"><i>✓</i><b>Nettoyage</b><span>Cocher ce qui est fait</span></button>
+      <button class="tuile" data-aller="reception"><i>▤</i><b>Réception</b><span>Produit reçu : lot, DLC, température</span></button>
+      <button class="tuile" data-aller="etiquettes"><i>✎</i><b>Étiquette DLC</b><span>Préparation maison</span></button>
+      <button class="tuile" data-aller="registre"><i>▦</i><b>Registre</b><span>Pour le contrôle sanitaire</span></button>
+    </div>`;
+}
+
+// ====================================================================== Températures
+function vueTemperatures(el) {
+  const eq = equipementsActifs(), rj = relevesDuJour();
+  el.innerHTML = `
+    <h2>Températures</h2>
+    <p class="muted">Note la température affichée ou mesurée. Hors des limites, l'appli ouvre une non-conformité : dis ce que tu as fait.</p>
+    <form id="form-temp" class="carte">
+      ${eq.length ? eq.map(e => {
+        const r = rj.filter(x => x.equipement_id === e.id);
+        return `<div class="ligne-temp" data-id="${e.id}" data-min="${e.min_c}" data-max="${e.max_c}">
+          <div><b>${esc(e.nom)}</b><small>entre ${num(e.min_c)} et ${num(e.max_c)} °C${r.length ? ` · aujourd'hui : ${r.map(x => `<span class="${x.conforme ? '' : 'ko'}">${num(x.valeur)} °C à ${heure(x.cree_le)}</span>`).join(', ')}` : ' · pas encore relevé aujourd\'hui'}</small></div>
+          <input name="t-${e.id}" inputmode="decimal" placeholder="°C" aria-label="Température ${esc(e.nom)}" autocomplete="off">
+          <label class="action-temp" hidden>Hors limites : qu'as-tu fait ?<textarea name="a-${e.id}" rows="2" maxlength="500" placeholder="Ex. : porte mal fermée, refermée ; produits contrôlés ; nouveau relevé dans 1 h"></textarea></label>
+        </div>`;
+      }).join('') : '<p class="vide">Aucun équipement : ajoute-les dans les réglages (⚙︎).</p>'}
+      ${eq.length ? `<p class="small muted">Relevé par <b>${esc(moi.nom)}</b> · l'heure est notée automatiquement.</p><div class="actions"><button class="btn primary grand">Enregistrer les relevés</button></div>` : ''}
+    </form>`;
+  const f = $('#form-temp');
+  $$('.ligne-temp', f).forEach(l => {
+    const i = l.querySelector('input');
+    i.addEventListener('input', () => {
+      const v = lireNombre(i.value), hors = v != null && (v < Number(l.dataset.min) || v > Number(l.dataset.max));
+      l.classList.toggle('hors', hors); l.querySelector('.action-temp').hidden = !hors;
+    });
+  });
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const lignes = [];
+    for (const l of $$('.ligne-temp', f)) {
+      const brut = l.querySelector('input').value.trim(); if (!brut) continue;
+      const v = lireNombre(brut);
+      if (v == null || v < -40 || v > 100) return toast('Température illisible : ' + brut, 'err');
+      lignes.push({ equipement_id: l.dataset.id, valeur: v, action: (l.querySelector('textarea').value || '').trim() });
+    }
+    if (!lignes.length) return toast('Aucune température saisie.', 'err');
+    f.querySelector('button.primary').disabled = true;
+    const { error } = await sb.from('hyg_releves').insert(lignes);
+    if (error) { f.querySelector('button.primary').disabled = false; return toast(traduire(error.message), 'err'); }
+    const hors = lignes.filter(x => { const q = D.equipements.find(e => e.id === x.equipement_id); return x.valeur < q.min_c || x.valeur > q.max_c; }).length;
+    toast(`${lignes.length} relevé${lignes.length > 1 ? 's' : ''} enregistré${lignes.length > 1 ? 's' : ''}${hors ? ` · ${hors} hors limites : non-conformité ouverte` : ''}`, hors ? 'err' : '');
+    await recharger();
+  };
+}
+
+// ====================================================================== Nettoyage
+function vueNettoyage(el) {
+  const T = tachesActives();
+  el.innerHTML = `<h2>Nettoyage</h2><p class="muted">Coche ce qui vient d'être fait : ton nom et l'heure sont notés.</p>` +
+    Object.entries(FREQ).map(([f, nom]) => {
+      const liste = T.filter(t => t.frequence === f); if (!liste.length) return '';
+      return `<h3>${nom}</h3><div class="carte liste-net">${liste.map(t => {
+        const fait = faitePour(t);
+        return `<label class="check net ${fait ? 'fait' : ''}"><input type="checkbox" data-t="${t.id}" ${fait ? 'checked disabled' : ''}>
+          <span><b>${esc(t.libelle)}</b><small>${esc(t.zone)}${fait ? ` · fait ${fait.jour === aujourdhui() ? 'aujourd\'hui' : 'le ' + dateFr(fait.jour)} à ${heure(fait.cree_le)} par ${esc(fait.par_nom || '—')}` : ''}</small></span></label>`;
+      }).join('')}</div>`;
+    }).join('') + (T.length ? '' : '<p class="vide">Aucune tâche : ajoute ton plan de nettoyage dans les réglages (⚙︎).</p>');
+  $$('[data-t]', el).forEach(c => c.addEventListener('change', async () => {
+    if (!c.checked) return;
+    c.disabled = true;
+    const { error } = await sb.from('hyg_nettoyages').insert({ tache_id: c.dataset.t });
+    if (error && !/duplicate|unique/i.test(error.message)) { c.checked = false; c.disabled = false; return toast(traduire(error.message), 'err'); }
+    toast('Noté'); await recharger();
+  }));
+}
+
+// ====================================================================== Réception des produits (traçabilité)
+function vueReception(el) {
+  const q = rechercheLot.toLowerCase();
+  const L = D.lots.filter(l => !q || `${l.produit} ${l.numero_lot} ${l.fournisseur}`.toLowerCase().includes(q));
+  el.innerHTML = `
+    <h2>Réception des produits</h2>
+    <form id="form-lot" class="carte">
+      <h3>Produit reçu</h3>
+      <div class="deux"><label>Produit<input name="produit" maxlength="120" required placeholder="Ex. : Saumon frais"></label>
+        <label>Fournisseur<input name="fournisseur" maxlength="120" list="fournisseurs" placeholder="Ex. : Pomona"></label></div>
+      <datalist id="fournisseurs">${[...new Set(D.lots.map(l => l.fournisseur).filter(Boolean))].map(f => `<option value="${esc(f)}">`).join('')}</datalist>
+      <div class="trois"><label>N° de lot<input name="numero_lot" maxlength="60" autocapitalize="characters"></label>
+        <label>DLC / DDM<input name="dlc" type="date"></label>
+        <label>Température à réception (°C)<input name="temperature" inputmode="decimal" placeholder="Produits frais"></label></div>
+      <label class="check"><input type="checkbox" name="non_conforme"> Non conforme (emballage abîmé, température trop haute, DLC dépassée…)</label>
+      <label>Remarque<textarea name="remarque" rows="2" maxlength="500" placeholder="Ex. : refusé, renvoyé au livreur"></textarea></label>
+      <p class="small muted">Astuce : garde aussi l'étiquette (photo ou original) jusqu'à la fin du produit.</p>
+      <div class="actions"><button class="btn primary">Enregistrer la réception</button></div>
+    </form>
+    <div class="titre-ligne"><h3>Traçabilité</h3><input type="search" id="recherche-lot" placeholder="Chercher un produit, un lot, un fournisseur" value="${esc(rechercheLot)}"></div>
+    <div class="liste">${L.slice(0, 200).map(l => `
+      <div class="element ${l.conforme ? '' : 'ko'}"><div><b>${esc(l.produit)}${l.numero_lot ? ' · lot ' + esc(l.numero_lot) : ''}</b>
+        <small>reçu le ${dateHeure(l.recu_le)}${l.fournisseur ? ' · ' + esc(l.fournisseur) : ''} · DLC ${l.dlc ? dateFr(l.dlc) : '—'}${l.temperature != null ? ' · ' + num(l.temperature) + ' °C' : ''} · ${esc(l.par_nom || '')}${l.conforme ? '' : ' · NON CONFORME'}</small></div>
+        <button class="btn danger petit" data-rappel="${l.id}">Rappel de lot</button></div>`).join('') || '<p class="vide">Aucune réception enregistrée.</p>'}</div>`;
+  const f = $('#form-lot');
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const t = f.temperature.value.trim(), temp = t ? lireNombre(t) : null;
+    if (t && temp == null) return toast('Température illisible.', 'err');
+    const ligne = { produit: f.produit.value.trim(), fournisseur: f.fournisseur.value.trim(), numero_lot: f.numero_lot.value.trim(),
+      dlc: f.dlc.value || null, temperature: temp, conforme: !f.non_conforme.checked, remarque: f.remarque.value.trim() };
+    f.querySelector('button.primary').disabled = true;
+    const { error } = await sb.from('hyg_lots').insert(ligne);
+    if (error) { f.querySelector('button.primary').disabled = false; return toast(traduire(error.message), 'err'); }
+    toast(ligne.conforme ? 'Réception enregistrée' : 'Réception enregistrée · non-conformité ouverte', ligne.conforme ? '' : 'err');
+    await recharger();
+  };
+  const r = $('#recherche-lot');
+  r.oninput = () => { rechercheLot = r.value; clearTimeout(r._t); r._t = setTimeout(() => { allerA('reception'); const x = $('#recherche-lot'); x.focus(); x.setSelectionRange(x.value.length, x.value.length); }, 300); };
+  $$('[data-rappel]', el).forEach(b => b.onclick = () => rappel(D.lots.find(l => l.id === b.dataset.rappel)));
+}
+
+function rappel(l) {
+  const etiq = D.etiquettes.filter(e => e.lot_id === l.id);
+  const m = modale(`<h2>Rappel du lot ${esc(l.numero_lot || '(sans n°)')}</h2>
+    <p><b>${esc(l.produit)}</b>${l.fournisseur ? ' · ' + esc(l.fournisseur) : ''} · reçu le ${dateFr(l.recu_le)}</p>
+    <p>Préparations étiquetées avec ce lot : ${etiq.length ? esc(etiq.map(e => e.produit + ' (' + dateFr(e.prepare_le) + ')').join(', ')) : 'aucune'}</p>
+    <div class="alerte-douce"><b>À faire tout de suite</b><ol>
+      <li>Retirer le produit et les préparations qui le contiennent, les isoler avec une étiquette « RAPPEL – NE PAS UTILISER ».</li>
+      <li>Prévenir le fournisseur et garder les preuves (étiquettes, factures, bons de livraison).</li>
+      <li>En cas de risque pour des clients : prévenir la DDPP (direction départementale de la protection des populations).</li></ol></div>
+    <div class="actions"><button class="btn" data-fermer>Fermer</button><button class="btn primary" id="ouvrir-nc">Ouvrir une non-conformité</button></div>`);
+  m.querySelector('#ouvrir-nc').onclick = async () => {
+    const { error } = await sb.from('hyg_non_conformites').insert({ constat: `Rappel du lot ${l.numero_lot || '(sans n°)'} : ${l.produit}${l.fournisseur ? ' (' + l.fournisseur + ')' : ''}`, origine: 'rappel' });
+    if (error) return toast(traduire(error.message), 'err');
+    m.fermer(); toast('Non-conformité ouverte'); await recharger();
+  };
+}
+
+// ====================================================================== Étiquettes DLC (préparations maison)
+function vueEtiquettes(el) {
+  const lotsRecents = D.lots.filter(l => !l.dlc || l.dlc >= ajoutJours(aujourdhui(), -3)).slice(0, 80);
+  el.innerHTML = `
+    <h2>Étiquettes DLC</h2>
+    <p class="muted">Pour chaque préparation maison mise au frais : nom, date de fabrication et date limite. La DLC reste ta responsabilité (en général 3 jours maximum au froid pour une préparation maison, moins pour les produits sensibles).</p>
+    <form id="form-etiq" class="carte">
+      <label>Préparation<input name="produit" maxlength="120" required placeholder="Ex. : Sauce Nantua"></label>
+      <div class="deux"><label>Se garde (jours)<input name="jours" type="number" min="0" max="30" value="3" required></label>
+        <label>Et heures en plus<input name="heures" type="number" min="0" max="23" value="0"></label></div>
+      <label>Produit de base (lot, facultatif)<select name="lot"><option value="">—</option>${lotsRecents.map(l => `<option value="${l.id}">${esc(l.produit)}${l.numero_lot ? ' · lot ' + esc(l.numero_lot) : ''} · reçu ${dateFr(l.recu_le)}</option>`).join('')}</select></label>
+      <div class="actions"><button class="btn primary">Créer et imprimer l'étiquette</button></div>
+    </form>
+    <h3>Dernières étiquettes</h3>
+    <div class="liste">${D.etiquettes.slice(0, 60).map(e => `<div class="element ${new Date(e.dlc) < new Date() ? 'passe' : ''}"><div><b>${esc(e.produit)}</b>
+      <small>fait le ${dateHeure(e.prepare_le)} · à consommer avant le ${dateHeure(e.dlc)} · ${esc(e.par_nom || '')}</small></div>
+      <button class="btn petit" data-imprimer="${e.id}">Réimprimer</button></div>`).join('') || '<p class="vide">Aucune étiquette.</p>'}</div>`;
+  const f = $('#form-etiq');
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const h = (Number(f.jours.value) || 0) * 24 + (Number(f.heures.value) || 0);
+    if (h <= 0) return toast('Indique combien de temps la préparation se garde.', 'err');
+    f.querySelector('button.primary').disabled = true;
+    const { data, error } = await sb.from('hyg_etiquettes')
+      .insert({ produit: f.produit.value.trim(), dlc: new Date(Date.now() + h * 3600e3).toISOString(), lot_id: f.lot.value || null }).select().single();
+    if (error) { f.querySelector('button.primary').disabled = false; return toast(traduire(error.message), 'err'); }
+    imprimerEtiquette(data); await recharger();
+  };
+  $$('[data-imprimer]', el).forEach(b => b.onclick = () => imprimerEtiquette(D.etiquettes.find(x => x.id === b.dataset.imprimer)));
+}
+function imprimerEtiquette(e) {
+  const lot = e.lot_id && D.lots.find(l => l.id === e.lot_id);
+  $('#print').innerHTML = `<div class="etiquette-dlc"><b class="p">${esc(e.produit)}</b>
+    <div>Fabriqué le ${dateHeure(e.prepare_le)}</div>
+    <div class="dlc">À consommer avant le<br>${dateHeure(e.dlc)}</div>
+    ${lot ? `<div class="s">Lot : ${esc(lot.produit)}${lot.numero_lot ? ' · ' + esc(lot.numero_lot) : ''}</div>` : ''}
+    <div class="s">${esc(e.par_nom || '')} · ${esc($('#etab').textContent)}</div></div>`;
+  setTimeout(() => window.print(), 50);
+}
+
+// ====================================================================== Non-conformités
+function vueNC(el) {
+  const N = D.nc.filter(n => filtreNC === 'toutes' || n.statut === filtreNC);
+  el.innerHTML = `
+    <div class="titre-ligne"><h2>Non-conformités</h2><button class="btn primary" id="nouvelle-nc">＋ Nouvelle</button></div>
+    <p class="muted">Tout écart (température, produit abîmé, nuisible, panne…) et ce qu'on a fait pour le corriger.</p>
+    <div class="puces">${[['ouverte', 'À traiter'], ['traitee', 'Traitées'], ['toutes', 'Toutes']].map(([k, l]) => `<button class="puce ${filtreNC === k ? 'actif' : ''}" data-filtre="${k}">${l}</button>`).join('')}</div>
+    <div class="liste">${N.map(n => `<div class="element ${n.statut === 'ouverte' ? 'ko' : ''}"><div><b>${esc(n.constat)}</b>
+      <small>${dateHeure(n.cree_le)} · ${esc(n.par_nom || '')}${n.action_corrective ? ' · action : ' + esc(n.action_corrective) : ''}${n.statut === 'traitee' && n.traitee_le ? ` · traitée le ${dateFr(n.traitee_le)} par ${esc(n.traitee_par_nom || '')}` : ''}</small></div>
+      ${n.statut === 'ouverte' ? `<button class="btn primary petit" data-traiter="${n.id}">Traiter</button>` : '<span class="etat-ok">Traitée</span>'}</div>`).join('') || '<p class="vide">Rien ici.</p>'}</div>`;
+  $$('[data-filtre]', el).forEach(b => b.onclick = () => { filtreNC = b.dataset.filtre; allerA('nc'); });
+  $('#nouvelle-nc').onclick = () => {
+    const m = modale(`<form><h2>Nouvelle non-conformité</h2>
+      <label>Ce qui ne va pas<textarea name="constat" rows="3" maxlength="1000" required placeholder="Ex. : trace de souris sous l'évier"></textarea></label>
+      <label>Ce qu'on a fait (si déjà fait)<textarea name="action" rows="3" maxlength="1000"></textarea></label>
+      <div class="actions"><button type="button" class="btn" data-fermer>Annuler</button><button class="btn primary">Enregistrer</button></div></form>`);
+    const f = m.querySelector('form');
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const a = f.action.value.trim();
+      const { error } = await sb.from('hyg_non_conformites').insert({ constat: f.constat.value.trim(), action_corrective: a, statut: a ? 'traitee' : 'ouverte' });
+      if (error) return toast(traduire(error.message), 'err');
+      m.fermer(); toast('Enregistré'); await recharger();
+    };
+  };
+  $$('[data-traiter]', el).forEach(b => b.onclick = () => {
+    const n = D.nc.find(x => x.id === b.dataset.traiter);
+    const m = modale(`<form><h2>Traiter</h2><p>${esc(n.constat)}</p>
+      <label>Action corrective<textarea name="action" rows="4" maxlength="1000" required placeholder="Ex. : joint de porte changé, produits contrôlés à cœur, relevé à 3 °C une heure après">${esc(n.action_corrective || '')}</textarea></label>
+      <p class="small muted">Une fois traitée, la non-conformité reste au registre et ne se rouvre pas.</p>
+      <div class="actions"><button type="button" class="btn" data-fermer>Annuler</button><button class="btn primary">Marquer comme traitée</button></div></form>`);
+    const f = m.querySelector('form');
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const { error } = await sb.from('hyg_non_conformites').update({ action_corrective: f.action.value.trim(), statut: 'traitee' }).eq('id', n.id);
+      if (error) return toast(traduire(error.message), 'err');
+      m.fermer(); toast('Traitée'); await recharger();
+    };
+  });
+}
+
+// ====================================================================== Registre (contrôle sanitaire)
+function vueRegistre(el) {
+  const depuis = ajoutJours(aujourdhui(), -periodeRegistre);
+  const R = D.releves.filter(r => jourParis(r.cree_le) >= depuis);
+  const N = D.nettoyages.filter(n => n.jour >= depuis);
+  const L = D.lots.filter(l => jourParis(l.recu_le) >= depuis);
+  const E = D.etiquettes.filter(e => jourParis(e.prepare_le) >= depuis);
+  const C = D.nc.filter(n => jourParis(n.cree_le) >= depuis);
+  const ligne = cells => `<tr>${cells.map(c => `<td>${c}</td>`).join('')}</tr>`;
+  el.innerHTML = `
+    <div class="titre-ligne pas-imprime"><h2>Registre</h2><button class="btn primary" id="imprimer-registre">Imprimer</button></div>
+    <p class="muted pas-imprime">Mode contrôle sanitaire : tout le registre en lecture seule, prêt à montrer ou à imprimer.</p>
+    <div class="puces pas-imprime">${[[7, '7 jours'], [30, '30 jours'], [90, '90 jours']].map(([k, l]) => `<button class="puce ${periodeRegistre === k ? 'actif' : ''}" data-periode="${k}">${l}</button>`).join('')}</div>
+    <div id="registre">
+      <h2 class="titre-registre">${esc($('#etab').textContent)} · registre d'hygiène du ${dateFr(depuis)} au ${dateFr(aujourdhui())}</h2>
+      <h3>Températures (${R.length})</h3>
+      <div class="tableau"><table><thead><tr><th>Date</th><th>Équipement</th><th>Relevé</th><th>Limites</th><th>Conforme</th><th>Action</th><th>Par</th></tr></thead><tbody>
+        ${R.map(r => ligne([dateHeure(r.cree_le), esc(r.equipement_nom), num(r.valeur) + ' °C', `${num(r.min_c)} / ${num(r.max_c)} °C`, r.conforme ? 'oui' : '<b class="ko">non</b>', esc(r.action), esc(r.par_nom || '')])).join('') || '<tr><td colspan="7">—</td></tr>'}</tbody></table></div>
+      <h3>Nettoyage (${N.length})</h3>
+      <div class="tableau"><table><thead><tr><th>Date</th><th>Tâche</th><th>Par</th></tr></thead><tbody>
+        ${N.map(n => ligne([dateHeure(n.cree_le), esc(n.tache_libelle), esc(n.par_nom || '')])).join('') || '<tr><td colspan="3">—</td></tr>'}</tbody></table></div>
+      <h3>Réceptions et lots (${L.length})</h3>
+      <div class="tableau"><table><thead><tr><th>Reçu le</th><th>Produit</th><th>Fournisseur</th><th>Lot</th><th>DLC</th><th>T°</th><th>Conforme</th><th>Par</th></tr></thead><tbody>
+        ${L.map(l => ligne([dateHeure(l.recu_le), esc(l.produit), esc(l.fournisseur), esc(l.numero_lot), l.dlc ? dateFr(l.dlc) : '—', l.temperature != null ? num(l.temperature) + ' °C' : '—', l.conforme ? 'oui' : '<b class="ko">non</b>', esc(l.par_nom || '')])).join('') || '<tr><td colspan="8">—</td></tr>'}</tbody></table></div>
+      <h3>Étiquettes DLC (${E.length})</h3>
+      <div class="tableau"><table><thead><tr><th>Fabriqué le</th><th>Préparation</th><th>À consommer avant</th><th>Lot</th><th>Par</th></tr></thead><tbody>
+        ${E.map(e => { const l = e.lot_id && D.lots.find(x => x.id === e.lot_id); return ligne([dateHeure(e.prepare_le), esc(e.produit), dateHeure(e.dlc), l ? esc(l.produit + (l.numero_lot ? ' · ' + l.numero_lot : '')) : '—', esc(e.par_nom || '')]); }).join('') || '<tr><td colspan="5">—</td></tr>'}</tbody></table></div>
+      <h3>Non-conformités et actions correctives (${C.length})</h3>
+      <div class="tableau"><table><thead><tr><th>Date</th><th>Constat</th><th>Action corrective</th><th>État</th><th>Par</th></tr></thead><tbody>
+        ${C.map(n => ligne([dateHeure(n.cree_le), esc(n.constat), esc(n.action_corrective || ''), n.statut === 'traitee' ? `traitée le ${dateFr(n.traitee_le)}` : '<b class="ko">en cours</b>', esc(n.par_nom || '')])).join('') || '<tr><td colspan="5">—</td></tr>'}</tbody></table></div>
+      <p class="small muted">Le plan de maîtrise sanitaire (PMS) de l'établissement est un document à part, à faire rédiger ou relire par un professionnel de l'hygiène. Ce registre en est une partie (enregistrements).</p>
+    </div>`;
+  $$('[data-periode]', el).forEach(b => b.onclick = () => { periodeRegistre = Number(b.dataset.periode); allerA('registre'); });
+  $('#imprimer-registre').onclick = () => { $('#print').innerHTML = `<div class="registre-papier">${$('#registre').innerHTML}</div>`; setTimeout(() => window.print(), 50); };
+}
+
+// ====================================================================== Réglages (frigos et plan de nettoyage)
+function vueReglages(el) {
+  if (!moi.regler) {
+    el.innerHTML = `<h2>Réglages</h2><p class="muted">Les frigos et le plan de nettoyage sont réglés par le gérant ou un responsable.</p>
+      <p>Connecté : <b>${esc(moi.nom)}</b></p><button class="btn ghost" id="deconnexion">Me déconnecter</button>`;
+    $('#deconnexion').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+    return;
+  }
+  el.innerHTML = `
+    <h2>Réglages</h2>
+    <div class="carte"><div class="titre-ligne"><h3>Frigos, chambre froide, congélateurs</h3><button class="btn petit" id="ajout-eq">＋ Ajouter</button></div>
+      <p class="small muted">Limites habituelles : froid positif 0 à 4 °C ; produits de la mer frais 0 à 2 °C ; surgelés −18 °C ou moins. Un équipement retiré reste dans le registre.</p>
+      <div class="liste">${D.equipements.map(e => `<div class="element ${e.actif ? '' : 'passe'}"><div><b>${esc(e.nom)}</b><small>entre ${num(e.min_c)} et ${num(e.max_c)} °C${e.actif ? '' : ' · retiré'}</small></div>
+        <button class="btn petit" data-eq="${e.id}">Modifier</button></div>`).join('')}</div></div>
+    <div class="carte"><div class="titre-ligne"><h3>Plan de nettoyage</h3><button class="btn petit" id="ajout-tache">＋ Ajouter</button></div>
+      <div class="liste">${D.taches.map(t => `<div class="element ${t.actif ? '' : 'passe'}"><div><b>${esc(t.libelle)}</b><small>${esc(t.zone)} · ${FREQ[t.frequence]}${t.actif ? '' : ' · retirée'}</small></div>
+        <button class="btn petit" data-tache="${t.id}">Modifier</button></div>`).join('')}</div></div>
+    <p class="small muted">Qui a accès à Hygiène : Espace gérant de la caisse › Accès de l'équipe (case « Hygiène »). Par défaut, toute l'équipe.</p>
+    <p>Connecté : <b>${esc(moi.nom)}</b></p>
+    <button class="btn ghost" id="deconnexion">Me déconnecter</button>`;
+  $('#deconnexion').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+  $('#ajout-eq').onclick = () => editerEquipement(null);
+  $$('[data-eq]', el).forEach(b => b.onclick = () => editerEquipement(D.equipements.find(e => e.id === b.dataset.eq)));
+  $('#ajout-tache').onclick = () => editerTache(null);
+  $$('[data-tache]', el).forEach(b => b.onclick = () => editerTache(D.taches.find(t => t.id === b.dataset.tache)));
+}
+function editerEquipement(e) {
+  const m = modale(`<form><h2>${e ? 'Modifier' : 'Nouvel équipement'}</h2>
+    <label>Nom<input name="nom" maxlength="80" required value="${esc(e?.nom || '')}" placeholder="Ex. : Frigo à desserts"></label>
+    <div class="deux"><label>Minimum (°C)<input name="min" inputmode="decimal" required value="${e ? num(e.min_c) : '0'}"></label>
+      <label>Maximum (°C)<input name="max" inputmode="decimal" required value="${e ? num(e.max_c) : '4'}"></label></div>
+    ${e ? `<label class="check"><input type="checkbox" name="actif" ${e.actif ? 'checked' : ''}> En service (décocher pour le retirer)</label>` : ''}
+    <div class="actions"><button type="button" class="btn" data-fermer>Annuler</button><button class="btn primary">Enregistrer</button></div></form>`);
+  const f = m.querySelector('form');
+  f.onsubmit = async ev => {
+    ev.preventDefault();
+    const min = lireNombre(f.min.value), max = lireNombre(f.max.value);
+    if (min == null || max == null || min >= max) return toast('Le minimum doit être plus petit que le maximum.', 'err');
+    const v = { nom: f.nom.value.trim(), min_c: min, max_c: max };
+    const { error } = e ? await sb.from('hyg_equipements').update({ ...v, actif: f.actif.checked }).eq('id', e.id)
+      : await sb.from('hyg_equipements').insert({ ...v, ordre: D.equipements.length + 1 });
+    if (error) return toast(traduire(error.message), 'err');
+    m.fermer(); toast('Enregistré'); await recharger();
+  };
+}
+function editerTache(t) {
+  const m = modale(`<form><h2>${t ? 'Modifier' : 'Nouvelle tâche'}</h2>
+    <label>Quoi<input name="libelle" maxlength="120" required value="${esc(t?.libelle || '')}" placeholder="Ex. : Machine à glaçons"></label>
+    <div class="deux"><label>Où<input name="zone" maxlength="60" value="${esc(t?.zone || 'Cuisine')}" list="zones"></label>
+      <label>Quand<select name="frequence">${Object.entries(FREQ).map(([k, l]) => `<option value="${k}" ${(t?.frequence || 'quotidienne') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+    <datalist id="zones"><option value="Cuisine"><option value="Bar"><option value="Salle"><option value="Plonge"><option value="Réserve"></datalist>
+    ${t ? `<label class="check"><input type="checkbox" name="actif" ${t.actif ? 'checked' : ''}> Dans le plan (décocher pour la retirer)</label>` : ''}
+    <div class="actions"><button type="button" class="btn" data-fermer>Annuler</button><button class="btn primary">Enregistrer</button></div></form>`);
+  const f = m.querySelector('form');
+  f.onsubmit = async ev => {
+    ev.preventDefault();
+    const v = { libelle: f.libelle.value.trim(), zone: f.zone.value.trim() || 'Cuisine', frequence: f.frequence.value };
+    const { error } = t ? await sb.from('hyg_taches').update({ ...v, actif: f.actif.checked }).eq('id', t.id)
+      : await sb.from('hyg_taches').insert({ ...v, ordre: D.taches.length + 1 });
+    if (error) return toast(traduire(error.message), 'err');
+    m.fermer(); toast('Enregistré'); await recharger();
+  };
+}
+
+// ====================================================================== Démarrage
+window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (moi && v && v !== vue) allerA(v); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').catch(() => {});
+demarrer().catch(e => { ecran('#ecran-login'); $('#login-erreur').textContent = e.message; });

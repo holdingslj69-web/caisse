@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Hygiène · Le Bistrot</title>
+  <meta name="theme-color" content="#1f2a24">
+  <meta name="robots" content="noindex">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Hygiène">
+  <link rel="stylesheet" href="../css/commun.css">
+  <link rel="stylesheet" href="../css/bistrot.css">
+  <link rel="stylesheet" href="hygiene.css">
+</head>
+<body class="hyg">
+  <!-- ===================== Connexion (même compte que la caisse et Schedule) ===================== -->
+  <section id="ecran-login" class="centre" hidden>
+    <form class="carte-msg" id="form-login">
+      <div class="logo">H</div>
+      <h1>Hygiène</h1>
+      <p class="muted">Même compte que Schedule.</p>
+      <label>E-mail du gérant ou identifiant<input name="identifiant" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
+      <label>Mot de passe<input type="password" name="password" autocomplete="current-password" required></label>
+      <button class="btn primary grand">Se connecter</button>
+      <p class="erreur" id="login-erreur" role="alert"></p>
+      <button type="button" class="btn ghost" id="btn-sortir" hidden>Changer de compte</button>
+    </form>
+  </section>
+
+  <section id="ecran-chargement" class="centre"><div class="spinner" aria-label="Chargement"></div></section>
+
+  <!-- ===================== Appli ===================== -->
+  <section id="ecran-app" hidden>
+    <header class="topbar">
+      <div class="brand" id="logo-applis"><span class="logo sm">H</span><div><strong>Hygiène</strong><small id="etab">Le Bistrot</small></div></div>
+      <nav class="onglets" aria-label="Rubriques">
+        <button data-vue="accueil">Aujourd'hui</button>
+        <button data-vue="temperatures">Températures</button>
+        <button data-vue="nettoyage">Nettoyage</button>
+        <button data-vue="reception">Réception</button>
+        <button data-vue="etiquettes">Étiquettes</button>
+        <button data-vue="nc">Non-conformités <span class="pastille" id="pastille-nc" hidden></span></button>
+        <button data-vue="registre">Registre</button>
+        <button data-vue="reglages" aria-label="Réglages">⚙︎</button>
+      </nav>
+    </header>
+    <main id="vue"></main>
+    <nav class="barre-bas" aria-label="Rubriques">
+      <button data-vue="accueil"><i>⌂</i>Aujourd'hui</button>
+      <button data-vue="temperatures"><i>°</i>Températures</button>
+      <button data-vue="nettoyage"><i>✓</i>Nettoyage</button>
+      <button data-vue="reception"><i>▤</i>Réception</button>
+      <button data-vue="nc"><i>!</i>Écarts<span class="pastille" id="pastille-nc-bas" hidden></span></button>
+    </nav>
+  </section>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="print" aria-hidden="true"></div>
+  <footer class="pied-bistrot" data-appli="hygiene"></footer>
+  <script type="module" src="hygiene.js"></script>
+</body>
+</html>

@@ -1,0 +1,102 @@
+/* Hygiène — même thème que les autres applis du Bistrot (variables de ../css/bistrot.css). Téléphone d'abord, puis iPad et ordinateur. */
+body.hyg { font-size: 16px; }
+.hyg main { max-width: 980px; margin: 0 auto; padding: 1rem 1rem calc(6rem + env(safe-area-inset-bottom)); }
+.hyg h2 { margin: .4rem 0 .6rem; }
+.hyg h3 { font-family: var(--b-titre); font-weight: 400; font-size: 1.2rem; margin: 1.4rem 0 .6rem; }
+.hyg .carte { background: var(--f-carte); border: 1px solid var(--f-ligne); border-radius: 14px; padding: 1rem; margin: .8rem 0; }
+.hyg .carte h3 { margin-top: 0; }
+.hyg .deux { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.hyg .trois { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: .6rem; }
+.hyg .titre-ligne { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.hyg .titre-ligne input[type=search] { max-width: 380px; }
+.hyg .puces { display: flex; gap: .4rem; flex-wrap: wrap; margin: .4rem 0 .8rem; }
+.hyg .pastille { display: inline-block; min-width: 1.2rem; padding: 0 .35rem; border-radius: 99px; background: var(--f-ko); color: #fff; font-size: .72rem; line-height: 1.2rem; text-align: center; margin-left: .2rem; font-weight: 700; }
+.hyg .vide { color: var(--f-gris); font-size: .92rem; padding: .6rem 0; }
+.hyg .btn.petit { padding: .35rem .7rem; font-size: .88rem; min-height: 36px; }
+.hyg .ko { color: var(--f-ko); }
+
+/* En-tête : onglets sur iPad et ordinateur, barre en bas sur téléphone */
+.hyg .topbar .onglets { display: flex; gap: .2rem; flex-wrap: wrap; justify-content: flex-end; }
+.hyg .topbar .onglets button { background: transparent; border: 1px solid transparent; color: var(--f-creme); font: inherit; font-weight: 600; padding: .45rem .75rem; border-radius: 99px; cursor: pointer; }
+.hyg .topbar .onglets button.actif { background: var(--f-or); color: var(--f-vert); }
+.hyg .barre-bas { display: none; }
+@media (max-width: 900px) {
+  .hyg .topbar .onglets button:not([data-vue="reglages"]):not([data-vue="registre"]):not([data-vue="etiquettes"]) { display: none; }
+  .hyg .barre-bas { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--f-carte);
+    border-top: 1px solid var(--f-ligne); padding: .3rem .3rem calc(.3rem + env(safe-area-inset-bottom)); }
+  .hyg .barre-bas button { background: none; border: 0; font: inherit; font-size: .72rem; color: var(--f-gris); display: grid; justify-items: center; gap: .1rem; padding: .3rem 0; position: relative; cursor: pointer; }
+  .hyg .barre-bas button i { font-style: normal; font-size: 1.3rem; line-height: 1.4rem; font-weight: 700; }
+  .hyg .barre-bas button.actif { color: var(--f-vert); font-weight: 700; }
+  .hyg .barre-bas .pastille { position: absolute; top: 0; right: 18%; }
+}
+@media (max-width: 600px) {
+  .hyg .topbar .onglets button[data-vue="registre"], .hyg .topbar .onglets button[data-vue="etiquettes"] { padding: .4rem .55rem; font-size: .85rem; }
+  .hyg .deux, .hyg .trois { grid-template-columns: 1fr; gap: 0; }
+}
+
+/* Aujourd'hui */
+.hyg .chiffres { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6rem; margin: 1rem 0; }
+@media (max-width: 700px) { .hyg .chiffres { grid-template-columns: 1fr 1fr; } }
+.hyg .chiffres button { text-align: left; background: var(--f-carte); border: 1.5px solid var(--f-ligne); border-left-width: 6px; border-radius: 14px; padding: .7rem .9rem; font: inherit; color: var(--f-vert); cursor: pointer; }
+.hyg .chiffres small { display: block; color: var(--f-gris); font-size: .8rem; }
+.hyg .chiffres b { font-family: var(--b-titre); font-weight: 400; font-size: 1.8rem; }
+.hyg .chiffres .ok { border-left-color: var(--f-ok); }
+.hyg .chiffres .a-faire { border-left-color: var(--f-or); }
+.hyg .chiffres .alerte { border-left-color: var(--f-ko); }
+.hyg .chiffres .alerte b { color: var(--f-ko); }
+.hyg .bandeau-alerte { background: var(--f-ko-fond); border: 1px solid var(--f-ko); border-radius: 12px; padding: .6rem .9rem; margin: .6rem 0; font-size: .92rem; }
+.hyg .bandeau-alerte b { color: var(--f-ko); }
+.hyg .bandeau-alerte ul { margin: .3rem 0 0; padding-left: 1.1rem; }
+.hyg .alerte-douce { background: var(--f-or-fond); border-radius: 10px; padding: .6rem .8rem; margin: .6rem 0; font-size: .92rem; }
+.hyg .alerte-douce ol { margin: .3rem 0 0; padding-left: 1.2rem; display: grid; gap: .3rem; }
+.hyg .tuiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: .7rem; margin: 1rem 0; }
+@media (max-width: 899px) { .hyg .tuile.principale { grid-column: span 2; min-height: 6.5rem; } }
+@media (min-width: 900px) { .hyg .tuiles { grid-template-columns: repeat(5, 1fr); } }
+.hyg .tuile { text-align: left; background: var(--f-carte); border: 1.5px solid var(--f-ligne); border-radius: 16px; padding: 1rem; font: inherit; color: var(--f-vert); cursor: pointer;
+  display: grid; gap: .25rem; align-content: start; min-height: 8.5rem; }
+.hyg .tuile:hover, .hyg .tuile:focus-visible { border-color: var(--f-vert); }
+.hyg .tuile i { font-style: normal; width: 2.6rem; height: 2.6rem; border-radius: 12px; background: var(--f-vert); color: var(--f-or); display: grid; place-items: center; font-size: 1.3rem; font-weight: 700; margin-bottom: .3rem; }
+.hyg .tuile b { font-size: 1rem; line-height: 1.25; }
+.hyg .tuile span { font-size: .82rem; color: var(--f-gris); }
+
+/* Températures */
+.hyg .ligne-temp { display: grid; grid-template-columns: 1fr 110px; gap: .4rem .8rem; align-items: center; padding: .7rem 0; border-bottom: 1px solid var(--f-ligne); }
+.hyg .ligne-temp:last-of-type { border-bottom: 0; }
+.hyg .ligne-temp small { display: block; color: var(--f-gris); font-size: .84rem; }
+.hyg .ligne-temp input { font-size: 1.25rem; text-align: center; font-weight: 700; }
+.hyg .ligne-temp.hors input { border-color: var(--f-ko); color: var(--f-ko); background: var(--f-ko-fond); }
+.hyg .ligne-temp .action-temp { grid-column: 1 / -1; color: var(--f-ko); font-weight: 600; }
+
+/* Nettoyage */
+.hyg .liste-net { padding: .3rem 1rem; }
+.hyg label.check.net { display: flex; gap: .8rem; align-items: center; padding: .7rem 0; border-bottom: 1px solid var(--f-ligne); margin: 0; cursor: pointer; }
+.hyg label.check.net:last-child { border-bottom: 0; }
+.hyg label.check.net input { width: 28px; height: 28px; flex: none; accent-color: var(--f-vert); }
+.hyg label.check.net small { display: block; color: var(--f-gris); font-size: .84rem; font-weight: 400; }
+.hyg label.check.net.fait b { text-decoration: line-through; text-decoration-color: var(--f-or); }
+
+/* Listes */
+.hyg .liste { display: grid; gap: .5rem; }
+.hyg .element { display: flex; justify-content: space-between; align-items: center; gap: .8rem; background: var(--f-carte); border: 1px solid var(--f-ligne); border-left: 4px solid var(--f-ligne); border-radius: 12px; padding: .6rem .8rem; }
+.hyg .element small { display: block; color: var(--f-gris); font-size: .84rem; margin-top: .1rem; }
+.hyg .element.ko { border-left-color: var(--f-ko); }
+.hyg .element.passe { opacity: .6; }
+.hyg .etat-ok { font-size: .8rem; font-weight: 700; color: var(--f-ok); background: var(--f-ok-fond); border-radius: 99px; padding: .15rem .6rem; white-space: nowrap; }
+
+/* Registre */
+.hyg .tableau { overflow-x: auto; background: var(--f-carte); border: 1px solid var(--f-ligne); border-radius: 12px; }
+.hyg table { width: 100%; border-collapse: collapse; font-size: .86rem; font-variant-numeric: tabular-nums; }
+.hyg th { text-align: left; color: var(--f-gris); font-weight: 600; padding: .5rem .6rem; border-bottom: 2px solid var(--f-vert); white-space: nowrap; }
+.hyg td { padding: .45rem .6rem; border-bottom: 1px solid var(--f-ligne); vertical-align: top; }
+.hyg .titre-registre { font-size: 1.15rem; }
+
+/* Impression : étiquette DLC et registre (zone #print de commun.css) */
+.etiquette-dlc { width: 62mm; border: 2px solid #000; border-radius: 6px; padding: 3mm; font: 11pt/1.3 system-ui, sans-serif; color: #000; }
+.etiquette-dlc .p { display: block; font-size: 15pt; margin-bottom: 1mm; }
+.etiquette-dlc .dlc { font-weight: 700; font-size: 12pt; margin: 2mm 0; border-top: 1px solid #000; border-bottom: 1px solid #000; padding: 1mm 0; }
+.etiquette-dlc .s { font-size: 8pt; }
+.registre-papier { font: 9pt/1.3 system-ui, sans-serif; color: #000; }
+.registre-papier h2, .registre-papier h3 { font-family: Georgia, serif; font-weight: 400; margin: 4mm 0 2mm; }
+.registre-papier table { width: 100%; border-collapse: collapse; }
+.registre-papier th, .registre-papier td { border: 1px solid #999; padding: 1mm 1.5mm; text-align: left; vertical-align: top; }
+.registre-papier .tableau { overflow: visible; }
