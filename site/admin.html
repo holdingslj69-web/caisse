@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Espace réservé · Mon site</title>
+  <meta name="theme-color" content="#1f2a24">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" href="icone.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../css/commun.css">
+  <link rel="stylesheet" href="../css/bistrot.css">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body class="adm">
+  <section id="ecran-login" class="centre" hidden>
+    <form class="carte-msg" id="form-login">
+      <div class="logo">S</div>
+      <h1>Espace réservé</h1>
+      <p class="muted">Modifier le site. Même compte que la caisse et Schedule.</p>
+      <label>E-mail du gérant ou identifiant<input name="identifiant" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
+      <label>Mot de passe<input type="password" name="password" autocomplete="current-password" required></label>
+      <button class="btn primary grand">Se connecter</button>
+      <p class="erreur" id="login-erreur" role="alert"></p>
+      <button type="button" class="btn ghost" id="btn-sortir" hidden>Changer de compte</button>
+      <p><a class="btn ghost" href="index.html">← Retour au site</a></p>
+    </form>
+  </section>
+  <section id="ecran-chargement" class="centre"><div class="spinner" aria-label="Chargement"></div></section>
+
+  <section id="ecran-app" hidden>
+    <header class="barre">
+      <div class="barre-g"><span class="logo sm">S</span><div><strong>Mon site</strong><small id="etat">—</small></div></div>
+      <div class="barre-m">
+        <button class="ico" id="b-annuler" title="Annuler (Ctrl+Z)" aria-label="Annuler">↶</button>
+        <button class="ico" id="b-retablir" title="Rétablir" aria-label="Rétablir">↷</button>
+        <span class="sep"></span>
+        <button class="ico actif" data-ecran="ordi" title="Aperçu ordinateur" aria-label="Aperçu ordinateur">🖥️</button>
+        <button class="ico" data-ecran="tel" title="Aperçu téléphone" aria-label="Aperçu téléphone">📱</button>
+      </div>
+      <div class="barre-d">
+        <button class="btn petit voir-apercu" id="b-bascule">👁️ Aperçu</button>
+        <a class="btn petit" id="b-voir" target="_blank" rel="noopener">Voir le site</a>
+        <button class="btn primary petit" id="b-publier">Publier</button>
+        <button class="ico" id="b-quitter" title="Se déconnecter" aria-label="Se déconnecter">⎋</button>
+      </div>
+    </header>
+    <div class="atelier">
+      <aside class="panneau">
+        <nav class="onglets-p" aria-label="Réglages du site">
+          <button data-onglet="pages" class="actif">🧱<span>Pages</span></button>
+          <button data-onglet="style">🎨<span>Style</span></button>
+          <button data-onglet="infos">🏷️<span>Infos</span></button>
+          <button data-onglet="resa">📅<span>Réserv.</span></button>
+          <button data-onglet="boutique">🛍️<span>Boutique</span></button>
+          <button data-onglet="photos">🖼️<span>Photos</span></button>
+        </nav>
+        <div class="panneau-corps" id="panneau"></div>
+      </aside>
+      <div class="scene"><div class="cadre ordi" id="cadre"><iframe id="apercu" title="Aperçu du site" src="index.html?apercu=1"></iframe></div></div>
+    </div>
+  </section>
+  <script type="module" src="admin.js"></script>
+</body>
+</html>

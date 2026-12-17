@@ -44,6 +44,7 @@ const S = {
   hh: null,            // happy hour en cours { nom, fin, articles: [{ id, prix }] }
   pb: null,            // réglages des pourboires
   resas: [],           // réservations du jour
+  retraits: null,      // commandes de la boutique du site à préparer (null = boutique pas installée)
 };
 // Droits du profil connecté (Administrateur, Directeur, Manager, Serveur — réglables dans « Profils »)
 const DROITS_RESPONSABLE = ['encaisser', 'transferer', 'remise', 'annuler_envoye', 'autoriser', 'avoir', 'tiroir', 'rapport_x', 'profils'];
@@ -119,10 +120,15 @@ async function chargerV28() {
 async function chargerHH() {
   try { S.hh = await rpc('caisse_happy_hour_actuelle', { p_token: S.jeton }); } catch { S.hh = null; }
 }
+async function chargerRetraits() {
+  if (!S.op) return;
+  try { S.retraits = await appel('caisse_boutique_liste') || []; } catch { S.retraits = null; }
+}
 async function chargerResas() {
   if (!S.op) return;
   const j = new Date(); const iso = new Date(j.getTime() - j.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   try { S.resas = await appel('caisse_reservations_liste', { p_debut: iso, p_fin: iso }) || []; } catch { S.resas = []; }
+  try { S.demandes = await appel('caisse_reservations_demandes') || []; } catch { S.demandes = []; }   // demandes du site (site_v1.sql), facultatif
 }
 const prixHH = a => { const h = S.hh?.articles?.find(x => x.id === a.id); return h && Number(h.prix) < Number(a.prix) ? Number(h.prix) : null; };
 const prixVente = a => prixHH(a) ?? Number(a.prix);
@@ -157,6 +163,7 @@ async function rafraichir() {
   chargerPrets();
   chargerHH();
   chargerResas();
+  chargerRetraits();
   await chargerJour();
   const v = S.version;
   try {
@@ -328,7 +335,8 @@ function outils() {
   return [
     S.jour && { a: S.jour.ouverture ? 'aujourdhui' : (S.jour.peut_ouvrir ? 'ouvrir-caisse' : 'aujourdhui'), i: 'soleil', nom: S.jour.ouverture ? 'Aujourd\'hui' : motOuverture(), sous: 'Fond de caisse, équipe connectée, chiffres du jour' },
     { a: 'prets', i: 'cloche', nom: 'Prêts à servir', sous: S.prets.length ? `${S.prets.length} bon${S.prets.length > 1 ? 's' : ''} prêt${S.prets.length > 1 ? 's' : ''}` : 'Rien à servir pour l\'instant' },
-    { a: 'reservations', i: 'horloge', nom: 'Réservations', sous: S.resas.filter(r => r.statut === 'prevue').length ? `${S.resas.filter(r => r.statut === 'prevue').length} à venir aujourd'hui` : 'Carnet, clients des Fidèles' },
+    { a: 'reservations', i: 'horloge', nom: 'Réservations', sous: [(S.demandes || []).length && `🌐 ${S.demandes.length} demande(s) du site à confirmer`, S.resas.filter(r => r.statut === 'prevue').length && `${S.resas.filter(r => r.statut === 'prevue').length} à venir aujourd'hui`].filter(Boolean).join(' · ') || 'Carnet, clients des Fidèles' },
+    S.retraits && { a: 'retraits', i: 'ticket', nom: 'Retraits boutique', sous: S.retraits.filter(c => c.statut === 'payee' || c.statut === 'prete').length ? `${S.retraits.filter(c => c.statut === 'payee' || c.statut === 'prete').length} commande(s) payée(s) en ligne à remettre` : 'Commandes du site (vins, traiteur)' },
     { a: 'tickets', i: 'ticket', nom: 'Tickets du jour', sous: 'Duplicatas, avoirs' },
     peut('tiroir') && { a: 'tiroir', i: 'tiroir', nom: 'Ouvrir le tiroir', sous: 'Sans vente, motif gardé dans le journal' },
     peut('rapport_x') && { a: 'rapport-x', i: 'graphique', nom: 'Rapport X', sous: 'Lecture des ventes du jour' },
@@ -840,30 +848,87 @@ function allergenesTable() {
 
 // ------------------------------------------------------------------ Réservations (carnet du jour, clients des Fidèles)
 const isoJour = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-const STATUTS_RESA = { prevue: 'Prévue', arrivee: 'Installée', annulee: 'Annulée', absent: 'Absent' };
+const STATUTS_RESA = { demande: 'À confirmer', prevue: 'Prévue', arrivee: 'Installée', annulee: 'Annulée', absent: 'Absent', refusee: 'Refusée' };
 async function ecranReservations(jour = isoJour(new Date())) {
   let liste = [];
   try { liste = await appel('caisse_reservations_liste', { p_debut: jour, p_fin: jour }) || []; }
   catch (e) { return toast(/caisse_reservations_liste/.test(e.message) ? 'Réservations : mise à jour de la base à faire (caisse_v28.sql).' : e.message, 'err'); }
   const d = new Date(jour + 'T12:00:00');
-  const couverts = liste.filter(r => r.statut !== 'annulee' && r.statut !== 'absent').reduce((t, r) => t + r.couverts, 0);
+  const couverts = liste.filter(r => !['annulee', 'absent', 'refusee', 'demande'].includes(r.statut)).reduce((t, r) => t + r.couverts, 0);
   const m = modale(html`<div class="resa-tete"><button class="rond" data-j="-1" aria-label="Jour précédent">‹</button>
       <div><h2>Réservations</h2><small class="muted">${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} · ${couverts} couvert${couverts > 1 ? 's' : ''}</small></div>
       <button class="rond" data-j="1" aria-label="Jour suivant">›</button></div>
+    ${(S.demandes || []).length ? html`<div class="demandes-site">🌐 <b>Demandes du site à confirmer :</b> ${S.demandes.map(x => html`<button class="puce mini" data-aller="${x.jour}">${new Date(x.jour + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })} ${x.heure} · ${x.nom} (${x.couverts})</button>`)}</div>` : ''}
     <div class="liste-resa">${liste.length ? liste.map(r => html`<div class="resa ${r.statut}">
         <div class="h">${r.heure}</div>
-        <div class="q"><b>${r.nom}</b> · ${r.couverts} pers.${r.table ? ' · T' + r.table : ''}${r.fidele ? html` <span class="puce mini">⭐ ${r.client_prenom || 'Fidèle'}</span>` : ''}
+        <div class="q">${r.statut === 'demande' ? html`<span class="puce mini danger">🌐 Site · à confirmer</span> ` : ''}<b>${r.nom}</b> · ${r.couverts} pers.${r.table ? ' · T' + r.table : ''}${r.fidele ? html` <span class="puce mini">⭐ ${r.client_prenom || 'Fidèle'}</span>` : ''}
           ${r.allergies?.length || r.allergies_note ? html`<small class="alerte-txt">⚠️ ${[...(r.allergies || []).map(a => ALLERGENES[a] || a), r.allergies_note].filter(Boolean).join(', ')}</small>` : ''}
-          ${r.notes ? html`<small>${r.notes}</small>` : ''}${r.telephone ? html`<small>${r.telephone}</small>` : ''}</div>
-        <div class="b">${r.statut === 'prevue' ? html`<button class="btn primary petit" data-installer="${r.id}">Installer</button><button class="btn petit" data-modifier="${r.id}">Modifier</button>`
+          ${r.notes ? html`<small>${r.notes}</small>` : ''}${r.telephone ? html`<small>${r.telephone}${r.email ? ' · ' + r.email : ''}</small>` : ''}</div>
+        <div class="b">${r.statut === 'demande' ? html`<button class="btn primary petit" data-confirmer="${r.id}">Confirmer</button><button class="btn petit" data-refuser="${r.id}">Refuser</button>`
+          : r.statut === 'prevue' ? html`<button class="btn primary petit" data-installer="${r.id}">Installer</button><button class="btn petit" data-modifier="${r.id}">Modifier</button>`
           : html`<span class="etat-resa">${STATUTS_RESA[r.statut]}</span>`}</div></div>`) : brut('<p class="muted">Aucune réservation ce jour-là.</p>')}</div>
     <div class="actions"><button class="btn" data-fermer>Fermer</button><button class="btn primary" data-nouvelle>＋ Nouvelle réservation</button></div>`, { large: true });
   m.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.aller) { m.fermer(); return ecranReservations(b.dataset.aller); }
     if (b.dataset.j) { m.fermer(); const n = new Date(d); n.setDate(n.getDate() + Number(b.dataset.j)); return ecranReservations(isoJour(n)); }
     if (b.dataset.nouvelle != null) { m.fermer(); return formulaireResa({ jour }); }
     if (b.dataset.modifier) { m.fermer(); return formulaireResa(liste.find(r => r.id === b.dataset.modifier)); }
     if (b.dataset.installer) { m.fermer(); return installerResa(b.dataset.installer); }
+    if (b.dataset.confirmer || b.dataset.refuser) {
+      const r = liste.find(x => x.id === (b.dataset.confirmer || b.dataset.refuser));
+      if (b.dataset.refuser && !(await confirmer(`Refuser la demande de ${r.nom} ? Pensez à le prévenir${r.telephone ? ' au ' + r.telephone : ''}.`, { ok: 'Refuser', danger: true }))) return;
+      try {
+        await appel('caisse_reservation_statut', { p_resa: r.id, p_statut: b.dataset.confirmer ? 'prevue' : 'refusee' });
+        toast(b.dataset.confirmer ? `Confirmée ✓ · prévenez ${r.nom}${r.telephone ? ' (' + r.telephone + ')' : ''}` : 'Demande refusée');
+        m.fermer(); chargerResas().then(rendre); ecranReservations(jour);
+      } catch (err) { toast(err.message, 'err'); }
+    }
+  });
+}
+// ------------------------------------------------------------------ Retraits de la boutique du site (payés en ligne)
+// « Remettre » enregistre la vente dans la caisse (ticket ordinaire, règlement « Autre » = payé en ligne) : chaîne fiscale inchangée.
+async function ecranRetraits() {
+  await chargerRetraits();
+  if (S.retraits == null) return toast('Boutique du site : mise à jour de la base à faire (boutique_v1.sql).', 'err');
+  const l = S.retraits;
+  const auj = isoJour(new Date());
+  const ET = { payee: 'Payée · à préparer', prete: 'Prête', remise: 'Remise' };
+  const m = modale(html`<h2>Retraits boutique</h2><p class="muted small">Commandes payées en ligne sur le site, à remettre au client.</p>
+    <div class="liste-resa">${l.length ? l.map(c => html`<div class="resa ${c.statut === 'remise' ? 'arrivee' : 'prevue'}">
+        <div class="h">${c.retrait_jour === auj ? c.retrait_heure : brut(`${new Date(c.retrait_jour + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}<br>${c.retrait_heure}`)}</div>
+        <div class="q"><b>n°${c.numero} · ${c.nom}</b> · ${eur(c.total)}${c.contient_vin ? html` <span class="puce mini danger">🍷 Vin : pièce d'identité</span>` : ''}
+          <small>${c.lignes.map(x => `${x.quantite} × ${x.nom}`).join(' · ')}</small>
+          ${c.note ? html`<small>« ${c.note} »</small>` : ''}${c.telephone ? html`<small>${c.telephone}</small>` : ''}
+          ${c.a_verifier ? html`<small class="alerte-txt">⚠️ ${c.a_verifier}</small>` : ''}</div>
+        <div class="b">${c.statut === 'payee' ? html`<button class="btn petit" data-prete="${c.id}">Prête</button>` : ''}
+          ${c.statut === 'payee' || c.statut === 'prete' ? html`<button class="btn primary petit" data-remettre="${c.id}">Remettre</button>` : html`<span class="etat-resa">${ET[c.statut] || c.statut}${c.remise_par ? ' · ' + c.remise_par : ''}</span>`}</div></div>`)
+      : brut('<p class="muted">Aucune commande à remettre.</p>')}</div>
+    <div class="actions"><button class="btn" data-fermer>Fermer</button></div>`, { large: true });
+  m.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.prete) {
+      try { await appel('caisse_boutique_prete', { p_id: b.dataset.prete }); m.fermer(); ecranRetraits(); } catch (err) { toast(err.message, 'err'); }
+    }
+    if (b.dataset.remettre) {
+      const c = l.find(x => x.id === b.dataset.remettre);
+      let age = false;
+      if (c.contient_vin) {
+        age = await new Promise(ok => {
+          const q = modale(html`<p class="question">🍷 Cette commande contient de l'alcool.<br>Vérifie la <b>pièce d'identité</b> : le client doit avoir <b>18 ans ou plus</b>.</p>
+            <p class="small muted">Vente interdite aux mineurs (art. L3342-1 du Code de la santé publique). S'il ne peut pas prouver son âge, ne remets pas le vin et préviens le gérant (remboursement).</p>
+            <div class="actions"><button class="btn" data-non>Pas de pièce d'identité</button><button class="btn primary" data-oui>J'ai vérifié : 18 ans ou plus</button></div>`, { onClose: () => ok(false) });
+          q.querySelector('[data-oui]').onclick = () => { q.closest('.modale-fond').remove(); ok(true); };
+          q.querySelector('[data-non]').onclick = () => q.fermer();
+        });
+        if (!age) return;
+      } else if (!(await confirmer(`Remettre la commande n°${c.numero} à ${c.nom} ? La vente (${eur(c.total)}, payée en ligne) est enregistrée dans la caisse.`, { ok: 'Remettre' }))) return;
+      try {
+        await appel('caisse_boutique_remettre', { p_id: c.id, p_age_verifie: age });
+        toast(`Remise ✓ · vente enregistrée en caisse (payée en ligne)`);
+        m.fermer(); rafraichir(); ecranRetraits();
+      } catch (err) { toast(err.message, 'err'); }
+    }
   });
 }
 function formulaireResa(r = {}) {
@@ -3435,6 +3500,7 @@ async function agir(a, b) {
   if (a === 'formule') choisirFormule(id);
   if (a === 'allergenes') allergenesTable();
   if (a === 'reservations') ecranReservations();
+  if (a === 'retraits') ecranRetraits();
   if (a === 'resa-installer') installerResa(id);
 }
 

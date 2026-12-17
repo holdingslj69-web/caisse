@@ -12,7 +12,7 @@ rm -rf "$SORTIE" && mkdir -p "$SORTIE/caisse" "$SORTIE/schedule"
 # Caisse : tout le site, sans les fichiers de travail (scripts SQL, tests, documentation, Worker)
 cd "$RACINE"
 for f in *; do
-  case "$f" in supabase|tests|docs|worker|scripts|dist|controles|README.md|ARCHITECTURE.md|CLAUDE.md) ;;
+  case "$f" in supabase|tests|docs|worker|scripts|dist|dist-site|controles|README.md|ARCHITECTURE.md|CLAUDE.md) ;;
     *) cp -R "$f" "$SORTIE/caisse/" ;;
   esac
 done

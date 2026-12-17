@@ -33,6 +33,7 @@ const APPS = [
   ['aide', 'Mode d\'emploi, questions, signalement d\'un problème'],
   ['schedule', 'Planning, demandes, heures, registre du personnel ; pointeuse sur la tablette du Bistrot'],
   ['fideles', 'Programme de fidélité des clients (site séparé)'],
+  ['site', 'Site internet du restaurant : présentation, carte, demandes de réservation, boutique en ligne (vins, traiteur) avec retrait sur place'],
 ];
 const LIBRES = [
   ['supabase-js', 'MIT', 'connexion à la base de données'],
@@ -126,7 +127,8 @@ function rendre(i, vSchedule) {
         <tr><td>Équipe : planning et heures</td><td data-l="Données">Identité, contrat, planning, heures pointées, absences, registre du personnel</td><td data-l="Pourquoi">Obligations de l'employeur et contrat de travail</td><td data-l="Conservation">Durée du contrat, puis délais légaux (registre : 5 ans après le départ ; décomptes d'heures : 1 an au moins ; doubles des fiches de paie : 5 ans)</td></tr>
         <tr><td>Équipe : caisse</td><td data-l="Données">Prénom et initiale, code personnel (chiffré), opérations faites en caisse</td><td data-l="Pourquoi">Obligation fiscale (traçabilité des opérations)</td><td data-l="Conservation">6 ans</td></tr>
         <tr><td>Équipe : Ma Com'</td><td data-l="Données">Photos déposées, avec l'accord des personnes photographiées</td><td data-l="Pourquoi">Communication du restaurant (consentement, droit à l'image)</td><td data-l="Conservation">Jusqu'au retrait de l'accord</td></tr>
-        <tr><td>Réservations</td><td data-l="Données">Nom, téléphone, nombre de personnes, notes ; allergies annoncées ; lien avec la carte des Fidèles si le client en a une</td><td data-l="Pourquoi">Gérer la réservation (mesures précontractuelles) ; allergies : sécurité du repas, à la demande du client</td><td data-l="Conservation">Allergies : effacées 2 jours après le repas ; nom et téléphone : 1 an</td></tr>
+        <tr><td>Réservations</td><td data-l="Données">Nom, téléphone (et e-mail facultatif pour une demande faite sur le site), nombre de personnes, notes ; allergies annoncées ; lien avec la carte des Fidèles si le client en a une</td><td data-l="Pourquoi">Gérer la réservation (mesures précontractuelles) ; allergies : sécurité du repas, à la demande du client</td><td data-l="Conservation">Allergies : effacées 2 jours après le repas ; nom et téléphone : 1 an</td></tr>
+        <tr><td>Boutique en ligne</td><td data-l="Données">Nom, téléphone, e-mail, produits commandés, jour et heure de retrait, confirmation d'avoir 18 ans (vin) ; le paiement par carte est fait chez Stripe : nous ne voyons jamais le numéro de carte</td><td data-l="Pourquoi">Exécuter la commande (contrat) ; obligations comptables et fiscales ; interdiction de vendre de l'alcool aux mineurs (obligation légale)</td><td data-l="Conservation">Téléphone et e-mail : 13 mois après le retrait ; commande (nom, produits, montant) : 10 ans (pièce comptable)</td></tr>
         <tr><td>Équipe : pourboires</td><td data-l="Données">Prénom du serveur, montant et date des pourboires reçus par carte</td><td data-l="Pourquoi">Reverser les pourboires et les déclarer (paie)</td><td data-l="Conservation">6 ans</td></tr>
         <tr><td>Équipe : Hygiène</td><td data-l="Données">Prénom et nom de la personne qui fait un relevé, un nettoyage, une réception ou une étiquette ; températures des frigos (saisies ou envoyées par les sondes)</td><td data-l="Pourquoi">Obligation de traçabilité sanitaire (règlement (CE) n° 852/2004, plan de maîtrise sanitaire)</td><td data-l="Conservation">Registre : le temps fixé par le plan de maîtrise sanitaire (à préciser) ; mesures brutes des sondes : 120 jours</td></tr>
         <tr><td>Mode d'emploi</td><td data-l="Données">Prénom, question posée, détails techniques de l'appareil (sans e-mail ni numéro)</td><td data-l="Pourquoi">Dépannage (intérêt légitime)</td><td data-l="Conservation">Jusqu'à la résolution, puis 1 an au plus</td></tr>
@@ -134,13 +136,13 @@ function rendre(i, vSchedule) {
     </table></div>
     <h3>Qui reçoit les données</h3>
     <p>Les personnes habilitées du restaurant, chacune pour ce qui la concerne ; l'expert-comptable ; l'administration fiscale ou l'inspection du travail lorsque la loi le prévoit.
-      Prestataires techniques, qui agissent sur nos instructions : Supabase (base de données), Cloudflare (hébergement des pages et assistant d'aide), FormSubmit (e-mails de signalement d'un problème).
+      Prestataires techniques, qui agissent sur nos instructions : Supabase (base de données), Cloudflare (hébergement des pages et du site internet, assistant d'aide), Stripe (paiement en ligne de la boutique), FormSubmit (e-mails de signalement d'un problème).
       Certains sont des sociétés américaines : les transferts éventuels hors de l'Union européenne sont encadrés par les garanties prévues par le RGPD (clauses contractuelles types de la Commission européenne ou cadre de protection des données UE–États-Unis).</p>
     <h3>Vos droits</h3>
     <p>Vous pouvez demander l'accès à vos données, leur rectification, leur effacement, la limitation ou l'opposition à leur traitement, leur portabilité, et retirer votre consentement à tout moment. Écrivez ${ecrireA}. Nous répondons sous un mois.
       Si vous estimez que vos droits ne sont pas respectés, vous pouvez saisir la CNIL : 3 place de Fontenoy, TSA 80715, 75334 Paris Cedex 07 (cnil.fr).</p>
     <h3>Cookies et stockage dans le navigateur</h3>
-    <p>Aucun cookie publicitaire ni de mesure d'audience. Les applis gardent seulement dans votre navigateur ce qui est nécessaire à leur fonctionnement (connexion, appareil autorisé, préférences d'affichage, articles en attente sans réseau). Ce stockage strictement nécessaire ne demande pas de consentement (article 82 de la loi Informatique et Libertés).</p>
+    <p>Aucun cookie publicitaire ni de mesure d'audience. Les applis et le site gardent seulement dans votre navigateur ce qui est nécessaire à leur fonctionnement (connexion, appareil autorisé, préférences d'affichage, articles en attente sans réseau, panier de la boutique). Ce stockage strictement nécessaire ne demande pas de consentement (article 82 de la loi Informatique et Libertés).</p>
     <h3>Sécurité</h3>
     <p>Connexion chiffrée (HTTPS), droits vérifiés par la base de données pour chaque personne, codes personnels chiffrés, journal des opérations de caisse inaltérable.</p>
   </section>

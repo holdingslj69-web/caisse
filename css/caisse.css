@@ -223,3 +223,4 @@ em.pl { font-style: normal; font-size: .72rem; font-weight: 700; background: #3b
 .rail-btn.allergies-ok { background: #b3402e !important; color: #fff !important; }
 .tuile.formule .t-stock { position: static; display: block; font-style: normal; font-size: .68rem; margin-top: .2rem; }
 .stepper-mp.formule { justify-content: center; } .stepper-mp.formule b { background: #c8a45c; color: #1f2a24; border-radius: 8px; padding: 0 .45rem; }
+.demandes-site { background: #fff6e0; border: 1px solid #e8c76d; border-radius: 10px; padding: 8px 10px; margin: 6px 0 10px; font-size: .88rem; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
