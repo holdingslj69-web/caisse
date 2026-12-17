@@ -29,6 +29,7 @@ const APPS = [
   ['brigade', 'Factures fournisseurs, prix d\'achat, inventaire, food cost'],
   ['carte', 'Carte des clients : QR code à table et version papier'],
   ['macom', 'Réseaux sociaux, avis clients, idées de publications'],
+  ['hygiene', 'Hygiène (HACCP) : températures, nettoyage, traçabilité des produits, registre sanitaire'],
   ['aide', 'Mode d\'emploi, questions, signalement d\'un problème'],
   ['schedule', 'Planning, demandes, heures, registre du personnel ; pointeuse sur la tablette du Bistrot'],
   ['fideles', 'Programme de fidélité des clients (site séparé)'],
@@ -104,7 +105,7 @@ function rendre(i, vSchedule) {
     </ol>
     <h3>Les applis de l'équipe : conditions d'utilisation</h3>
     <ol class="lg-articles">
-      <li><b>Accès.</b> La caisse, l'espace gérant, Schedule, Brigade, La Carte et Ma Com' sont réservés à l'équipe du restaurant. Chacun a son compte et son code personnel, qu'il ne donne à personne. Le gérant ouvre et retire les accès.</li>
+      <li><b>Accès.</b> La caisse, l'espace gérant, Schedule, Brigade, La Carte, Ma Com' et Hygiène sont réservés à l'équipe du restaurant. Chacun a son compte et son code personnel, qu'il ne donne à personne. Le gérant ouvre et retire les accès.</li>
       <li><b>Traçabilité.</b> Pour des raisons fiscales, chaque opération de caisse (vente, annulation, remise, duplicata, ouverture du tiroir, fermeture) est enregistrée avec le nom de la personne, sans possibilité de modification ni de suppression.</li>
       <li><b>Pointage.</b> La pointeuse enregistre seulement les heures d'arrivée et de départ, sans géolocalisation ni photo. Chaque salarié consulte et signe ses propres relevés d'heures ; un relevé signé ne peut plus être modifié.</li>
       <li><b>Disponibilité.</b> Les applis sont fournies en l'état et peuvent être momentanément indisponibles (maintenance, réseau). Sans réseau, la caisse garde les articles saisis et les envoie dès le retour de la connexion.</li>
@@ -125,6 +126,7 @@ function rendre(i, vSchedule) {
         <tr><td>Équipe : planning et heures</td><td data-l="Données">Identité, contrat, planning, heures pointées, absences, registre du personnel</td><td data-l="Pourquoi">Obligations de l'employeur et contrat de travail</td><td data-l="Conservation">Durée du contrat, puis délais légaux (registre : 5 ans après le départ ; décomptes d'heures : 1 an au moins ; doubles des fiches de paie : 5 ans)</td></tr>
         <tr><td>Équipe : caisse</td><td data-l="Données">Prénom et initiale, code personnel (chiffré), opérations faites en caisse</td><td data-l="Pourquoi">Obligation fiscale (traçabilité des opérations)</td><td data-l="Conservation">6 ans</td></tr>
         <tr><td>Équipe : Ma Com'</td><td data-l="Données">Photos déposées, avec l'accord des personnes photographiées</td><td data-l="Pourquoi">Communication du restaurant (consentement, droit à l'image)</td><td data-l="Conservation">Jusqu'au retrait de l'accord</td></tr>
+        <tr><td>Équipe : Hygiène</td><td data-l="Données">Prénom et nom de la personne qui fait un relevé, un nettoyage, une réception ou une étiquette ; températures des frigos (saisies ou envoyées par les sondes)</td><td data-l="Pourquoi">Obligation de traçabilité sanitaire (règlement (CE) n° 852/2004, plan de maîtrise sanitaire)</td><td data-l="Conservation">Registre : le temps fixé par le plan de maîtrise sanitaire (à préciser) ; mesures brutes des sondes : 120 jours</td></tr>
         <tr><td>Mode d'emploi</td><td data-l="Données">Prénom, question posée, détails techniques de l'appareil (sans e-mail ni numéro)</td><td data-l="Pourquoi">Dépannage (intérêt légitime)</td><td data-l="Conservation">Jusqu'à la résolution, puis 1 an au plus</td></tr>
       </tbody>
     </table></div>
