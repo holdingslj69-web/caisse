@@ -533,7 +533,7 @@ function vueCommande() {
       <button class="rail-btn primaire" data-a="encaisser" ${brut((totalAffiche() > 0 || c.lignes.length) && peut('encaisser') ? '' : 'disabled')}>💳<span>Encaisser</span></button>
     </aside>
     <section class="note2">
-      <div class="note2-tete"><h2>${titre}</h2>${c.client ? html`<button class="puce client" data-a="client">👤 ${c.client}</button>` : ''}</div>
+      <div class="note2-tete"><h2>${titreCmd(c)}</h2>${c.client ? html`<button class="puce client" data-a="client">⭐ Points fidélité</button>` : ''}</div>
       ${texteAllergies(c) ? html`<button class="bandeau-allergies" data-a="allergenes">⚠️ Allergies : ${texteAllergies(c)}</button>` : ''}
       <div class="lignes2">${brut(blocLignes(c))}</div>
       <div class="note2-pied">${Number(c.regle) ? html`<span class="muted">Déjà réglé ${eur(c.regle)}</span>` : ''}<span>${Number(c.regle) ? 'Reste' : 'Total'}</span><strong>${eur(totalAffiche())}</strong></div>
@@ -1099,14 +1099,15 @@ function totaux(c) {
 }
 
 const aEnvoyer = c => c.lignes.some(l => !l.envoye && l.destination !== 'aucune') || S.attente.some(a => a.destination !== 'aucune');
-const titreCmd = c => (c.table ? `Table ${c.table}` : (c.libelle || 'Comptoir'));
+// Nom du client (carte des Fidèles) toujours visible sur la note : « Table 12 · Marc D. » ou « Marc D. »
+const titreCmd = c => (c.table ? `Table ${c.table}${c.client ? ' · ' + c.client : ''}` : (c.client || c.libelle || 'Comptoir'));
 const sousTitreCmd = c => [c.table_id || c.couverts ? `${c.couverts || 0} couvert${c.couverts > 1 ? 's' : ''}` : '', c.serveur].filter(Boolean).join(' · ');
 
 function colonneTicket(c) {
   const et = etatTicket(c);
   return html`<aside class="col-ticket mp-carte">
     <button class="tk-tete" data-a="infos-cmd">${icone('table')}<span><b>${titreCmd(c)}</b><small>${sousTitreCmd(c)} · ${minutes(c.ouverte_le)}</small></span><i class="etat ${et.cls}">${et.txt}</i></button>
-    ${c.client ? html`<button class="puce client" data-a="client">${icone('etoile')} ${c.client}</button>` : ''}
+    ${c.client ? html`<button class="puce client" data-a="client">${icone('etoile')} Points fidélité</button>` : ''}
     ${texteAllergies(c) ? html`<button class="bandeau-allergies" data-a="allergenes">⚠️ Allergies : ${texteAllergies(c)}</button>` : ''}
     ${brut(barrePlaces(c))}
     <div class="lignes2">${brut(blocLignes(c))}</div>

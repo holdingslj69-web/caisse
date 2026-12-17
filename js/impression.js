@@ -130,7 +130,8 @@ export function docBon(dest, bon) {
 export function docAddition(c, p) {
   const d = [texte(p.enseigne || 'Le Bistrot', { align: 'center', gras: true, grand: true }), texte(c.partielle ? 'ADDITION SÉPARÉE (PROVISOIRE)' : 'ADDITION PROVISOIRE', { align: 'center', gras: true }),
     texte('Ne constitue pas une note - document non fiscal', { align: 'center' }),
-    texte(`${c.table ? 'Table ' + c.table : c.libelle || 'Comptoir'}${c.couverts ? ' - ' + c.couverts + ' couverts' : ''} - ${dateHeure(new Date())}`), sep()];
+    texte(`${c.table ? 'Table ' + c.table : c.libelle || 'Comptoir'}${c.couverts ? ' - ' + c.couverts + ' couverts' : ''} - ${dateHeure(new Date())}`),
+    ...(c.client ? [texte(`Client : ${c.client}`, { gras: true })] : []), sep()];
   for (const l of c.lignes) {
     d.push(cols(`${l.place ? 'P' + l.place + ' ' : ''}${l.quantite} x ${l.libelle}`, nb2(l.montant)));
     const opts = (l.options || []).map(o => o.nom).join(', ');
