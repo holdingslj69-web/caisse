@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Construit le site unique « Le Bistrot » pour Cloudflare Pages :
-#   /            l'appli unique du Bistrot (dossier suite/app : Accueil, Caisse, Planning, Factures, Stock…)
-#   /applis/     l'ancienne page d'accueil (liens vers les applis déjà en service)
+#   /            page d'accueil (toutes les applis)
 #   /caisse/     caisse, espace gérant, écran cuisine, Brigade (ce dépôt)
 #   /schedule/   Schedule et la pointeuse (dépôt holdingslj69-web/schedule, récupéré à chaque construction)
 # Réglages Cloudflare Pages : commande de construction « bash scripts/cloudflare-build.sh », dossier de sortie « dist ».
@@ -13,7 +12,7 @@ rm -rf "$SORTIE" && mkdir -p "$SORTIE/caisse" "$SORTIE/schedule"
 # Caisse : tout le site, sans les fichiers de travail (scripts SQL, tests, documentation, Worker)
 cd "$RACINE"
 for f in *; do
-  case "$f" in supabase|tests|docs|worker|scripts|dist|controles|suite|README.md|ARCHITECTURE.md|CLAUDE.md) ;;
+  case "$f" in supabase|tests|docs|worker|scripts|dist|controles|README.md|ARCHITECTURE.md|CLAUDE.md) ;;
     *) cp -R "$f" "$SORTIE/caisse/" ;;
   esac
 done
@@ -28,10 +27,6 @@ for f in *; do
   esac
 done
 
-# L'appli unique du Bistrot à la racine du site, l'ancienne accueil dans /applis/
-cp -R "$RACINE/suite/app/." "$SORTIE/"
-rm -f "$SORTIE/_headers"
-mkdir -p "$SORTIE/applis"
-cp "$RACINE/scripts/accueil/index.html" "$SORTIE/applis/index.html"
-cp "$RACINE/scripts/accueil/_headers" "$SORTIE/_headers"
-echo "Site construit : $(find "$SORTIE" -type f | wc -l) fichiers (appli du Bistrot + caisse + schedule)"
+# Accueil et réglages du site
+cp -R "$RACINE/scripts/accueil/." "$SORTIE/"
+echo "Site construit : $(find "$SORTIE" -type f | wc -l) fichiers (caisse + schedule)"
