@@ -371,3 +371,15 @@
 .nf-err { color: var(--err); font-weight: 600; min-height: 1.2em; margin: 0; }
 @media (max-width: 600px) { .nf-champs { grid-template-columns: 1fr; } }
 .nf-form a { color: var(--vert); font-weight: 600; }
+
+/* Note client par QR : paiement par téléphone et « Parti sans payer » (caisse_v30) */
+.mode2.parti { width: 100%; margin-top: .5rem; grid-auto-flow: column; justify-content: center; border-color: #a3321f; color: #a3321f; font-weight: 700; }
+.bandeau-dette { background: #fbe9e5; border: 1px solid #a3321f; border-radius: 14px; padding: .6rem .8rem; color: #7c2416; }
+.qr-grand { width: min(280px, 70vw); margin: .5rem auto 1rem; background: #fff; padding: 12px; border-radius: 14px; }
+.qr-grand svg { width: 100%; height: auto; display: block; }
+.liste-en-ligne { display: grid; gap: .5rem; margin: .5rem 0; }
+.ligne-en-ligne { display: flex; gap: .8rem; align-items: center; justify-content: space-between; border: 1px solid var(--ligne); border-radius: 14px; padding: .6rem .8rem; background: #fff; }
+.ligne-en-ligne small { display: block; color: var(--doux, #5d6560); }
+.ligne-en-ligne.erreur { border-color: #a3321f; background: #fbe9e5; }
+.compte-client { border: 1px solid var(--ligne); border-radius: 14px; padding: .6rem .8rem; margin: .5rem 0; background: #fff; }
+.compte-client h3 { margin: 0 0 .3rem; }

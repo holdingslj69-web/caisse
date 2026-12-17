@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Ma note – Le Bistrot</title>
+  <meta name="theme-color" content="#1f2a24">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <link rel="stylesheet" href="css/points.css">
+  <link rel="stylesheet" href="css/applis.css">
+  <style>
+    .lignes { list-style: none; padding: 0; margin: 0 0 12px; border-top: 1px solid #ddd3c0; }
+    .lignes li { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid #ddd3c0; }
+    .total { display: flex; justify-content: space-between; font-family: Georgia, serif; font-size: 24px; margin: 6px 0 16px; }
+    .du { background: #fff; border: 2px solid var(--rouge); border-radius: 14px; padding: 14px; margin: 18px 0; }
+    .du h2 { font-family: Georgia, serif; margin: 0 0 4px; font-size: 20px; color: var(--rouge); }
+    .ok { background: #e7efe6; border-radius: 14px; padding: 14px; text-align: center; font-weight: 600; }
+    button { width: 100%; }
+  </style>
+</head>
+<body>
+  <main id="page" aria-live="polite"><p class="chargement">Un instant…</p></main>
+  <footer class="pied-bistrot" data-appli="note"></footer>
+  <script type="module" src="js/note-client.js"></script>
+</body>
+</html>

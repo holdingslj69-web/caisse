@@ -8,7 +8,7 @@ case "$BASE" in *prod*) echo "Refus : nom de base de production." >&2; exit 1;; 
 dropdb --if-exists "$BASE"; createdb "$BASE"
 P="env PGOPTIONS=-cclient_min_messages=warning psql -X -q -v ON_ERROR_STOP=1 -d $BASE"
 $P -f "$ICI/00_socle_supabase.sql"
-for f in caisse_v1 caisse_v2 caisse_v3 caisse_v4 caisse_v5 caisse_v6 caisse_v8 caisse_v9 caisse_v10 caisse_v11 caisse_v12 caisse_photos caisse_v15 caisse_v16 caisse_v17 caisse_v18 caisse_v19 caisse_v20 caisse_v22 caisse_v23 caisse_v24 caisse_v25 caisse_v26 caisse_v27 caisse_v28 caisse_v29; do
+for f in caisse_v1 caisse_v2 caisse_v3 caisse_v4 caisse_v5 caisse_v6 caisse_v8 caisse_v9 caisse_v10 caisse_v11 caisse_v12 caisse_photos caisse_v15 caisse_v16 caisse_v17 caisse_v18 caisse_v19 caisse_v20 caisse_v22 caisse_v23 caisse_v24 caisse_v25 caisse_v26 caisse_v27 caisse_v28 caisse_v29 caisse_v30; do
   echo "→ $f.sql"; $P -f "$RACINE/supabase/$f.sql" > /dev/null
 done
 psql -X -v ON_ERROR_STOP=1 -d "$BASE" -f "$ICI/10_inalterabilite.sql" 2>&1 | sed -n 's/^.*NOTICE:  //p; /ÉCHEC\|ERROR\|TOUS LES TESTS/p'
@@ -26,6 +26,8 @@ test "${PIPESTATUS[0]}" -eq 0
 psql -X -v ON_ERROR_STOP=1 -d "$BASE" -f "$ICI/25_caisse_v28.sql" 2>&1 | sed -n 's/^.*NOTICE:  //p; /ÉCHEC\|ERROR/p'
 test "${PIPESTATUS[0]}" -eq 0
 psql -X -v ON_ERROR_STOP=1 -d "$BASE" -f "$ICI/26_client_qr.sql" 2>&1 | sed -n 's/^.*NOTICE:  //p; /ÉCHEC\|ERROR/p'
+test "${PIPESTATUS[0]}" -eq 0
+psql -X -v ON_ERROR_STOP=1 -d "$BASE" -f "$ICI/27_parti_sans_payer.sql" 2>&1 | sed -n 's/^.*NOTICE:  //p; /ÉCHEC\|ERROR/p'
 test "${PIPESTATUS[0]}" -eq 0
 # Hygiène (appli à part, même base) : accès des applis puis registre HACCP
 psql -X -q -v ON_ERROR_STOP=1 -d "$BASE" -c "create or replace function public.mon_niveau() returns text language sql stable as \$\$ select coalesce(nullif(current_setting('test.niveau', true), ''), 'proprietaire') \$\$;" > /dev/null

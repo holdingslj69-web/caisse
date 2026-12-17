@@ -2,7 +2,7 @@
 // Même compte que Schedule (e-mail du gérant, ou identifiant d'un administrateur / manager).
 import { CONFIG } from './config.js';
 import { sb, rpc, traduire, eur, nb2, arrondi, dateHeure, dateCourte, isoJour, esc, html, brut, toast, modale, confirmer, demander,
-  telecharger, MODES, TVA, DESTINATIONS, enregistrerSW } from './outils.js';
+  telecharger, MODES, MODES_LIB, TVA, DESTINATIONS, enregistrerSW } from './outils.js';
 import { imprimer, docTicket, docRapport, versHtml } from './impression.js';
 import { editeurPlan } from './plan-editeur.js';
 import { telechargerDossierControle } from './dossier-controle.js';
@@ -353,7 +353,7 @@ async function vueChiffres() {
       <section class="bloc"><h3>Ventes par heure</h3>
         <div class="barres">${c.par_heure.map(h => html`<div class="barre"><i style="height:${Math.round((h.ttc / maxH) * 100)}%"></i><small>${h.heure}h</small></div>`)}</div>
         ${c.par_heure.length ? '' : brut('<p class="muted">Pas encore de vente aujourd\'hui.</p>')}</section>
-      <section class="bloc"><h3>Règlements</h3><table class="tableau compact"><tbody>${Object.entries(a.reglements).map(([m, v]) => html`<tr><td>${MODES[m] || m}</td><td>${eur(v)}</td></tr>`)}</tbody></table></section>
+      <section class="bloc"><h3>Règlements</h3><table class="tableau compact"><tbody>${Object.entries(a.reglements).map(([m, v]) => html`<tr><td>${MODES_LIB[m] || m}</td><td>${eur(v)}</td></tr>`)}</tbody></table></section>
     </div>
     <div class="deux-col">
       <section class="bloc"><h3>Top ventes du jour</h3><table class="tableau compact"><tbody>${c.top.map(t => html`<tr><td>${t.libelle}</td><td>${t.quantite}</td><td>${eur(t.ttc)}</td></tr>`)}</tbody></table></section>
@@ -413,7 +413,7 @@ async function vueVentes() {
       <div><h3>TVA</h3><table class="tableau compact"><thead><tr><th>Taux</th><th>HT</th><th>TVA</th><th>TTC</th></tr></thead><tbody>
         ${t.tva.map(v => html`<tr><td>${nb2(v.taux).replace(',00', '')} %</td><td>${nb2(v.ht)}</td><td>${nb2(v.tva)}</td><td>${nb2(v.ttc)}</td></tr>`)}
         <tr class="total"><td>Total</td><td>${nb2(t.total_ht)}</td><td>${nb2(t.total_tva)}</td><td>${nb2(t.total_ttc)}</td></tr></tbody></table></div>
-      <div><h3>Règlements</h3><table class="tableau compact"><tbody>${Object.entries(t.reglements).map(([m, v]) => html`<tr><td>${MODES[m] || m}</td><td>${eur(v)}</td></tr>`)}</tbody></table></div>
+      <div><h3>Règlements</h3><table class="tableau compact"><tbody>${Object.entries(t.reglements).map(([m, v]) => html`<tr><td>${MODES_LIB[m] || m}</td><td>${eur(v)}</td></tr>`)}</tbody></table></div>
     </div>
     <div class="deux-col">
       <div><h3>Meilleures ventes</h3><table class="tableau compact"><tbody>${r.par_article.filter(a => Number(a.quantite) > 0).slice(0, 15).map(a => html`<tr><td>${a.libelle}</td><td>${a.quantite}</td><td>${eur(a.ttc)}</td></tr>`)}</tbody></table></div>
@@ -430,7 +430,7 @@ async function vueVentes() {
     <table class="tableau compact cliquable"><thead><tr><th>N°</th><th>Heure</th><th>Table</th><th>Serveur</th><th>Paiement</th><th>Montant</th></tr></thead><tbody>
     ${tickets.map(x => html`<tr data-ticket="${x.id}" class="${x.type === 'avoir' ? 'avoir' : annules.has(x.id) ? 'annule' : ''}">
       <td>${x.numero}</td><td>${dateHeure(x.cree_le)}</td><td>${x.type === 'avoir' ? 'Avoir' : x.table_nom || 'Comptoir'}</td><td>${x.employe_nom}</td>
-      <td>${[...new Set(x.reglements.map(p => MODES[p.mode] || p.mode))].join(', ')}</td><td>${eur(x.total_ttc)}</td></tr>`)}</tbody></table>
+      <td>${[...new Set(x.reglements.map(p => MODES_LIB[p.mode] || p.mode))].join(', ')}</td><td>${eur(x.total_ttc)}</td></tr>`)}</tbody></table>
   </section>
 
   <section class="bloc"><div class="tete-section"><h3>Clôtures (Z)</h3><span class="muted small">Faites automatiquement à la fin de chaque journée, mois et année.</span></div>
@@ -464,7 +464,7 @@ async function voirTicketGestion(id) {
     const motif = await demander(`Motif de l'annulation du ticket n°${t0.numero} ?`, { obligatoire: true });
     if (!motif) return;
     const mode = t0.reglements[0]?.mode || 'especes';
-    if (!(await confirmer(`Créer un avoir de ${eur(-t0.total_ttc)} (remboursement : ${MODES[mode]}) ?`, { ok: 'Créer l\'avoir', danger: true }))) return;
+    if (!(await confirmer(`Créer un avoir de ${eur(-t0.total_ttc)} (remboursement : ${MODES_LIB[mode] || mode}) ?`, { ok: 'Créer l\'avoir', danger: true }))) return;
     try { const a = await rpc('caisse_avoir_gerant', { p_ticket: id, p_motif: motif, p_mode: mode }); m.fermer(); toast(`Avoir n°${a.numero} créé`); vueVentes(); }
     catch (e) { toast(e.message, 'err'); }
   });
@@ -484,10 +484,10 @@ async function exporterCsv() {
   try {
     const tickets = check(await sb.from('caisse_tickets').select('*').gte('jour', debut).lte('jour', fin).order('numero'));
     const taux = [...new Set(tickets.flatMap(t => t.detail_tva.map(d => Number(d.taux))))].sort((a, b) => a - b);
-    const modes = Object.keys(MODES);
+    const modes = Object.keys(MODES_LIB);
     const n = v => nb2(v);
     const entete = ['Numéro', 'Type', 'Journée', 'Date et heure', 'Table', 'Serveur', 'Total TTC', 'Total HT', 'Total TVA',
-      ...taux.flatMap(x => [`HT ${x} %`, `TVA ${x} %`]), ...modes.map(m => MODES[m]), 'Rendu', 'Ticket annulé', 'Empreinte'];
+      ...taux.flatMap(x => [`HT ${x} %`, `TVA ${x} %`]), ...modes.map(m => MODES_LIB[m] || m), 'Rendu', 'Ticket annulé', 'Empreinte'];
     const lignes = tickets.map(t => {
       const tv = Object.fromEntries(t.detail_tva.map(d => [Number(d.taux), d]));
       const rg = {}; t.reglements.forEach(r => { rg[r.mode] = (rg[r.mode] || 0) + Number(r.montant); });

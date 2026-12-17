@@ -41,6 +41,8 @@ export const dateCourte = d => new Date(d + (String(d).length === 10 ? 'T12:00:0
 export const isoJour = d => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); };
 
 export const MODES = { especes: 'Espèces', cb: 'Carte bancaire', titre_resto: 'Titre-restaurant', cheque: 'Chèque', autre: 'Autre' };
+// Règlements qui ne se choisissent pas comme les autres (caisse_v30) : affichage seulement
+export const MODES_LIB = { ...MODES, compte: 'En compte · Parti sans payer', en_ligne: 'Payé par téléphone' };
 export const TVA = [10, 20, 5.5, 2.1, 0];
 export const DESTINATIONS = { cuisine: 'Cuisine', bar: 'Bar', aucune: 'Aucune' };
 

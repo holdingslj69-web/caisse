@@ -1,7 +1,7 @@
 // Impression : imprimantes Epson réseau (ePOS-Print, sans pilote ni appli à installer),
 // sinon impression classique (AirPrint) pour la note. Le tiroir-caisse est branché sur l'imprimante de la salle.
 import { CONFIG } from './config.js';
-import { esc, nb2, dateHeure, heure, MODES } from './outils.js';
+import { esc, nb2, dateHeure, heure, MODES, MODES_LIB } from './outils.js';
 
 // ------------------------------------------------------------------ Document neutre
 // Chaque ligne : { t: 'texte', s, align, gras, grand } | { t: 'cols', g, d, gras, grand } | { t: 'sep' } | { t: 'vide' }
@@ -87,7 +87,7 @@ export function docTicket(t, p, { repas = 0 } = {}) {
   for (const v of t.tva) d.push(cols(`${nb2(v.taux).replace(',00', '')} %`, `${nb2(v.ht).padStart(8)} ${nb2(v.tva).padStart(10)} ${nb2(v.ttc).padStart(10)}`));
   d.push(cols('Total', `${nb2(t.total_ht).padStart(8)} ${nb2(t.total_tva).padStart(10)} ${nb2(t.total_ttc).padStart(10)}`));
   d.push(sep());
-  for (const r of t.reglements) d.push(cols(MODES[r.mode] || r.mode, nb2(r.montant)));
+  for (const r of t.reglements) d.push(cols(MODES_LIB[r.mode] || r.mode, nb2(r.montant)));
   if (Number(t.rendu)) d.push(cols('Rendu monnaie', nb2(t.rendu)));
   if (t.motif) d.push(texte('Motif : ' + t.motif));
   d.push(sep());
@@ -148,6 +148,7 @@ export function docAddition(c, p) {
   }
   if (Number(c.regle)) d.push(cols('Déjà réglé', nb2(c.regle)));
   d.push(cols(c.partielle ? 'TOTAL' : 'RESTE À PAYER', nb2(c.total) + ' €', { gras: true, grand: true }));
+  if (c.telephone?.url) d.push(sep(), texte('Payez sur votre téléphone : scannez !', { align: 'center', gras: true }), { t: 'qr', data: c.telephone.url, svg: c.telephone.svg });
   return d;
 }
 
@@ -183,7 +184,7 @@ export function docRapport(titre, r, p) {
     cols('Avoirs TTC', nb2(t.avoirs_ttc)), sep(), texte('TVA', { gras: true })];
   for (const v of t.tva) d.push(cols(`${nb2(v.taux).replace(',00', '')} %`, `HT ${nb2(v.ht)}  TVA ${nb2(v.tva)}`));
   d.push(sep(), texte('Règlements', { gras: true }));
-  for (const [m, v] of Object.entries(t.reglements || {})) d.push(cols(MODES[m] || m, nb2(v)));
+  for (const [m, v] of Object.entries(t.reglements || {})) d.push(cols(MODES_LIB[m] || m, nb2(v)));
   if (r.cumul != null) d.push(sep(), cols('Grand total perpétuel', nb2(r.cumul)));
   return d;
 }
@@ -206,7 +207,7 @@ export function docFermeture(f, p) {
   for (const m of ['especes', 'cb', 'titre_resto', 'cheque', 'autre']) {
     const a = Number(f.theorique?.[m] || 0), c = Number(f.compte?.[m] || 0), e = Number(f.ecarts?.[m] || 0);
     if (!a && !c) continue;
-    d.push(cols(MODES[m], `${nb2(a).padStart(8)} ${nb2(c).padStart(9)} ${(Math.abs(e) < 0.01 ? 'ok' : (e > 0 ? '+' : '') + nb2(e)).padStart(8)}`, { gras: Math.abs(e) >= 0.01 }));
+    d.push(cols(MODES_LIB[m] || m, `${nb2(a).padStart(8)} ${nb2(c).padStart(9)} ${(Math.abs(e) < 0.01 ? 'ok' : (e > 0 ? '+' : '') + nb2(e)).padStart(8)}`, { gras: Math.abs(e) >= 0.01 }));
   }
   d.push(sep(), texte('ESPÈCES', { gras: true }), cols('Fond de caisse du matin', nb2(f.fond_initial)));
   if (Number(f.sorties)) d.push(cols(`Sorties${f.sorties_libelle ? ' (' + f.sorties_libelle + ')' : ''}`, '-' + nb2(f.sorties)));
