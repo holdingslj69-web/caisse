@@ -21,7 +21,7 @@ body.hyg { font-size: 16px; }
 .hyg .topbar .onglets button.actif { background: var(--f-or); color: var(--f-vert); }
 .hyg .barre-bas { display: none; }
 @media (max-width: 900px) {
-  .hyg .topbar .onglets button:not([data-vue="reglages"]):not([data-vue="registre"]):not([data-vue="etiquettes"]) { display: none; }
+  .hyg .topbar .onglets button:not([data-vue="reglages"]):not([data-vue="registre"]):not([data-vue="etiquettes"]):not([data-vue="cuisson"]) { display: none; }
   .hyg .barre-bas { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--f-carte);
     border-top: 1px solid var(--f-ligne); padding: .3rem .3rem calc(.3rem + env(safe-area-inset-bottom)); }
   .hyg .barre-bas button { background: none; border: 0; font: inherit; font-size: .72rem; color: var(--f-gris); display: grid; justify-items: center; gap: .1rem; padding: .3rem 0; position: relative; cursor: pointer; }
@@ -30,7 +30,7 @@ body.hyg { font-size: 16px; }
   .hyg .barre-bas .pastille { position: absolute; top: 0; right: 18%; }
 }
 @media (max-width: 600px) {
-  .hyg .topbar .onglets button[data-vue="registre"], .hyg .topbar .onglets button[data-vue="etiquettes"] { padding: .4rem .55rem; font-size: .85rem; }
+  .hyg .topbar .onglets button[data-vue="registre"], .hyg .topbar .onglets button[data-vue="etiquettes"], .hyg .topbar .onglets button[data-vue="cuisson"] { padding: .35rem .45rem; font-size: .8rem; }
   .hyg .deux, .hyg .trois { grid-template-columns: 1fr; gap: 0; }
 }
 
@@ -115,3 +115,16 @@ body.hyg { font-size: 16px; }
 .hyg .copie small { grid-column: 1 / -1; color: var(--f-gris); }
 .hyg .copie code { font-size: .75rem; background: var(--f-papier); border-radius: 6px; padding: .35rem .5rem; overflow-wrap: anywhere; }
 .hyg details summary { cursor: pointer; margin: .4rem 0; color: var(--f-gris); }
+
+/* Cuisson et urgence */
+.hyg .bandeau-alerte.doux { background: var(--f-or-fond); border-color: var(--f-or); }
+.hyg .bandeau-alerte.doux b { color: #8a6a22; }
+.hyg .lien-urgence { display: block; width: 100%; text-align: left; background: none; border: 1.5px dashed var(--f-ko); color: var(--f-ko); border-radius: 12px; padding: .7rem .9rem; font: inherit; font-weight: 600; cursor: pointer; }
+.hyg .carte.urgence { border-left: 6px solid var(--f-ko); }
+.hyg .carte.urgence ol { padding-left: 1.2rem; display: grid; gap: .45rem; }
+.hyg .ligne-refroid { display: grid; grid-template-columns: 1fr 110px auto; gap: .4rem .6rem; align-items: center; padding: .6rem 0; border-bottom: 1px solid var(--f-ligne); }
+.hyg .ligne-refroid small { display: block; color: var(--f-gris); font-size: .84rem; }
+.hyg .ligne-refroid .action-temp { grid-column: 1 / -1; color: var(--f-ko); font-weight: 600; }
+.hyg .deux-un { display: grid; grid-template-columns: 2fr 1fr auto; gap: .6rem; align-items: end; margin-top: .6rem; }
+.hyg form .action-temp { color: var(--f-ko); font-weight: 600; }
+@media (max-width: 600px) { .hyg .deux-un, .hyg .ligne-refroid { grid-template-columns: 1fr; } }

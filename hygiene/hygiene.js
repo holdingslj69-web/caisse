@@ -20,7 +20,7 @@ const heure = d => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', mi
 const dateHeure = d => `${dateFr(d)} ${heure(d)}`;
 
 let moi = null, vue = 'accueil';
-let D = { equipements: [], taches: [], releves: [], nettoyages: [], lots: [], etiquettes: [], nc: [], mesures: [], sondes: [] };
+let D = { equipements: [], taches: [], releves: [], nettoyages: [], lots: [], etiquettes: [], nc: [], mesures: [], sondes: [], refroid: [], remises: [], huiles: [], v3: false };
 let filtreNC = 'ouverte', rechercheLot = '', periodeRegistre = 30;
 
 // ====================================================================== Connexion (même logique que Ma Com' et l'espace gérant)
@@ -87,6 +87,14 @@ async function toutCharger() {
   const err = r.find(x => x.error);
   if (err) toast('Chargement incomplet : ' + traduire(err.error.message), 'err');
   [D.equipements, D.taches, D.releves, D.nettoyages, D.lots, D.etiquettes, D.nc] = r.map(x => x.data || []);
+  // Cuisson (hygiene_v3.sql) : facultatif
+  const c3 = await Promise.all([
+    sb.from('hyg_refroidissements').select('*').order('debut_le', { ascending: false }).limit(300),
+    sb.from('hyg_remises').select('*').order('cree_le', { ascending: false }).limit(300),
+    sb.from('hyg_huiles').select('*').order('cree_le', { ascending: false }).limit(300),
+  ]);
+  D.v3 = !c3[0].error;
+  [D.refroid, D.remises, D.huiles] = c3.map(x => x.data || []);
   // Sondes connectées (hygiene_v2.sql) : facultatif, rien ne casse si ce n'est pas installé
   D.v2 = true; D.sondes = await rpc('hyg_sondes_actives').catch(() => { D.v2 = false; return []; }) || [];
   D.mesures = [];
@@ -99,7 +107,7 @@ async function toutCharger() {
 }
 
 // ====================================================================== Navigation
-const VUES = { accueil: vueAccueil, temperatures: vueTemperatures, nettoyage: vueNettoyage, reception: vueReception,
+const VUES = { accueil: vueAccueil, temperatures: vueTemperatures, nettoyage: vueNettoyage, reception: vueReception, cuisson: vueCuisson, intoxication: vueIntoxication,
   etiquettes: vueEtiquettes, nc: vueNC, registre: vueRegistre, reglages: vueReglages };
 function allerA(v) {
   if (!VUES[v]) v = 'accueil';
@@ -146,6 +154,7 @@ function vueAccueil(el) {
       <button data-aller="reception" class="${dlc.length ? 'alerte' : 'ok'}"><small>DLC dans les 48 h</small><b>${dlc.length}</b></button>
     </div>
     ${muettes.length ? `<div class="bandeau-alerte"><b>Sonde muette</b><ul>${muettes.map(e => `<li>${esc(e.nom)} : ${e.sonde_derniere_le ? 'dernière mesure ' + ilYa(e.sonde_derniere_le) : 'aucune mesure reçue'} · vérifier la pile ou le Wi-Fi, et relever à la main en attendant</li>`).join('')}</ul></div>` : ''}
+    ${enCours().length ? `<div class="bandeau-alerte doux"><b>Refroidissement en cours</b><ul>${enCours().map(r => `<li>${esc(r.produit)} · commencé à ${heure(r.debut_le)} (${num(r.temp_debut)} °C) · à finir avant ${heure(new Date(new Date(r.debut_le).getTime() + 2 * 3600e3))} <a href="#cuisson" data-aller="cuisson">noter la fin</a></li>`).join('')}</ul></div>` : ''}
     ${dlc.length ? `<div class="bandeau-alerte"><b>À surveiller</b><ul>${dlc.map(l => `<li>${esc(l.produit)}${l.numero_lot ? ' · lot ' + esc(l.numero_lot) : ''} · DLC ${dateFr(l.dlc)}</li>`).join('')}</ul></div>` : ''}
     ${ouvertes.length ? `<div class="bandeau-alerte"><b>À traiter</b><ul>${ouvertes.slice(0, 5).map(n => `<li>${esc(n.constat)}</li>`).join('')}</ul></div>` : ''}
     <div class="tuiles">
@@ -153,8 +162,10 @@ function vueAccueil(el) {
       <button class="tuile" data-aller="nettoyage"><i>✓</i><b>Nettoyage</b><span>Cocher ce qui est fait</span></button>
       <button class="tuile" data-aller="reception"><i>▤</i><b>Réception</b><span>Produit reçu : lot, DLC, température</span></button>
       <button class="tuile" data-aller="etiquettes"><i>✎</i><b>Étiquette DLC</b><span>Préparation maison</span></button>
+      ${D.v3 ? '<button class="tuile" data-aller="cuisson"><i>❄</i><b>Cuisson</b><span>Refroidissement, remise en température, huiles</span></button>' : ''}
       <button class="tuile" data-aller="registre"><i>▦</i><b>Registre</b><span>Pour le contrôle sanitaire</span></button>
-    </div>`;
+    </div>
+    <button class="lien-urgence" data-aller="intoxication">Des clients malades après un repas ? Que faire</button>`;
 }
 
 // ====================================================================== Sondes connectées
@@ -388,6 +399,112 @@ function imprimerEtiquette(e) {
   setTimeout(() => window.print(), 50);
 }
 
+// ====================================================================== Cuisson : refroidissement, remise en température, huiles
+const enCours = () => D.refroid.filter(r => !r.fin_le);
+function vueCuisson(el) {
+  if (!D.v3) { el.innerHTML = '<h2>Cuisson</h2><p class="muted">À installer : exécuter supabase/hygiene_v3.sql dans Supabase.</p>'; return; }
+  const derniersChangements = {};
+  D.huiles.forEach(h => { if (h.type === 'changement' && !derniersChangements[h.friteuse]) derniersChangements[h.friteuse] = h.cree_le; });
+  const friteuses = [...new Set(D.huiles.map(h => h.friteuse))];
+  el.innerHTML = `
+    <h2>Cuisson</h2>
+    <div class="carte"><h3>Refroidissement rapide</h3>
+      <p class="small muted">Un plat cuit à l'avance doit passer de 63 °C à 10 °C à cœur en moins de 2 heures (cellule de refroidissement). Note le début, puis la fin.</p>
+      ${enCours().map(r => `<form class="ligne-refroid" data-id="${r.id}"><div><b>${esc(r.produit)}</b><small>commencé à ${heure(r.debut_le)} à ${num(r.temp_debut)} °C par ${esc(r.par_nom || '')} · à finir avant ${heure(new Date(new Date(r.debut_le).getTime() + 2 * 3600e3))}</small></div>
+        <input name="t" inputmode="decimal" placeholder="°C à cœur" required><button class="btn primary petit">Terminer</button>
+        <label class="action-temp" hidden>Trop chaud ou trop long : qu'as-tu fait ?<textarea name="a" rows="2" maxlength="500" placeholder="Ex. : produit jeté ; ou remis en cellule et consommé le jour même"></textarea></label></form>`).join('')}
+      <form id="form-refroid" class="deux-un"><label>Plat<input name="produit" maxlength="120" required placeholder="Ex. : Bœuf bourguignon"></label>
+        <label>Température à cœur au départ (°C)<input name="t" inputmode="decimal" required placeholder="Ex. : 75"></label>
+        <button class="btn primary">Commencer</button></form></div>
+    <div class="carte"><h3>Remise en température</h3>
+      <p class="small muted">Un plat réchauffé doit atteindre 63 °C à cœur en moins d'1 heure.</p>
+      <form id="form-remise"><div class="trois"><label>Plat<input name="produit" maxlength="120" required></label>
+        <label>Température atteinte (°C)<input name="t" inputmode="decimal" required></label>
+        <label>En combien de minutes<input name="d" type="number" min="0" max="600" required></label></div>
+        <label class="action-temp" hidden>Pas assez chaud ou trop long : qu'as-tu fait ?<textarea name="a" rows="2" maxlength="500"></textarea></label>
+        <div class="actions"><button class="btn primary">Enregistrer</button></div></form></div>
+    <div class="carte"><h3>Huiles de friture</h3>
+      <p class="small muted">Contrôle au testeur : au-delà de 25 % de composés polaires, l'huile doit être changée.
+        ${friteuses.map(f => derniersChangements[f] ? ` ${esc(f)} : huile changée ${ilYa(derniersChangements[f])}.` : '').join('')}</p>
+      <form id="form-huile"><div class="trois"><label>Friteuse<input name="f" maxlength="60" value="${esc(friteuses[0] || 'Friteuse')}" list="friteuses" required></label>
+        <label>Composés polaires (%)<input name="p" inputmode="decimal" placeholder="Vide si changement"></label>
+        <label>Quoi<select name="type"><option value="controle">Contrôle</option><option value="changement">Huile changée</option></select></label></div>
+        <datalist id="friteuses">${friteuses.map(f => `<option value="${esc(f)}">`).join('')}</datalist>
+        <label class="action-temp" hidden>Plus de 25 % : qu'as-tu fait ?<textarea name="a" rows="2" maxlength="500" placeholder="Ex. : huile changée"></textarea></label>
+        <div class="actions"><button class="btn primary">Enregistrer</button></div></form></div>
+    <h3>Derniers enregistrements</h3>
+    <div class="liste">${[...D.refroid.filter(r => r.fin_le).map(r => ({ d: r.fin_le, ko: !r.conforme, t: `Refroidissement · ${r.produit}`, s: `${num(r.temp_debut)} → ${num(r.temp_fin)} °C en ${Math.round((new Date(r.fin_le) - new Date(r.debut_le)) / 60000)} min · ${r.fin_par_nom || r.par_nom || ''}` })),
+      ...D.remises.map(r => ({ d: r.cree_le, ko: !r.conforme, t: `Remise en température · ${r.produit}`, s: `${num(r.temp_atteinte)} °C en ${r.duree_min} min · ${r.par_nom || ''}` })),
+      ...D.huiles.map(h => ({ d: h.cree_le, ko: !h.conforme, t: `Huile · ${h.friteuse}`, s: `${h.type === 'changement' ? 'changée' : num(h.polaires_pct) + ' % de composés polaires'} · ${h.par_nom || ''}` }))]
+      .sort((a, b) => new Date(b.d) - new Date(a.d)).slice(0, 40)
+      .map(x => `<div class="element ${x.ko ? 'ko' : ''}"><div><b>${esc(x.t)}</b><small>${dateHeure(x.d)} · ${esc(x.s)}</small></div></div>`).join('') || '<p class="vide">Rien pour l\'instant.</p>'}</div>`;
+  const montrerAction = (f, hors) => { f.querySelector('.action-temp').hidden = !hors; };
+  $$('.ligne-refroid', el).forEach(f => {
+    f.t.addEventListener('input', () => { const v = lireNombre(f.t.value); montrerAction(f, v != null && v > 10); });
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const v = lireNombre(f.t.value); if (v == null) return toast('Température illisible.', 'err');
+      try {
+        const r = await rpc('hyg_refroidissement_terminer', { p_id: f.dataset.id, p_temp: v, p_action: f.a.value.trim() });
+        toast(r.conforme ? `Refroidissement conforme (${r.minutes} min)` : 'Refroidissement non conforme : non-conformité ouverte', r.conforme ? '' : 'err');
+        await recharger();
+      } catch (x) { toast(x.message, 'err'); }
+    };
+  });
+  $('#form-refroid').onsubmit = async e => {
+    e.preventDefault(); const f = e.target, v = lireNombre(f.t.value);
+    if (v == null) return toast('Température illisible.', 'err');
+    const { error } = await sb.from('hyg_refroidissements').insert({ produit: f.produit.value.trim(), temp_debut: v });
+    if (error) return toast(traduire(error.message), 'err');
+    toast('Refroidissement commencé : note la fin avant 2 heures'); await recharger();
+  };
+  const fr = $('#form-remise');
+  const majRemise = () => { const t = lireNombre(fr.t.value), d = Number(fr.d.value); montrerAction(fr, (t != null && t < 63) || d > 60); };
+  fr.t.addEventListener('input', majRemise); fr.d.addEventListener('input', majRemise);
+  fr.onsubmit = async e => {
+    e.preventDefault(); const t = lireNombre(fr.t.value);
+    if (t == null) return toast('Température illisible.', 'err');
+    const { error } = await sb.from('hyg_remises').insert({ produit: fr.produit.value.trim(), temp_atteinte: t, duree_min: Number(fr.d.value), action: fr.a.value.trim() });
+    if (error) return toast(traduire(error.message), 'err');
+    toast(t >= 63 && Number(fr.d.value) <= 60 ? 'Enregistré' : 'Non conforme : non-conformité ouverte', t >= 63 && Number(fr.d.value) <= 60 ? '' : 'err'); await recharger();
+  };
+  const fh = $('#form-huile');
+  const majHuile = () => { const p = lireNombre(fh.p.value); montrerAction(fh, fh.type.value === 'controle' && p != null && p > 25); };
+  fh.p.addEventListener('input', majHuile); fh.type.addEventListener('change', majHuile);
+  fh.onsubmit = async e => {
+    e.preventDefault(); const p = lireNombre(fh.p.value);
+    if (fh.type.value === 'controle' && p == null) return toast('Indique le pourcentage lu sur le testeur.', 'err');
+    const { error } = await sb.from('hyg_huiles').insert({ friteuse: fh.f.value.trim(), type: fh.type.value, polaires_pct: fh.type.value === 'controle' ? p : null, action: fh.a.value.trim() });
+    if (error) return toast(traduire(error.message), 'err');
+    toast(fh.type.value === 'controle' && p > 25 ? 'Huile trop dégradée : non-conformité ouverte' : 'Enregistré', fh.type.value === 'controle' && p > 25 ? 'err' : ''); await recharger();
+  };
+}
+
+// ====================================================================== Suspicion d'intoxication alimentaire (TIAC)
+function vueIntoxication(el) {
+  el.innerHTML = `
+    <h2>Des clients malades après un repas</h2>
+    <p class="muted">Quand au moins deux personnes ont les mêmes symptômes (surtout digestifs) après avoir mangé la même chose, c'est une suspicion de toxi-infection alimentaire collective (TIAC). Sa déclaration est obligatoire.</p>
+    <div class="carte urgence"><h3>Tout de suite</h3><ol>
+      <li><b>Urgence médicale :</b> appeler le 15 (SAMU) ou le 112.</li>
+      <li><b>Ne rien jeter :</b> garder les restes des plats servis, les produits entamés, leurs emballages et étiquettes, au froid, isolés et marqués « NE PAS UTILISER ».</li>
+      <li><b>Déclarer :</b> prévenir l'Agence régionale de santé (ARS) ou la direction départementale de la protection des populations (DDPP du Rhône).</li>
+      <li><b>Noter :</b> la date et l'heure du repas, le menu servi, le nombre de clients, ce que les clients ont mangé, les symptômes rapportés.</li>
+      <li><b>Garder les preuves :</b> registre de températures, réceptions et lots, nettoyage (onglet Registre, à imprimer pour les enquêteurs).</li>
+      <li><b>Prévenir</b> ton assurance et, si besoin, les fournisseurs des produits suspects.</li></ol>
+      <p class="small muted">Repères à vérifier et à compléter dans ton plan de maîtrise sanitaire (numéros de l'ARS et de la DDPP du Rhône).</p></div>
+    <form id="form-tiac" class="carte"><h3>Ouvrir le dossier</h3>
+      <label>Ce qui s'est passé<textarea name="c" rows="4" maxlength="1000" required placeholder="Ex. : 3 clients du dîner du 12/03 (table 7) malades dans la nuit ; plat commun : tartare de saumon"></textarea></label>
+      <label>Déjà fait<textarea name="a" rows="3" maxlength="1000" placeholder="Ex. : restes gardés en chambre froide, DDPP prévenue à 9 h"></textarea></label>
+      <div class="actions"><button class="btn primary">Enregistrer comme non-conformité</button></div></form>`;
+  $('#form-tiac').onsubmit = async e => {
+    e.preventDefault(); const f = e.target;
+    const { error } = await sb.from('hyg_non_conformites').insert({ constat: 'Suspicion d\'intoxication : ' + f.c.value.trim(), action_corrective: f.a.value.trim(), statut: 'ouverte', origine: D.v3 ? 'intoxication' : 'manuel' });
+    if (error) return toast(traduire(error.message), 'err');
+    toast('Dossier ouvert dans les non-conformités'); await recharger(); allerA('nc');
+  };
+}
+
 // ====================================================================== Non-conformités
 function vueNC(el) {
   const N = D.nc.filter(n => filtreNC === 'toutes' || n.statut === filtreNC);
@@ -456,6 +573,18 @@ function vueRegistre(el) {
       <h3>Étiquettes DLC (${E.length})</h3>
       <div class="tableau"><table><thead><tr><th>Fabriqué le</th><th>Préparation</th><th>À consommer avant</th><th>Lot</th><th>Par</th></tr></thead><tbody>
         ${E.map(e => { const l = e.lot_id && D.lots.find(x => x.id === e.lot_id); return ligne([dateHeure(e.prepare_le), esc(e.produit), dateHeure(e.dlc), l ? esc(l.produit + (l.numero_lot ? ' · ' + l.numero_lot : '')) : '—', esc(e.par_nom || '')]); }).join('') || '<tr><td colspan="5">—</td></tr>'}</tbody></table></div>
+      ${D.v3 ? (() => {
+        const RF = D.refroid.filter(r => jourParis(r.debut_le) >= depuis), RM = D.remises.filter(r => jourParis(r.cree_le) >= depuis), HU = D.huiles.filter(h => jourParis(h.cree_le) >= depuis);
+        return `<h3>Refroidissement rapide (${RF.length})</h3>
+      <div class="tableau"><table><thead><tr><th>Début</th><th>Plat</th><th>Départ</th><th>Fin</th><th>Arrivée</th><th>Durée</th><th>Conforme</th><th>Action</th><th>Par</th></tr></thead><tbody>
+        ${RF.map(r => ligne([dateHeure(r.debut_le), esc(r.produit), num(r.temp_debut) + ' °C', r.fin_le ? heure(r.fin_le) : '<b class="ko">en cours</b>', r.temp_fin != null ? num(r.temp_fin) + ' °C' : '—', r.fin_le ? Math.round((new Date(r.fin_le) - new Date(r.debut_le)) / 60000) + ' min' : '—', r.conforme == null ? '—' : r.conforme ? 'oui' : '<b class="ko">non</b>', esc(r.action), esc(r.fin_par_nom || r.par_nom || '')])).join('') || '<tr><td colspan="9">—</td></tr>'}</tbody></table></div>
+      <h3>Remise en température (${RM.length})</h3>
+      <div class="tableau"><table><thead><tr><th>Date</th><th>Plat</th><th>Température</th><th>Durée</th><th>Conforme</th><th>Action</th><th>Par</th></tr></thead><tbody>
+        ${RM.map(r => ligne([dateHeure(r.cree_le), esc(r.produit), num(r.temp_atteinte) + ' °C', r.duree_min + ' min', r.conforme ? 'oui' : '<b class="ko">non</b>', esc(r.action), esc(r.par_nom || '')])).join('') || '<tr><td colspan="7">—</td></tr>'}</tbody></table></div>
+      <h3>Huiles de friture (${HU.length})</h3>
+      <div class="tableau"><table><thead><tr><th>Date</th><th>Friteuse</th><th>Opération</th><th>Composés polaires</th><th>Conforme</th><th>Action</th><th>Par</th></tr></thead><tbody>
+        ${HU.map(h => ligne([dateHeure(h.cree_le), esc(h.friteuse), h.type === 'changement' ? 'huile changée' : 'contrôle', h.polaires_pct != null ? num(h.polaires_pct) + ' %' : '—', h.conforme ? 'oui' : '<b class="ko">non</b>', esc(h.action), esc(h.par_nom || '')])).join('') || '<tr><td colspan="7">—</td></tr>'}</tbody></table></div>`;
+      })() : ''}
       <h3>Non-conformités et actions correctives (${C.length})</h3>
       <div class="tableau"><table><thead><tr><th>Date</th><th>Constat</th><th>Action corrective</th><th>État</th><th>Par</th></tr></thead><tbody>
         ${C.map(n => ligne([dateHeure(n.cree_le), esc(n.constat), esc(n.action_corrective || ''), n.statut === 'traitee' ? `traitée le ${dateFr(n.traitee_le)}` : '<b class="ko">en cours</b>', esc(n.par_nom || '')])).join('') || '<tr><td colspan="5">—</td></tr>'}</tbody></table></div>
