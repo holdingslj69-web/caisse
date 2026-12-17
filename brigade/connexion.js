@@ -3,6 +3,22 @@
 import { CONFIG } from '../js/config.js';
 import { sb, rpc, traduire } from '../js/outils.js';
 import { brancherMenuApplis, proposerPrenom } from '../js/applis.js';
+import { gedClasser, gedDeLaFacture, gedUrl } from '../js/ged.js';
+
+// Documents (GED) : chaque facture importée dans Brigade est rangée avec son fichier d'origine (classée par fournisseur, date, numéro).
+// Silencieux en cas d'échec (Documents pas encore installé) : Brigade marche sans.
+window.brigadeGED = {
+  classer: (fichier, meta) => gedClasser(fichier, { source: 'brigade', ...meta }).catch(e => { console.warn('Documents :', e.message); return null; }),
+  async ouvrir(factureId, fenetre) {
+    try {
+      const d = await gedDeLaFacture(factureId);
+      if (!d) return false;
+      const url = await gedUrl(d.chemin);
+      if (fenetre) fenetre.location = url; else window.open(url, '_blank');
+      return true;
+    } catch { return false; }
+  },
+};
 brancherMenuApplis('#bg-logo', 'brigade');
 
 const $ = s => document.querySelector(s);

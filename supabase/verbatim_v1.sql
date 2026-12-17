@@ -54,4 +54,37 @@ end $$;
 revoke all on function public.verbatim_moi() from public, anon;
 grant execute on function public.verbatim_moi() to authenticated;
 
+-- Envoi du compte rendu par e-mail (depuis la messagerie du gérant) : historique des envois
+alter table public.verbatim_reunions add column if not exists envois jsonb not null default '[]'::jsonb;
+
+-- E-mail professionnel facultatif du salarié (pour lui envoyer un compte rendu) — même table que Schedule
+alter table public.employees add column if not exists email text;
+alter table public.employees drop constraint if exists employees_email_format;
+alter table public.employees add constraint employees_email_format check (email is null or (char_length(email) <= 120 and email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'));
+
+-- Destinataires proposés : salariés actifs (avec ou sans e-mail) et fournisseurs de Brigade qui ont un e-mail
+create or replace function public.verbatim_destinataires() returns json
+language plpgsql stable security definer set search_path = public as $$
+declare o uuid := public.mon_etablissement();
+begin
+  if o is null or not public.peut_gerer() then raise exception 'Réservé au gérant et aux responsables.'; end if;
+  return json_build_object(
+    'salaries', coalesce((select json_agg(json_build_object('id', e.id, 'nom', trim(e.first_name || ' ' || coalesce(e.last_name, '')), 'poste', coalesce(nullif(e.poste, ''), e.role), 'email', e.email) order by e.first_name)
+      from employees e where e.owner_id = o and e.active), '[]'::json),
+    'fournisseurs', coalesce((select json_agg(json_build_object('id', d.id, 'nom', d.data->>'nom', 'email', d.data->>'email') order by d.data->>'nom')
+      from brigade_docs d where d.owner_id = o and d.col = 'fournisseurs' and coalesce(d.data->>'email', '') ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'), '[]'::json));
+end $$;
+
+create or replace function public.verbatim_email_salarie(p_employe uuid, p_email text) returns void
+language plpgsql security definer set search_path = public as $$
+declare o uuid := public.mon_etablissement(); e text := nullif(lower(trim(coalesce(p_email, ''))), '');
+begin
+  if o is null or not public.peut_gerer() then raise exception 'Réservé au gérant et aux responsables.'; end if;
+  if e is not null and e !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then raise exception 'Adresse e-mail invalide.'; end if;
+  update employees set email = e where id = p_employe and owner_id = o;
+  if not found then raise exception 'Salarié introuvable.'; end if;
+end $$;
+revoke all on function public.verbatim_destinataires(), public.verbatim_email_salarie(uuid, text) from public, anon;
+grant execute on function public.verbatim_destinataires(), public.verbatim_email_salarie(uuid, text) to authenticated;
+
 select 'Verbatim v1 installé' as resultat;

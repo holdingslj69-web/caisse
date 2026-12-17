@@ -933,7 +933,7 @@ Réponds uniquement avec un objet JSON :
  try{let v=ei;if(!v){const imgs=await toImages(file);if(!imgs.length)throw{};v=normDraft(await sample.json(prompt,{modelTier:'default',images:imgs}))}
   if(v.type==='avoir'){mSay('Avoir de '+eur(num(v.totalDoc)||num(v.ttc))+' HT'+(v.fournisseur?' de '+v.fournisseur:'')+' : note-le dans le litige correspondant (Litiges et avoirs › Avoir reçu).','ok');return}
   if(!v.lignes.length){mSay('Aucune ligne de prix lisible. Essaie une photo plus nette, à plat et bien éclairée.','bad');return}
-  draft={lignes:[...(draft?draft.lignes:[]),...v.lignes]};draft.einv=v.einv?v.fmt:null;
+  draft={lignes:[...(draft?draft.lignes:[]),...v.lignes]};draft.einv=v.einv?v.fmt:null;draft.fichier=file;
   if(v.fournisseur&&!$('#mFour').value)$('#mFour').value=v.fournisseur;
   if(v.ville&&!$('#mVille').value)$('#mVille').value=v.ville;
   if(v.date)$('#mDate').value=v.date;
@@ -967,6 +967,7 @@ $('#mPublish').onclick=async()=>{
   await ref.set({items:items.slice(-800)});
   const fac={id:newId(),f:fid,fn:nom,d,tva:window._tvaTtc&&window._tvaTtc.tva!=null?window._tvaTtc.tva:null,ttc:window._tvaTtc&&window._tvaTtc.ttc!=null?window._tvaTtc.ttc:null,num:$('#mNum').value.trim(),totalDoc:$('#mTot').value===''?null:num($('#mTot').value),lignes:l.map(r=>({p:r.p.trim(),u:r.u,qb:r.qb||0,prix:r.prix,t:r.t})),total:Math.round(l.reduce((s,r)=>s+(r.t!=null?r.t:(r.qb||0)*r.prix),0)*100)/100,statut:'a_receptionner',einv:draft&&draft.einv||'',at:Date.now()};
   try{await facCol().doc(fac.id).set(fac)}catch{}
+  gedRanger(draft&&draft.fichier,{type:'facture',fournisseur:nom,fournisseur_id:fid,date_doc:d,numero:fac.num,montant_ht:fac.totalDoc!=null?fac.totalDoc:fac.total,montant_ttc:fac.ttc,format:fac.einv||'',brigade_facture_id:fac.id,mots:l.map(r=>r.p.trim()).join(', ')});
   draft=null;renderDraft();$('#mNum').value='';$('#mTot').value='';
   if(upsL.length){const mt=upsL.reduce((s,u)=>s+u.qb*(u.np-u.old),0);
    $('#mAfter').innerHTML=`<div class="row" style="margin-top:6px"><button class="btn main" id="mLit">Réclamer ${pl(upsL.length,'hausse')} à ${esc(nom)} (${eur(mt)})</button></div>`;
@@ -1061,11 +1062,26 @@ function card(s,withCb){const k=s.key,o=detailKey===k,up=s.v!=null&&s.v>=seuil,d
   <span class="pp">${s.v==null?'<span class="meta">1er achat</span>':`<b class="${vCls(s.v)}">${fmtV(s.v)}</b>`}<span class="meta">${s.prev?esc(pu2(s.prev.prix,s.u))+' → ':''}${esc(pu2(s.last.prix,s.u))}</span></span>
   <span class="chev" aria-hidden="true">›</span></div>
  ${o?histHTML(s,pend,up):''}</div>`}
+/* ---------- Traçabilité : un produit → ses factures (et le fichier d'origine rangé dans Documents) ---------- */
+function facDuPrix(s,x){return(facs||[]).find(f=>f.f===s.f&&f.d===x.d&&(f.lignes||[]).some(r=>norm(r.p)===norm(x.p)&&r.u===x.u))||null}
+function facsDuProduit(s){return(facs||[]).filter(f=>f.f===s.f&&(f.lignes||[]).some(r=>norm(r.p)===norm(s.p)&&r.u===s.u))}
+function gedRanger(file,meta){if(file&&window.brigadeGED)window.brigadeGED.classer(file,meta)}
+async function voirFacture(id){const f=(facs||[]).find(x=>x.id===id);if(!f)return;
+ const w=window.brigadeGED?window.open('','_blank'):null;
+ if(w&&await window.brigadeGED.ouvrir(f.id,w))return;
+ if(w)w.close();
+ const o=document.createElement('div');o.className='bg-voile-fac';o.innerHTML=`<div class="panel" role="dialog" aria-modal="true" style="max-width:620px;margin:6vh auto;max-height:86vh;overflow:auto"><div class="row" style="justify-content:space-between"><h2>Facture ${esc(f.num||'')} · ${esc(f.fn||fName(f.f))}</h2><button class="btn sm" data-fermer-fac>Fermer</button></div>
+  <p class="meta">${dfr(Date.parse(f.d)||f.at)} · total ${eur(f.totalDoc!=null?f.totalDoc:f.total)} HT${f.einv?' · facture électronique '+esc(f.einv):''}</p>
+  <table class="mt" style="min-width:0"><thead><tr><th>Produit</th><th class="num">Quantité</th><th class="num">Prix</th><th class="num">Total</th></tr></thead><tbody>${(f.lignes||[]).map(r=>`<tr><td>${esc(r.p)}</td><td class="num">${esc(qfmt(r.qb,r.u))}</td><td class="num">${esc(pu2(r.prix,r.u))}</td><td class="num">${r.t!=null?eur(r.t):eur((r.qb||0)*r.prix)}</td></tr>`).join('')}</tbody></table>
+  <p class="meta" style="margin-top:10px">Le fichier d'origine de cette facture n'est pas dans Documents (facture enregistrée avant la GED, ou saisie à la main).</p></div>`;
+ o.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:90;padding:0 12px';document.body.appendChild(o);
+ o.addEventListener('click',e=>{if(e.target===o||e.target.closest('[data-fermer-fac]'))o.remove()})}
+document.addEventListener('click',e=>{const r=e.target.closest('[data-voirfac]');if(r){e.preventDefault();e.stopPropagation();voirFacture(r.dataset.voirfac)}},true);
 function histHTML(s,pend,up){const pts=[...s.pts].reverse(),f0=s.pts[0],cum=s.pts.length>1&&f0.prix?(s.last.prix/f0.prix-1)*100:null;
  return`<div class="pcx">${cum!=null&&Math.abs(cum)>=0.5?`<p class="note ${cum>0?'alert':''}" style="margin:12px 0 4px">Depuis ton premier achat (${dfr(tOf(f0))}) : ${esc(pu2(f0.prix,s.u))} → ${esc(pu2(s.last.prix,s.u))}, soit <b class="${cum>0?'bad':'ok'}">${fmtV(cum)}</b>.</p>`:''}<div class="fig" style="min-height:220px"><svg id="chart" role="img" aria-label="Évolution du prix de ${esc(s.p)}"></svg></div>
  <p class="meta">Ton prix chez ${esc(fName(s.f))}, facture par facture. <b style="color:var(--tom)">Rouge</b> : hausse · <b style="color:var(--ok)">vert</b> : baisse.</p>
- <table class="mt" style="min-width:0"><thead><tr><th>Facture</th><th class="num">Prix</th><th class="num">Variation</th></tr></thead><tbody>
- ${pts.map((x,i)=>{const p=x._prev,v=p?(x.prix/p.prix-1)*100:null;return`<tr><td>${dfr(tOf(x))}${sameDay(s,x)?` <span class="meta">(${sameDay(s,x)})</span>`:''}${x.cond?`<span class="pu">${esc(x.cond)}</span>`:''}</td><td class="num">${esc(pu2(x.prix,s.u))}</td><td class="num ${vCls(v)}"><b>${v==null?'—':fmtV(v)}</b></td></tr>`}).join('')}</tbody></table>
+ ${(()=>{const fl=facsDuProduit(s);return fl.length?`<p class="meta" style="margin:8px 0">📄 ${pl(fl.length,'facture contient','factures contiennent')} ce produit : touche une ligne pour ouvrir la facture.</p>`:''})()}<table class="mt" style="min-width:0"><thead><tr><th>Facture</th><th class="num">Prix</th><th class="num">Variation</th><th></th></tr></thead><tbody>
+ ${pts.map((x,i)=>{const p=x._prev,v=p?(x.prix/p.prix-1)*100:null,fc=facDuPrix(s,x);return`<tr${fc?` data-voirfac="${esc(fc.id)}" style="cursor:pointer"`:''}><td>${dfr(tOf(x))}${fc&&fc.num?` <span class="meta">n° ${esc(fc.num)}</span>`:''}${sameDay(s,x)?` <span class="meta">(${sameDay(s,x)})</span>`:''}${x.cond?`<span class="pu">${esc(x.cond)}</span>`:''}</td><td class="num">${esc(pu2(x.prix,s.u))}</td><td class="num ${vCls(v)}"><b>${v==null?'—':fmtV(v)}</b></td><td class="num">${fc?'<span class="btn sm" aria-label="Ouvrir la facture">📄</span>':''}</td></tr>`}).join('')}</tbody></table>
  ${up?`<div class="row" style="margin-top:12px">${pend?`<button class="btn main sm" data-one="${esc(s.last.id)}" data-f="${esc(s.f)}">Réclamer cette hausse</button><button class="btn sm" data-hacc="${esc(aid(s))}">Hausse justifiée</button>`:`<button class="btn sm" data-hund="${esc(aid(s))}">Remettre à traiter</button>`}</div>`:''}<div class="row" style="margin-top:10px"><button class="btn sm" data-rename="${esc(s.key)}">Renommer ce produit</button></div></div>`}
 function sameDay(s,x){const l=[...new Set(s.pts.filter(y=>y.d===x.d).map(y=>y.at))];return l.length>1?'facture '+(l.indexOf(x.at)+1)+'/'+l.length:''}
 function drawHist(){const s=detailKey&&mySeries().find(x=>x.key===detailKey),svg=document.getElementById('chart');if(chartRO){chartRO.disconnect();chartRO=null}if(!s||!svg)return;
@@ -1738,12 +1754,12 @@ async function parseFile(file){
    if(ei){['fournisseur','ville','date','num'].forEach(k=>{if(ei[k])v[k]=ei[k]});if(ei.totalDoc!=null)v.totalDoc=ei.totalDoc}return{v,ei:false}}
   catch(e){if(e&&e.code==='rate_limited'&&a<2){await wait(20000);continue}throw e}}}
 async function bSupplier(nom,ville){const k=norm(nom)+'|'+norm(ville);if(!bSup[k])bSup[k]=await supplierId(nom,ville);return bSup[k]}
-async function autoPublish(v,k){
- if(v.type==='avoir')return'avoir';
+async function autoPublish(v,k,file){
+ if(v.type==='avoir'){gedRanger(file,{type:'avoir',fournisseur:(v.fournisseur||'').trim(),date_doc:v.date||null,numero:v.num||'',montant_ht:num(v.totalDoc)||null,montant_ttc:num(v.ttc)||null,format:v.einv?v.fmt:''});return'avoir'}
  const nom=(v.fournisseur||'').trim()||'Fournisseur non lu',ville=(v.ville||'').trim(),d=v.date||today(),at=(Date.parse(d)||Date.now())+432e5+k*1000;
- if(v.type==='ndf'){const ttc=num(v.ttc)||num(v.totalDoc);if(!(ttc>0))return'vide';const n={id:newId(),marchand:nom,d,ttc,tva:v.tva,cat:'Autre',at};await ndfCol().doc(n.id).set(n);return'ndf'}
+ if(v.type==='ndf'){const ttc=num(v.ttc)||num(v.totalDoc);if(!(ttc>0))return'vide';const n={id:newId(),marchand:nom,d,ttc,tva:v.tva,cat:'Autre',at};await ndfCol().doc(n.id).set(n);gedRanger(file,{type:'ndf',fournisseur:nom,date_doc:d,montant_ttc:ttc});return'ndf'}
  const fid=await bSupplier(nom,ville);
- if(v.type==='bl'){const l=v.lignes.filter(r=>r.p&&num(r.qb)>0);if(!l.length)return'vide';const bl={id:newId(),f:fid,fn:nom,d,num:v.num||'',lignes:l.map(r=>({p:r.p.trim(),u:r.u,qb:num(r.qb),prix:num(r.prix)||null})),at};await blCol().doc(bl.id).set(bl);if(Date.now()-(Date.parse(d)||0)<5*864e5)blStock(bl);return'bl'}
+ if(v.type==='bl'){const l=v.lignes.filter(r=>r.p&&num(r.qb)>0);if(!l.length)return'vide';const bl={id:newId(),f:fid,fn:nom,d,num:v.num||'',lignes:l.map(r=>({p:r.p.trim(),u:r.u,qb:num(r.qb),prix:num(r.prix)||null})),at};await blCol().doc(bl.id).set(bl);if(Date.now()-(Date.parse(d)||0)<5*864e5)blStock(bl);gedRanger(file,{type:'bl',fournisseur:nom,fournisseur_id:fid,date_doc:d,numero:bl.num,mots:l.map(r=>r.p.trim()).join(', ')});return'bl'}
  const l=v.lignes.filter(r=>r.p&&r.prix>0);if(!l.length)return'vide';
  const tot=num(v.totalDoc);
  if([...(facs||[]),...bFac].some(f=>f.f===fid&&((v.num&&f.num&&norm(f.num)===norm(v.num))||(f.d===d&&tot>0&&Math.abs((num(f.totalDoc)||num(f.total))-tot)<0.01))))return'doublon';
@@ -1752,7 +1768,7 @@ async function autoPublish(v,k){
  await ref.set({items:items.slice(-800)});
  const recent=Date.now()-(Date.parse(d)||0)<5*864e5;
  const fac={id:newId(),f:fid,fn:nom,d,tva:v.tva!=null?v.tva:null,ttc:v.ttc!=null?v.ttc:null,num:v.num||'',totalDoc:v.totalDoc!=null?v.totalDoc:null,lignes:l.map(r=>({p:r.p.trim(),u:r.u,qb:r.qb||0,prix:r.prix,t:r.t})),total:Math.round(l.reduce((a,r)=>a+(r.t!=null?r.t:(r.qb||0)*r.prix),0)*100)/100,statut:recent?'a_receptionner':'historique',einv:v.einv?v.fmt:'',at};
- await facCol().doc(fac.id).set(fac);bFac.push(fac);return'importee'}
+ await facCol().doc(fac.id).set(fac);bFac.push(fac);gedRanger(file,{type:'facture',fournisseur:nom,fournisseur_id:fid,date_doc:d,numero:fac.num,montant_ht:fac.totalDoc!=null?fac.totalDoc:fac.total,montant_ttc:fac.ttc,format:fac.einv||'',brigade_facture_id:fac.id,mots:l.map(r=>r.p.trim()).join(', ')});return'importee'}
 const BST={attente:['En attente','mute'],lecture:['Lecture…','warn'],lu:['Lue','mute'],importee:['Importée','ok'],doublon:['Déjà enregistrée','mute'],bl:['Bon de livraison','ok'],ndf:['Note de frais','ok'],avoir:['Avoir : à noter dans un litige','warn'],vide:['Aucune ligne lisible','bad'],erreur:['Non lue','bad']};
 function renderBatch(sum){const el=$('#batch');if(!el)return;if(!batchQ){el.innerHTML='';return}
  const done=batchQ.filter(x=>!['attente','lecture','lu'].includes(x.st)).length,imp=batchQ.filter(x=>x.st==='importee').length;
@@ -1769,7 +1785,7 @@ async function runBatch(files){
   catch(e){const c=e&&e.code;x.st='erreur';x.err=c==='nosample'?'Lecture des photos indisponible ici : seules les factures électroniques passent.':c==='xml'?'XML non reconnu (ni Factur-X, ni UBL, ni CII).':c==='rate_limited'?'Trop de demandes : réimporte ce fichier plus tard.':c==='not_granted'?'Lecture non autorisée.':'Lecture impossible : photo floue ou document illisible.'}
   renderBatch()}
  const ok=batchQ.filter(x=>x.st==='lu').sort((a,b)=>(a.v.date||'9').localeCompare(b.v.date||'9'));let k=0;
- for(const x of ok){try{x.st=await autoPublish(x.v,k++)}catch(e){x.st='erreur';x.err=errMsg(e)}renderBatch()}
+ for(const x of ok){try{x.st=await autoPublish(x.v,k++,x.file)}catch(e){x.st='erreur';x.err=errMsg(e)}renderBatch()}
  batchRun=false;const imp=batchQ.filter(x=>x.st==='importee').length;renderBatch(imp?'<p class="meta">Calcul des hausses…</p>':'');
  if(imp)setTimeout(()=>{const pg=pendingBySup(),n=pg.reduce((a,g)=>a+g.items.length,0),sur=pg.reduce((a,g)=>a+g.sur,0);
   renderBatch(`<p class="note ${n?'alert':''}" style="margin-top:10px">${n?`<b>${pl(n,'hausse')} à réclamer</b> sur tes derniers prix, soit ${eur(sur)} payés en trop.`:'Aucune hausse au-dessus de ton seuil sur tes derniers prix.'} Les anciennes factures sont classées « Historique » : pas besoin de pointer leur livraison.</p><div class="row" style="margin-top:8px"><a class="btn main" href="#${on('prix')?'prix':'factures'}">Voir l'évolution de mes prix</a></div>`)},2500)}

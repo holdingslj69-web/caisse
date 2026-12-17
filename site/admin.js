@@ -64,6 +64,8 @@ async function demarrer() {
   pause = { pause: !!moi.pause, message: moi.pause_message || '' }; majPause();
   $('#b-voir').href = 'index.html' + (moi.lien !== (CONFIG.siteLien || 'lespetitspotins') ? '?s=' + encodeURIComponent(moi.lien) : '');
   ecran('#ecran-app');
+  // Menu commun des applis par la lettre (seulement sur le site des applis, pas sur l'adresse publique du site)
+  if (location.pathname.includes('/caisse/')) import('../js/applis.js').then(m => m.brancherMenuApplis('#logo-site', 'site')).catch(() => {});
   await Promise.all([
     rpc('carte_apercu').then(c => { carte = c; }).catch(() => {}),
     chargerProduits(), chargerPhotos(),

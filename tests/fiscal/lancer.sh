@@ -41,11 +41,13 @@ test "${PIPESTATUS[0]}" -eq 0
 psql -X -v ON_ERROR_STOP=1 -d "$BASE" -f "$ICI/32_prenoms.sql" 2>&1 | sed -n 's/^.*NOTICE:  //p; /ÉCHEC\|ERROR/p'
 test "${PIPESTATUS[0]}" -eq 0
 # Site internet (après La Carte)
-for f in carte_v1 carte_v2 carte_v3 carte_v4 site_v1 boutique_v1 site_v2 verbatim_v1; do echo "→ $f.sql"; $P -f "$RACINE/supabase/$f.sql" > /dev/null; done
+for f in carte_v1 carte_v2 carte_v3 carte_v4 site_v1 boutique_v1 site_v2 verbatim_v1 ged_v1; do echo "→ $f.sql"; $P -f "$RACINE/supabase/$f.sql" > /dev/null; done
 psql -X -v ON_ERROR_STOP=1 -d "$BASE" -f "$ICI/34_site.sql" 2>&1 | sed -n 's/^.*NOTICE:  //p; /ÉCHEC\|ERROR\|TOUS LES TESTS/p'
 test "${PIPESTATUS[0]}" -eq 0
 psql -X -v ON_ERROR_STOP=1 -d "$BASE" -f "$ICI/35_boutique.sql" 2>&1 | sed -n 's/^.*NOTICE:  //p; /ÉCHEC\|ERROR\|TOUS LES TESTS/p'
 test "${PIPESTATUS[0]}" -eq 0
 psql -X -v ON_ERROR_STOP=1 -d "$BASE" -f "$ICI/36_verbatim.sql" 2>&1 | sed -n 's/^.*NOTICE:  //p; /ÉCHEC\|ERROR\|TOUS LES TESTS/p'
+test "${PIPESTATUS[0]}" -eq 0
+psql -X -v ON_ERROR_STOP=1 -d "$BASE" -f "$ICI/37_ged.sql" 2>&1 | sed -n 's/^.*NOTICE:  //p; /ÉCHEC\|ERROR\|TOUS LES TESTS/p'
 test "${PIPESTATUS[0]}" -eq 0
 [ -n "${GARDER:-}" ] || dropdb "$BASE"

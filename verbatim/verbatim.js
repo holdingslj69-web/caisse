@@ -3,7 +3,7 @@
 // rédige le compte rendu, puis on pose des questions sur la réunion.
 // Chaque compte rendu n'est visible que par la personne qui l'a créé (supabase/verbatim_v1.sql). Ne dépend pas de la caisse.
 import { CONFIG } from '../js/config.js';
-import { sb, rpc, traduire, esc, toast, confirmer } from '../js/outils.js';
+import { sb, rpc, traduire, esc, toast, confirmer, modale } from '../js/outils.js';
 import { brancherMenuApplis } from '../js/applis.js';
 
 const $ = s => document.querySelector(s);
@@ -239,7 +239,7 @@ function dessinerReunion() {
       ${c.actions?.length ? `<div class="vb-bloc"><h3>Actions</h3><ul class="actions-l">${c.actions.map((a, i) => `<li class="${m.actions_faites?.[i] ? 'fait' : ''}"><input type="checkbox" data-a="${i}" ${m.actions_faites?.[i] ? 'checked' : ''} aria-label="Fait"><span>${esc(a.quoi)}<small>${esc([a.qui, a.quand].filter(Boolean).join(' · '))}</small></span></li>`).join('')}</ul></div>` : ''}
       ${c.chiffres?.length ? `<div class="vb-bloc"><h3>Chiffres cités</h3><div class="chiffres">${c.chiffres.map(f => `<div><b>${esc(f.valeur)}</b>${esc(f.contexte)}</div>`).join('')}</div></div>` : ''}
       ${c.questions?.length ? `<div class="vb-bloc"><h3>En suspens</h3>${ul(c.questions)}</div>` : ''}
-      <div class="outils"><button class="btn" id="b-copier">Copier</button>${navigator.share ? '<button class="btn" id="b-partager">Partager</button>' : ''}<button class="btn" id="b-imprimer">Imprimer / PDF</button></div>
+      <div class="outils"><button class="btn primary" id="b-envoyer">✉️ Envoyer par e-mail</button><button class="btn" id="b-copier">Copier</button>${navigator.share ? '<button class="btn" id="b-partager">Partager</button>' : ''}<button class="btn" id="b-imprimer">Imprimer / PDF</button></div>
       <p class="note">Rédigé par une IA à partir de la transcription : relisez avant de vous y fier ou de l'envoyer.</p>`
       : '<div class="attente"><span class="spinner"></span>Rédaction du compte rendu…</div>'}</div>
     <div id="t-tx" ${onglet === 'tx' ? '' : 'hidden'}><div class="outils" style="margin:0 0 12px"><button class="btn" id="b-copier-tx">Copier la transcription</button></div><pre class="texte">${esc(m.transcription)}</pre></div>
@@ -257,6 +257,8 @@ function dessinerReunion() {
   };
   const copier = async t => { try { await navigator.clipboard.writeText(t); toast('Copié'); } catch { toast('Copie impossible ici', 'err'); } };
   $('#b-copier')?.addEventListener('click', () => copier(texteCR(m)));
+  $('#b-envoyer')?.addEventListener('click', () => envoyer(m));
+  if ((m.envois || []).length) $('#b-envoyer')?.insertAdjacentHTML('afterend', `<span class="note" style="align-self:center">Déjà envoyé ${m.envois.length} fois, dernier envoi le ${esc(dateFr(m.envois[m.envois.length - 1].le))}</span>`);
   $('#b-partager')?.addEventListener('click', () => navigator.share({ title: m.titre || 'Compte rendu', text: texteCR(m) }).catch(() => {}));
   $('#b-imprimer')?.addEventListener('click', () => print());
   $('#b-copier-tx').onclick = () => copier(m.transcription);
@@ -270,6 +272,60 @@ function dessinerReunion() {
   v.querySelector('.idees').onclick = e => { const b = e.target.closest('button'); if (b) demander(b.textContent); };
   $('#f-demande').onsubmit = e => { e.preventDefault(); demander($('#i-demande').value); };
 }
+// ====================================================================== Envoi du compte rendu par e-mail
+// Le message part de la messagerie du gérant (lien mailto:) : gratuit, et c'est bien lui l'expéditeur.
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+async function envoyer(m) {
+  let dest = { salaries: [], fournisseurs: [] };
+  try { dest = await rpc('verbatim_destinataires'); } catch { /* base pas à jour : adresse libre seulement */ }
+  const entretien = m.modele === 'entretien';
+  const choisis = new Set();
+  const ligne = (type, x) => x.email
+    ? `<label class="dest"><input type="checkbox" data-mail="${esc(x.email)}"> <span><b>${esc(x.nom)}</b><small>${esc(x.email)}${x.poste ? ' · ' + esc(x.poste) : ''}</small></span></label>`
+    : `<div class="dest sans"><span><b>${esc(x.nom)}</b><small>Pas d'e-mail enregistré</small></span><button type="button" class="btn petit" data-ajout-mail="${esc(x.id)}" data-nom="${esc(x.nom)}">Ajouter</button></div>`;
+  const md = modale(`<h2>Envoyer le compte rendu</h2>
+    ${entretien ? '<p class="note-av">Compte rendu d\'entretien d\'embauche : il contient des informations personnelles sur le candidat. Envoyez-le seulement aux personnes qui participent au recrutement.</p>' : ''}
+    <div class="dest-liste">
+      <h3>Salariés</h3>${dest.salaries.map(x => ligne('s', x)).join('') || '<p class="note">Aucun salarié.</p>'}
+      ${entretien ? '' : `<h3>Fournisseurs <small>(de Brigade, avec un e-mail)</small></h3>${dest.fournisseurs.map(x => ligne('f', x)).join('') || '<p class="note">Aucun fournisseur avec un e-mail dans Brigade.</p>'}`}
+    </div>
+    <label>Autres adresses <small style="font-weight:400">(séparées par des virgules)</small><input id="d-libre" type="text" inputmode="email" autocomplete="email" placeholder="comptable@cabinet.fr"></label>
+    <label class="accord" style="padding-left:48px"><input type="checkbox" id="d-tx"> Joindre aussi la transcription complète<small>Par défaut, seul le compte rendu est envoyé.</small></label>
+    <p class="note">Votre messagerie s'ouvre avec le message prêt : vous le relisez et vous l'envoyez vous-même.</p>
+    <div class="actions"><button class="btn" data-fermer>Annuler</button><button class="btn primary" id="d-ok">Préparer l'e-mail</button></div>`, { large: true });
+  md.addEventListener('change', e => { const c = e.target.closest('[data-mail]'); if (c) c.checked ? choisis.add(c.dataset.mail) : choisis.delete(c.dataset.mail); });
+  md.addEventListener('click', async e => {
+    const b = e.target.closest('[data-ajout-mail]'); if (!b) return;
+    const mail = (prompt(`E-mail professionnel de ${b.dataset.nom} :`) || '').trim();
+    if (!mail) return;
+    if (!EMAIL.test(mail)) return toast('Adresse e-mail invalide.', 'err');
+    try {
+      await rpc('verbatim_email_salarie', { p_employe: b.dataset.ajoutMail, p_email: mail });
+      b.closest('.dest').outerHTML = `<label class="dest"><input type="checkbox" data-mail="${esc(mail.toLowerCase())}" checked> <span><b>${esc(b.dataset.nom)}</b><small>${esc(mail.toLowerCase())}</small></span></label>`;
+      choisis.add(mail.toLowerCase()); toast('E-mail enregistré (aussi dans Schedule)');
+    } catch (ex) { toast(ex.message, 'err'); }
+  });
+  md.querySelector('#d-ok').onclick = async () => {
+    const libres = md.querySelector('#d-libre').value.split(/[,;\s]+/).map(x => x.trim()).filter(Boolean);
+    const mauvaises = libres.filter(x => !EMAIL.test(x));
+    if (mauvaises.length) return toast('Adresse invalide : ' + mauvaises[0], 'err');
+    const a = [...new Set([...choisis, ...libres.map(x => x.toLowerCase())])];
+    if (!a.length) return toast('Choisissez au moins un destinataire.', 'err');
+    let corps = texteCR(m) + (md.querySelector('#d-tx').checked ? '\n\n— Transcription —\n' + m.transcription : '') + '\n\n(Compte rendu rédigé avec l\'aide d\'une IA à partir des notes de la réunion.)';
+    const sujet = 'Compte rendu : ' + (m.titre || 'réunion') + ' du ' + new Date(m.cree_le).toLocaleDateString('fr-FR');
+    let coupe = false;
+    if (encodeURIComponent(corps).length > 7000) {      // les messageries refusent les liens trop longs : on copie le texte complet
+      try { await navigator.clipboard.writeText(corps); } catch { /* copie impossible */ }
+      corps = texteCR(m).slice(0, 1500) + '\n\n[… le compte rendu complet est copié : collez-le ici]'; coupe = true;
+    }
+    location.href = `mailto:${a.map(encodeURIComponent).join(',')}?subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent(corps)}`;
+    md.fermer();
+    await sauver(m, { envois: [...(m.envois || []), { le: new Date().toISOString(), a }] });
+    toast(coupe ? 'Messagerie ouverte : le texte complet est copié, collez-le dans le message.' : 'Messagerie ouverte : relisez puis envoyez.');
+    if (cur?.id === m.id) dessinerReunion();
+  };
+}
+
 async function demander(q) {
   q = q.trim(); const m = cur; if (!q || !m) return;
   const qa = [...(m.questions || []), { r: 'u', t: q }];

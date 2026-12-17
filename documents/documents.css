@@ -1,0 +1,43 @@
+/* Documents (GED) — thème Bistrot */
+.ged-main { max-width: 980px; margin: 0 auto; padding: 16px 16px 70px; }
+.ged .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ged-recherche input { width: 100%; font: inherit; padding: 13px 14px; border: 1px solid var(--f-ligne, #e2d8c6); border-radius: 12px; background: #fff; font-size: 1.02rem; }
+.ged-filtres { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; align-items: center; }
+.ged-filtres select { width: auto; flex: 1 1 160px; font: inherit; padding: 8px 10px; border: 1px solid var(--f-ligne); border-radius: 10px; background: #fff; max-width: 100%; }
+.ged .choix { display: inline-flex; border: 1px solid var(--f-ligne); border-radius: 10px; overflow: hidden; margin-left: auto; }
+.ged .choix button { border: 0; background: #fff; padding: 8px 12px; font: inherit; font-size: .88rem; cursor: pointer; }
+.ged .choix button.actif { background: var(--f-vert, #1f2a24); color: var(--f-creme, #f5efe4); }
+.ged-alerte { width: 100%; text-align: left; background: #fff6e0; border: 1px solid #e8c76d; border-radius: 12px; padding: 10px 12px; font: inherit; font-weight: 600; cursor: pointer; margin: 4px 0 8px; }
+.ged-alerte.actif { background: #e8c76d; }
+.ged-total { color: var(--f-gris, #6b6b6b); font-size: .85rem; margin: 6px 0 10px; }
+.ged-mois { font-family: Georgia, serif; font-size: 1rem; margin: 16px 0 6px; text-transform: capitalize; color: var(--f-gris); }
+.ged-liste { display: grid; gap: 6px; }
+.ged-ligne { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: #fffaf1; border: 1px solid var(--f-ligne); border-radius: 12px; padding: 10px 12px; font: inherit; color: inherit; cursor: pointer; }
+.ged-ligne:hover { border-color: var(--f-or, #c8a45c); }
+.ged-ligne .ic { font-size: 1.3rem; width: 28px; text-align: center; }
+.ged-ligne .nm { flex: 1; min-width: 0; }
+.ged-ligne .nm b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ged-ligne small { color: var(--f-gris); font-size: .8rem; }
+.ged-ligne .dr { text-align: right; display: grid; justify-items: end; gap: 2px; }
+.badges { display: flex; gap: 4px; }
+.badges i { font-style: normal; font-size: .68rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--f-creme, #f5efe4); border: 1px solid var(--f-ligne); }
+.badges i.b { background: var(--f-vert); color: var(--f-or); border-color: var(--f-vert); }
+.ged-fours { display: grid; gap: 6px; }
+.ged-four { display: grid; grid-template-columns: 1fr auto; text-align: left; background: #fffaf1; border: 1px solid var(--f-ligne); border-radius: 12px; padding: 12px 14px; font: inherit; color: inherit; cursor: pointer; }
+.ged-four b { font-family: Georgia, serif; font-size: 1.05rem; }
+.ged-four small { grid-column: 1; color: var(--f-gris); }
+.ged-four span { grid-row: 1 / 3; grid-column: 2; align-self: center; font-size: 1.4rem; color: var(--f-gris); }
+.ged-vide { background: #fffaf1; border: 1px solid var(--f-ligne); border-radius: 16px; padding: 20px; margin-top: 10px; }
+.ged-fiche { display: grid; grid-template-columns: 1.2fr 1fr; gap: 18px; }
+.ged-apercu { background: #f2ece0; border-radius: 12px; min-height: 360px; display: grid; place-items: center; overflow: hidden; }
+.ged-apercu img { max-width: 100%; max-height: 70vh; object-fit: contain; }
+.ged-apercu iframe { width: 100%; height: 70vh; border: 0; background: #fff; }
+.ged-apercu pre { width: 100%; height: 70vh; overflow: auto; margin: 0; padding: 10px; font-size: .72rem; white-space: pre-wrap; background: #fff; }
+.ged-form label { display: grid; gap: 4px; font-weight: 600; font-size: .86rem; margin-bottom: 10px; }
+.ged-form small { font-weight: 400; color: var(--f-gris); }
+.ged-form input, .ged-form select { font: inherit; font-weight: 400; padding: 9px 10px; border: 1px solid var(--f-ligne); border-radius: 9px; background: #fff; width: 100%; }
+.ged-form .deux { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ged-form h2 { font-family: Georgia, serif; margin: 0 0 12px; }
+.ged-meta { font-size: .8rem; color: var(--f-gris); }
+#btn-ajouter { cursor: pointer; }
+@media (max-width: 760px) { .ged-fiche { grid-template-columns: 1fr; } .ged-apercu { min-height: 240px; } .ged-apercu iframe, .ged-apercu pre { height: 50vh; } .ged .choix { margin-left: 0; } }

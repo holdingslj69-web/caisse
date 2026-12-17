@@ -65,3 +65,14 @@
   .vb .topbar, .vb .onglets-r, .vb .outils, .vb .bas, .pied-bistrot, #toast { display: none !important; }
   .vb .vb-main { padding: 0; }
 }
+
+/* Envoi par e-mail */
+.dest-liste { max-height: 46vh; overflow: auto; margin-bottom: 12px; }
+.dest-liste h3 { font-family: Georgia, serif; font-size: 1rem; margin: 12px 0 6px; }
+.dest-liste h3 small { font-family: inherit; font-weight: 400; color: var(--f-gris); font-size: .8rem; }
+.dest { display: flex !important; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--f-ligne, #e2d8c6); border-radius: 10px; margin-bottom: 6px; font-weight: 500 !important; background: #fff; }
+.dest input { width: 20px; height: 20px; flex: none; }
+.dest span { flex: 1; }
+.dest small { display: block; color: var(--f-gris); font-size: .78rem; font-weight: 400; }
+.dest.sans { opacity: .85; }
+.note-av { background: #fff6e0; border-left: 4px solid var(--f-or, #c8a45c); padding: 8px 10px; font-size: .85rem; border-radius: 6px; }

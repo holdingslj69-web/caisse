@@ -33,6 +33,7 @@ const APPS = [
   ['aide', 'Mode d\'emploi, questions, signalement d\'un problème'],
   ['schedule', 'Planning, demandes, heures, registre du personnel ; pointeuse sur la tablette du Bistrot'],
   ['fideles', 'Programme de fidélité des clients (site séparé)'],
+  ['documents', 'Classement des factures fournisseurs et autres documents de l\'entreprise (GED)'],
   ['verbatim', 'Comptes rendus de réunion du gérant et des responsables (transcription et résumé par une IA)'],
   ['site', 'Site internet du restaurant : présentation, carte, demandes de réservation, boutique en ligne (vins, traiteur) avec retrait sur place'],
 ];

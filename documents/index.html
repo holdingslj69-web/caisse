@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Documents · Le Bistrot</title>
+  <meta name="theme-color" content="#1f2a24">
+  <meta name="robots" content="noindex">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Documents">
+  <link rel="stylesheet" href="../css/commun.css">
+  <link rel="stylesheet" href="../css/bistrot.css">
+  <link rel="stylesheet" href="documents.css">
+</head>
+<body class="ged">
+  <section id="ecran-login" class="centre" hidden>
+    <form class="carte-msg" id="form-login">
+      <div class="logo">D</div>
+      <h1>Documents</h1>
+      <p class="muted">Factures fournisseurs et autres documents, rangés et retrouvés en un instant. Même compte que Brigade.</p>
+      <label>E-mail du gérant ou identifiant<input name="identifiant" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
+      <label>Mot de passe<input type="password" name="password" autocomplete="current-password" required></label>
+      <button class="btn primary grand">Se connecter</button>
+      <p class="erreur" id="login-erreur" role="alert"></p>
+      <button type="button" class="btn ghost" id="btn-sortir" hidden>Changer de compte</button>
+    </form>
+  </section>
+  <section id="ecran-chargement" class="centre"><div class="spinner" aria-label="Chargement"></div></section>
+
+  <section id="ecran-app" hidden>
+    <header class="topbar">
+      <div class="brand" id="logo-applis"><span class="logo sm">D</span><div><strong>Documents</strong><small>Factures et documents</small></div></div>
+      <label class="btn primary petit" id="btn-ajouter">＋ Ajouter<input type="file" id="fichiers" multiple accept="image/*,application/pdf,.xml,text/xml,application/xml" hidden></label>
+    </header>
+    <main id="vue" class="ged-main"></main>
+  </section>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <footer class="pied-bistrot" data-appli="documents"></footer>
+  <script type="module" src="documents.js"></script>
+</body>
+</html>
