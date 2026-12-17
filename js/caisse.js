@@ -770,7 +770,7 @@ function grilleProduits(c) {
   const arts = S.init.articles.filter(a => (q ? a.nom.toLowerCase().includes(q) : (a.categorie || '') === actif));
   const catDe = a => cats.find(k => k.id === (a.categorie || '')) || {};
   return html`<section class="produits" id="produits" data-cle="${c?.id || '-'}|${actif}|${q}|${Object.keys(S.photos).length}">
-    ${c ? '' : html`<div class="indice">${icone('table')}<span>Touchez une table pour commencer la commande, ou ouvrez une <button class="lien" data-a="comptoir">vente sans table</button>.</span></div>`}
+    ${c ? '' : html`<div class="indice">${icone('table')}<span>Touchez une table pour commencer la commande, ouvrez une <button class="lien" data-a="comptoir">vente sans table</button>, ou scannez la <button class="lien" data-a="carte-client">carte d'un client</button>.</span></div>`}
     <div class="grille-produits">${arts.map(a => {
       const k = catDe(a); const nb = n[a.id] || 0; const st = S.stockArt?.[a.id];
       const epuise = st && st.reste <= 0; const photo = S.photos[a.id];
@@ -1141,7 +1141,7 @@ function colonneAccueil() {
     <h3 class="titre-section">Mes tables</h3>
     <div class="mes-tables">${miennes.length ? miennes.map(c => html`<button class="cmd-ligne etat-${etatCommande(c)}" data-a="ouvrir-cmd" data-id="${c.id}"><b>${titreCmd(c)}</b><small>${c.couverts || 0} cvt · ${minutes(c.ouverte_le)}</small><span>${eur(c.total)}</span></button>`)
       : brut('<p class="muted petit-texte">Aucune table ouverte à ton nom.</p>')}</div>
-    <button class="mp-btn doux large" data-a="comptoir">${icone('plus')}<span>Vente sans table</span></button>
+    <button class="mp-btn doux large" data-a="comptoir">${icone('plus')}<span>Vente sans table</span></button><button class="mp-btn doux large" data-a="carte-client">📷<span>Carte client</span></button>
   </aside>`;
 }
 
@@ -1212,7 +1212,7 @@ function mobSalle() {
       </button>`;
     })}</div>
     ${brut(tables.length ? '' : '<p class="muted vide">Aucune table.</p>')}
-    <div class="zone-pouce seul"><button class="mp-btn doux large" data-a="comptoir">${icone('plus')}<span>Vente sans table</span></button></div>`;
+    <div class="zone-pouce seul"><button class="mp-btn doux large" data-a="comptoir">${icone('plus')}<span>Vente sans table</span></button><button class="mp-btn doux large" data-a="carte-client">📷<span>Carte client</span></button></div>`;
 }
 
 // Caisse : les tables à encaisser, puis les outils de caisse
@@ -2867,9 +2867,10 @@ function ouvrirClient() {
   scannerCarte();
 }
 
-async function scannerCarte() {
+// ouvrir = true : la carte ouvre (ou reprend) une note au nom du client (caisse_v29)
+async function scannerCarte({ ouvrir = false } = {}) {
   let flux = null, fini = false;
-  const m = modale(html`<h2>Carte fidélité</h2><p class="muted">Présente le QR code de la carte du client devant la caméra.</p>
+  const m = modale(html`<h2>${ouvrir ? 'Note au nom du client' : 'Carte fidélité'}</h2><p class="muted">${ouvrir ? 'Scanne la carte du client : sa note s\'ouvre à son nom (ou se rouvre s\'il en a déjà une).' : 'Présente le QR code de la carte du client devant la caméra.'}</p>
     <div class="scan"><video playsinline muted></video><canvas hidden></canvas><div class="cadre-scan"></div></div>
     <form class="code-manuel"><input name="code" placeholder="…ou colle le code de la carte" autocomplete="off"><button class="btn">OK</button></form>
     <p class="erreur" id="scan-err"></p>
@@ -2878,6 +2879,12 @@ async function scannerCarte() {
   const valider = async code => {
     if (fini) return; fini = true; flux?.getTracks().forEach(t => t.stop());
     try {
+      if (ouvrir) {
+        const r = await appel('caisse_client_ouvrir', { p_qr: code });
+        m.closest('.modale-fond')?.remove(); afficherCommande(r.commande);
+        toast(r.reprise ? `Note de ${r.commande.libelle} reprise` : `Note ouverte au nom de ${r.commande.libelle}`);
+        return;
+      }
       const r = await appel('caisse_client_scanner', { p_commande: S.cmd.id, p_qr: code });
       m.closest('.modale-fond')?.remove(); majCommande(r.commande); ficheClient(r.fiche);
     } catch (e) { fini = false; m.querySelector('#scan-err').textContent = e.message; demarrerCamera(); }
@@ -3465,6 +3472,7 @@ async function agir(a, b) {
     ouvrirTable(S.init.tables.find(t => t.id === id));
   }
   if (a === 'comptoir') venteComptoir();
+  if (a === 'carte-client') { if (exigerService()) scannerCarte({ ouvrir: true }); }
   if (a === 'voir-tables-ferme') { S.voirTablesFerme = true; rendre(); }
   if (a === 'ouvrir-cmd') { if (S.cmd && S.vue === 'commande' && S.cmd.id !== id) { try { await vider(); } catch { return; } } afficherCommande(S.commandes.find(c => c.id === id)); }
   if (a === 'cat') { S.categorie = id; S.rechercheArticle = ''; S.rechercheOuverte = false; if (S.ongletTel === 'note') S.ongletTel = 'carte'; rendre(); allerCategorie(id); app.querySelector(`.rail-cats .rc[data-id="${id}"], .cats-mp .cat-mp[data-id="${id}"]`)?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' }); }
