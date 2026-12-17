@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.*
+app/config.local.js
+.DS_Store
+.tmp/
+.venv

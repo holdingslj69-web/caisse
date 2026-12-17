@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Le Bistrot</title>
+<meta name="theme-color" content="#1f2a24">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icone-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/suite.css">
+<script>try{const t=localStorage.getItem('suite-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div><h1 id="titre">Accueil</h1><div class="sub" id="sous-titre"></div></div>
+    <div class="hdr-acts">
+      <select class="etab" id="etab" aria-label="Établissement"></select>
+      <button class="hb photo" id="btn-photo" type="button"></button>
+    </div>
+  </div>
+  <nav role="tablist" id="onglets" aria-label="Modules"></nav>
+</header>
+<main id="contenu" tabindex="-1"></main>
+<div class="ov" id="ov" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-t"></div></div>
+<input type="file" id="photo-file" accept="image/*,application/pdf" capture="environment" hidden>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="config.js"></script>
+<script src="js/core.js"></script>
+<script src="js/store.js"></script>
+<script src="js/ia.js"></script>
+<script src="js/m-accueil.js"></script>
+<script src="js/m-caisse.js"></script>
+<script src="js/m-planning.js"></script>
+<script src="js/m-achats.js"></script>
+<script src="js/m-cave-carte.js"></script>
+<script src="js/m-hygiene-resa.js"></script>
+<script src="js/m-clients.js"></script>
+<script src="js/m-devis-compta.js"></script>
+<script src="js/m-reglages.js"></script>
+<script>Suite.demarrer()</script>
+</body>
+</html>

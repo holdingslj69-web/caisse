@@ -12,7 +12,7 @@ Toujours **répondre en français**, simplement (« un enfant doit pouvoir l'uti
 - **Toutes les applis doivent marcher sans la caisse maison** (Yannis pourra choisir une caisse du marché certifiée) : chaque lien avec la caisse reste facultatif (essai/échec silencieux, jamais bloquant), et chaque donnée venant de la caisse doit aussi pouvoir arriver autrement (photo ou fichier d'un ticket Z / rapport de ventes, ou API d'une autre caisse).
 
 ## Où tournent les applis
-- **Site unique Cloudflare Pages** (projet `le-bistrot`) : `/` accueil, `/caisse/` (ce dépôt), `/schedule/` (dépôt schedule).
+- **Site unique Cloudflare Pages** (projet `le-bistrot`) : `/` **l'appli unique du Bistrot** (dossier `suite/app`, voir `suite/README.md` : Accueil, Caisse en test, Planning, Factures, Stock, Commandes, Cave, Hygiène, Réservations, La Carte, Devis, Les Fidèles, Ma Com', Avis, Compta, Réglages ; aux couleurs vertes du Bistrot ; données pour l'instant enregistrées dans chaque navigateur, pas encore branchée sur Supabase), `/applis/` ancienne page d'accueil (applis déjà en service), `/caisse/` (ce dépôt), `/schedule/` (dépôt schedule).
   Construction : `bash scripts/cloudflare-build.sh` → `dist/`. Publication automatique à chaque push sur `main`.
   Schedule est récupéré à la construction ; `.github/workflows/synchro-schedule.yml` relance la construction quand Schedule change.
 - **GitHub Pages** reste en secours : https://holdingslj69-web.github.io/caisse/

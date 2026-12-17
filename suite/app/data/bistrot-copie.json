@@ -1,0 +1,1950 @@
+{
+ "_source": {
+  "copie_le": "2026-12-15T09:00:03.497431Z",
+  "caisse": "Caisse du Bistrot",
+  "export_version": "15",
+  "avertissement": "Copie de travail. Ne pas renvoyer vers la base de production."
+ },
+ "organisation": {
+  "id": "fad03be8-ca15-55f4-af43-c38a51f250f7",
+  "raison_sociale": "sasu slj holding"
+ },
+ "etablissement": {
+  "id": "463caa43-4223-5977-b072-dd160f4cc861",
+  "organisation_id": "fad03be8-ca15-55f4-af43-c38a51f250f7",
+  "nom": "Le Bistrot",
+  "adresse": "",
+  "code_postal_ville": "Lyon",
+  "siret": "",
+  "telephone": "",
+  "caisse_certifiee": false,
+  "reglages": {
+   "heure_bascule": 5,
+   "pied_ticket": "Prix nets, service compris. Merci et à bientôt !",
+   "charges": 1.4
+  }
+ },
+ "salaries": [
+  {
+   "id": "d13af905-2c4f-58c4-a46b-b2fd1a207a56",
+   "ref_schedule": "e1",
+   "nom": "Karim B.",
+   "poste": "Cuisine",
+   "couleur": "#2f5d46",
+   "contrat_heures": 39,
+   "taux_horaire": 16.5,
+   "actif": true,
+   "exemple": true
+  },
+  {
+   "id": "5655bf5d-0ac1-5d57-bda4-f68bd87c7432",
+   "ref_schedule": "e2",
+   "nom": "Léa M.",
+   "poste": "Cuisine",
+   "couleur": "#b5651d",
+   "contrat_heures": 35,
+   "taux_horaire": 12.6,
+   "actif": true,
+   "exemple": true
+  },
+  {
+   "id": "cfb80a58-56dc-5113-94cb-5021bc1500d9",
+   "ref_schedule": "e3",
+   "nom": "Tom R.",
+   "poste": "Salle",
+   "couleur": "#2d5f8f",
+   "contrat_heures": 35,
+   "taux_horaire": 12.4,
+   "actif": true,
+   "exemple": true
+  },
+  {
+   "id": "33e68898-3da7-5942-baba-7a998b545432",
+   "ref_schedule": "e4",
+   "nom": "Inès D.",
+   "poste": "Salle",
+   "couleur": "#6b4c9a",
+   "contrat_heures": 39,
+   "taux_horaire": 13.2,
+   "actif": true,
+   "exemple": true
+  },
+  {
+   "id": "73bd17cf-4a10-5794-ac00-d8e7f3355f0f",
+   "ref_schedule": "e5",
+   "nom": "Hugo P.",
+   "poste": "Bar",
+   "couleur": "#1f7a7a",
+   "contrat_heures": 35,
+   "taux_horaire": 12.8,
+   "actif": true,
+   "exemple": true
+  },
+  {
+   "id": "ace401ce-0bb7-5151-bfb2-01886abda052",
+   "ref_schedule": "e6",
+   "nom": "Sarah K.",
+   "poste": "Plonge",
+   "couleur": "#5b6470",
+   "contrat_heures": 24,
+   "taux_horaire": 12.2,
+   "actif": true,
+   "exemple": true
+  }
+ ],
+ "semaine_type": [
+  {
+   "jour_semaine": 1,
+   "salarie_id": "d13af905-2c4f-58c4-a46b-b2fd1a207a56",
+   "debut": "10:00",
+   "fin": "15:00",
+   "pause_min": 30,
+   "pause_heure": "11:00"
+  },
+  {
+   "jour_semaine": 1,
+   "salarie_id": "d13af905-2c4f-58c4-a46b-b2fd1a207a56",
+   "debut": "18:00",
+   "fin": "23:30",
+   "pause_min": 30,
+   "pause_heure": "18:30"
+  },
+  {
+   "jour_semaine": 2,
+   "salarie_id": "d13af905-2c4f-58c4-a46b-b2fd1a207a56",
+   "debut": "10:00",
+   "fin": "15:00",
+   "pause_min": 30,
+   "pause_heure": "11:00"
+  },
+  {
+   "jour_semaine": 2,
+   "salarie_id": "d13af905-2c4f-58c4-a46b-b2fd1a207a56",
+   "debut": "18:00",
+   "fin": "23:30",
+   "pause_min": 30,
+   "pause_heure": "18:30"
+  },
+  {
+   "jour_semaine": 3,
+   "salarie_id": "d13af905-2c4f-58c4-a46b-b2fd1a207a56",
+   "debut": "10:00",
+   "fin": "15:00",
+   "pause_min": 30,
+   "pause_heure": "11:00"
+  },
+  {
+   "jour_semaine": 3,
+   "salarie_id": "d13af905-2c4f-58c4-a46b-b2fd1a207a56",
+   "debut": "18:00",
+   "fin": "23:30",
+   "pause_min": 30,
+   "pause_heure": "18:30"
+  },
+  {
+   "jour_semaine": 4,
+   "salarie_id": "d13af905-2c4f-58c4-a46b-b2fd1a207a56",
+   "debut": "10:00",
+   "fin": "15:00",
+   "pause_min": 30,
+   "pause_heure": "11:00"
+  },
+  {
+   "jour_semaine": 5,
+   "salarie_id": "d13af905-2c4f-58c4-a46b-b2fd1a207a56",
+   "debut": "10:00",
+   "fin": "15:00",
+   "pause_min": 30,
+   "pause_heure": "11:00"
+  },
+  {
+   "jour_semaine": 5,
+   "salarie_id": "d13af905-2c4f-58c4-a46b-b2fd1a207a56",
+   "debut": "18:00",
+   "fin": "23:30",
+   "pause_min": 30,
+   "pause_heure": "18:30"
+  },
+  {
+   "jour_semaine": 0,
+   "salarie_id": "5655bf5d-0ac1-5d57-bda4-f68bd87c7432",
+   "debut": "09:00",
+   "fin": "14:30",
+   "pause_min": 30,
+   "pause_heure": "10:30"
+  },
+  {
+   "jour_semaine": 1,
+   "salarie_id": "5655bf5d-0ac1-5d57-bda4-f68bd87c7432",
+   "debut": "10:00",
+   "fin": "15:00",
+   "pause_min": 30,
+   "pause_heure": "11:00"
+  },
+  {
+   "jour_semaine": 2,
+   "salarie_id": "5655bf5d-0ac1-5d57-bda4-f68bd87c7432",
+   "debut": "18:00",
+   "fin": "23:30",
+   "pause_min": 30,
+   "pause_heure": "18:30"
+  },
+  {
+   "jour_semaine": 3,
+   "salarie_id": "5655bf5d-0ac1-5d57-bda4-f68bd87c7432",
+   "debut": "10:00",
+   "fin": "15:00",
+   "pause_min": 30,
+   "pause_heure": "11:00"
+  },
+  {
+   "jour_semaine": 3,
+   "salarie_id": "5655bf5d-0ac1-5d57-bda4-f68bd87c7432",
+   "debut": "18:00",
+   "fin": "23:30",
+   "pause_min": 30,
+   "pause_heure": "18:30"
+  },
+  {
+   "jour_semaine": 4,
+   "salarie_id": "5655bf5d-0ac1-5d57-bda4-f68bd87c7432",
+   "debut": "10:00",
+   "fin": "15:00",
+   "pause_min": 30,
+   "pause_heure": "11:00"
+  },
+  {
+   "jour_semaine": 4,
+   "salarie_id": "5655bf5d-0ac1-5d57-bda4-f68bd87c7432",
+   "debut": "18:00",
+   "fin": "23:30",
+   "pause_min": 30,
+   "pause_heure": "18:30"
+  },
+  {
+   "jour_semaine": 5,
+   "salarie_id": "5655bf5d-0ac1-5d57-bda4-f68bd87c7432",
+   "debut": "18:00",
+   "fin": "23:30",
+   "pause_min": 30,
+   "pause_heure": "18:30"
+  },
+  {
+   "jour_semaine": 1,
+   "salarie_id": "cfb80a58-56dc-5113-94cb-5021bc1500d9",
+   "debut": "10:00",
+   "fin": "15:00",
+   "pause_min": 30,
+   "pause_heure": "11:00"
+  },
+  {
+   "jour_semaine": 2,
+   "salarie_id": "cfb80a58-56dc-5113-94cb-5021bc1500d9",
+   "debut": "10:00",
+   "fin": "15:00",
+   "pause_min": 30,
+   "pause_heure": "11:00"
+  },
+  {
+   "jour_semaine": 2,
+   "salarie_id": "cfb80a58-56dc-5113-94cb-5021bc1500d9",
+   "debut": "18:00",
+   "fin": "23:30",
+   "pause_min": 30,
+   "pause_heure": "18:30"
+  },
+  {
+   "jour_semaine": 3,
+   "salarie_id": "cfb80a58-56dc-5113-94cb-5021bc1500d9",
+   "debut": "18:00",
+   "fin": "23:30",
+   "pause_min": 30,
+   "pause_heure": "18:30"
+  },
+  {
+   "jour_semaine": 4,
+   "salarie_id": "cfb80a58-56dc-5113-94cb-5021bc1500d9",
+   "debut": "10:00",
+   "fin": "15:00",
+   "pause_min": 30,
+   "pause_heure": "11:00"
+  },
+  {
+   "jour_semaine": 4,
+   "salarie_id": "cfb80a58-56dc-5113-94cb-5021bc1500d9",
+   "debut": "18:00",
+   "fin": "23:30",
+   "pause_min": 30,
+   "pause_heure": "18:30"
+  },
+  {
+   "jour_semaine": 5,
+   "salarie_id": "cfb80a58-56dc-5113-94cb-5021bc1500d9",
+   "debut": "10:00",
+   "fin": "15:00",
+   "pause_min": 30,
+   "pause_heure": "11:00"
+  },
+  {
+   "jour_semaine": 5,
+   "salarie_id": "cfb80a58-56dc-5113-94cb-5021bc1500d9",
+   "debut": "18:00",
+   "fin": "23:30",
+   "pause_min": 30,
+   "pause_heure": "18:30"
+  },
+  {
+   "jour_semaine": 0,
+   "salarie_id": "33e68898-3da7-5942-baba-7a998b545432",
+   "debut": "08:00",
+   "fin": "15:00",
+   "pause_min": 30,
+   "pause_heure": "11:00"
+  },
+  {
+   "jour_semaine": 1,
+   "salarie_id": "33e68898-3da7-5942-baba-7a998b545432",
+   "debut": "10:00",
+   "fin": "15:00",
+   "pause_min": 30,
+   "pause_heure": "11:00"
+  },
+  {
+   "jour_semaine": 1,
+   "salarie_id": "33e68898-3da7-5942-baba-7a998b545432",
+   "debut": "18:00",
+   "fin": "23:30",
+   "pause_min": 30,
+   "pause_heure": "18:30"
+  },
+  {
+   "jour_semaine": 2,
+   "salarie_id": "33e68898-3da7-5942-baba-7a998b545432",
+   "debut": "10:00",
+   "fin": "15:00",
+   "pause_min": 30,
+   "pause_heure": "11:00"
+  },
+  {
+   "jour_semaine": 3,
+   "salarie_id": "33e68898-3da7-5942-baba-7a998b545432",
+   "debut": "10:00",
+   "fin": "15:00",
+   "pause_min": 30,
+   "pause_heure": "11:00"
+  },
+  {
+   "jour_semaine": 3,
+   "salarie_id": "33e68898-3da7-5942-baba-7a998b545432",
+   "debut": "18:00",
+   "fin": "23:30",
+   "pause_min": 30,
+   "pause_heure": "18:30"
+  },
+  {
+   "jour_semaine": 4,
+   "salarie_id": "33e68898-3da7-5942-baba-7a998b545432",
+   "debut": "18:00",
+   "fin": "23:30",
+   "pause_min": 30,
+   "pause_heure": "18:30"
+  },
+  {
+   "jour_semaine": 5,
+   "salarie_id": "33e68898-3da7-5942-baba-7a998b545432",
+   "debut": "10:00",
+   "fin": "15:00",
+   "pause_min": 30,
+   "pause_heure": "11:00"
+  },
+  {
+   "jour_semaine": 5,
+   "salarie_id": "33e68898-3da7-5942-baba-7a998b545432",
+   "debut": "18:00",
+   "fin": "23:30",
+   "pause_min": 30,
+   "pause_heure": "18:30"
+  },
+  {
+   "jour_semaine": 1,
+   "salarie_id": "73bd17cf-4a10-5794-ac00-d8e7f3355f0f",
+   "debut": "17:00",
+   "fin": "00:30",
+   "pause_min": 30,
+   "pause_heure": "19:00"
+  },
+  {
+   "jour_semaine": 2,
+   "salarie_id": "73bd17cf-4a10-5794-ac00-d8e7f3355f0f",
+   "debut": "17:00",
+   "fin": "00:30",
+   "pause_min": 30,
+   "pause_heure": "19:00"
+  },
+  {
+   "jour_semaine": 3,
+   "salarie_id": "73bd17cf-4a10-5794-ac00-d8e7f3355f0f",
+   "debut": "17:00",
+   "fin": "01:00",
+   "pause_min": 30,
+   "pause_heure": "19:00"
+  },
+  {
+   "jour_semaine": 4,
+   "salarie_id": "73bd17cf-4a10-5794-ac00-d8e7f3355f0f",
+   "debut": "17:00",
+   "fin": "01:30",
+   "pause_min": 30,
+   "pause_heure": "19:00"
+  },
+  {
+   "jour_semaine": 5,
+   "salarie_id": "73bd17cf-4a10-5794-ac00-d8e7f3355f0f",
+   "debut": "17:00",
+   "fin": "01:30",
+   "pause_min": 30,
+   "pause_heure": "19:00"
+  },
+  {
+   "jour_semaine": 1,
+   "salarie_id": "ace401ce-0bb7-5151-bfb2-01886abda052",
+   "debut": "11:00",
+   "fin": "15:00",
+   "pause_min": 0,
+   "pause_heure": null
+  },
+  {
+   "jour_semaine": 3,
+   "salarie_id": "ace401ce-0bb7-5151-bfb2-01886abda052",
+   "debut": "18:30",
+   "fin": "23:30",
+   "pause_min": 0,
+   "pause_heure": null
+  },
+  {
+   "jour_semaine": 4,
+   "salarie_id": "ace401ce-0bb7-5151-bfb2-01886abda052",
+   "debut": "18:30",
+   "fin": "23:30",
+   "pause_min": 0,
+   "pause_heure": null
+  },
+  {
+   "jour_semaine": 5,
+   "salarie_id": "ace401ce-0bb7-5151-bfb2-01886abda052",
+   "debut": "11:00",
+   "fin": "15:00",
+   "pause_min": 0,
+   "pause_heure": null
+  },
+  {
+   "jour_semaine": 5,
+   "salarie_id": "ace401ce-0bb7-5151-bfb2-01886abda052",
+   "debut": "18:30",
+   "fin": "23:30",
+   "pause_min": 0,
+   "pause_heure": null
+  }
+ ],
+ "articles": [
+  {
+   "id": "13a75b95-588c-560e-a11b-98e78e6e52ff",
+   "type": "boisson",
+   "nom": "Allongé",
+   "categorie": "Boissons chaudes",
+   "taux_tva": 10,
+   "prix_vente_ttc": 2.4,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "f5b8696a-6fea-573e-a216-3b6cd1dfbbb0",
+   "type": "plat",
+   "nom": "Andouillette 5A, sauce moutarde",
+   "categorie": "Plats",
+   "taux_tva": 10,
+   "prix_vente_ttc": 20,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "4b3779e4-3566-5380-a24d-e125c01221e4",
+   "type": "plat",
+   "nom": "Assiette de fromages",
+   "categorie": "Fromages",
+   "taux_tva": 10,
+   "prix_vente_ttc": 11,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "ead1aeac-aa31-581d-9950-7c8f2fdf362f",
+   "type": "boisson",
+   "nom": "Bière sans alcool",
+   "categorie": "Bières",
+   "taux_tva": 10,
+   "prix_vente_ttc": 5,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "f6541971-e3db-5510-a5cb-4512de4f7f1a",
+   "type": "vin",
+   "nom": "Brouilly",
+   "categorie": "Vins au verre",
+   "taux_tva": 20,
+   "prix_vente_ttc": 6.5,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "67f8a184-6475-5f6c-97db-5dbc7c0e3cc5",
+   "type": "plat",
+   "nom": "Burger du Bistrot",
+   "categorie": "Plats",
+   "taux_tva": 10,
+   "prix_vente_ttc": 18,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "13536fe3-06ad-5034-805a-a47e80149fa1",
+   "type": "boisson",
+   "nom": "Café crème",
+   "categorie": "Boissons chaudes",
+   "taux_tva": 10,
+   "prix_vente_ttc": 3.8,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "6499d2a4-232d-5dee-9916-dfbf0c93c656",
+   "type": "plat",
+   "nom": "Café gourmand",
+   "categorie": "Desserts",
+   "taux_tva": 10,
+   "prix_vente_ttc": 9.5,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "62e1fda7-aa21-5939-9801-7b3e313d6e27",
+   "type": "boisson",
+   "nom": "Cappuccino",
+   "categorie": "Boissons chaudes",
+   "taux_tva": 10,
+   "prix_vente_ttc": 4.5,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "51780059-40c8-5664-9bf1-1d91a01a34d0",
+   "type": "plat",
+   "nom": "Cervelas pistaché",
+   "categorie": "Entrées",
+   "taux_tva": 10,
+   "prix_vente_ttc": 10,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "344d8468-7bdf-50a1-ad7e-a99682224450",
+   "type": "plat",
+   "nom": "Cervelle de canut",
+   "categorie": "Fromages",
+   "taux_tva": 10,
+   "prix_vente_ttc": 7,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "f7661b97-73de-5ed7-8909-23dc2ace3b00",
+   "type": "vin",
+   "nom": "Champagne brut (75 cl)",
+   "categorie": "Pots & bouteilles",
+   "taux_tva": 20,
+   "prix_vente_ttc": 68,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "aa39bf62-dcfe-5810-93ea-709d7b7946f6",
+   "type": "boisson",
+   "nom": "Chocolat chaud",
+   "categorie": "Boissons chaudes",
+   "taux_tva": 10,
+   "prix_vente_ttc": 4.5,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "433baadc-0f35-5d39-be18-bf80e396fefc",
+   "type": "boisson",
+   "nom": "Coca-Cola",
+   "categorie": "Softs",
+   "taux_tva": 10,
+   "prix_vente_ttc": 4.5,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "2c66f9d6-e52e-5f2a-80bc-55533fdf0f77",
+   "type": "boisson",
+   "nom": "Coca-Cola zéro",
+   "categorie": "Softs",
+   "taux_tva": 10,
+   "prix_vente_ttc": 4.5,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "88198b87-70d9-5c26-8f2a-b9df4f596478",
+   "type": "vin",
+   "nom": "Côtes-du-Rhône",
+   "categorie": "Vins au verre",
+   "taux_tva": 20,
+   "prix_vente_ttc": 5.5,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "53409141-8dac-5447-a1d1-9474cd2d5ba2",
+   "type": "boisson",
+   "nom": "Coupe de champagne",
+   "categorie": "Apéritifs",
+   "taux_tva": 20,
+   "prix_vente_ttc": 11,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "be3a9e07-c72a-5557-8a0d-4c3c00655f4b",
+   "type": "plat",
+   "nom": "Crème brûlée",
+   "categorie": "Desserts",
+   "taux_tva": 10,
+   "prix_vente_ttc": 8,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "5c779cb8-42b7-51fd-95ad-768e2313ed63",
+   "type": "vin",
+   "nom": "Crozes-Hermitage (75 cl)",
+   "categorie": "Pots & bouteilles",
+   "taux_tva": 20,
+   "prix_vente_ttc": 39,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "25d7f9ff-8c26-5fc0-ae93-68669c54a616",
+   "type": "boisson",
+   "nom": "Demi pression",
+   "categorie": "Bières",
+   "taux_tva": 20,
+   "prix_vente_ttc": 4,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "80587c12-a514-58fd-90c4-9d4065afdb49",
+   "type": "boisson",
+   "nom": "Diabolo",
+   "categorie": "Softs",
+   "taux_tva": 10,
+   "prix_vente_ttc": 4,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "6be80683-70ea-54ac-947e-c4a32b90e84f",
+   "type": "boisson",
+   "nom": "Double expresso",
+   "categorie": "Boissons chaudes",
+   "taux_tva": 10,
+   "prix_vente_ttc": 3.8,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "8aa8bd3d-ea59-5214-8637-5939d254b9ee",
+   "type": "boisson",
+   "nom": "Eau pétillante 50 cl",
+   "categorie": "Softs",
+   "taux_tva": 10,
+   "prix_vente_ttc": 4.5,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "47a5d4c5-560f-5ee8-914e-00b0cccb24db",
+   "type": "boisson",
+   "nom": "Eau plate 50 cl",
+   "categorie": "Softs",
+   "taux_tva": 10,
+   "prix_vente_ttc": 4,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "187e7e1e-bccd-566b-beb2-7cbd213a9862",
+   "type": "plat",
+   "nom": "Entrecôte 300 g",
+   "categorie": "Plats",
+   "taux_tva": 10,
+   "prix_vente_ttc": 29,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "8f61de72-24ed-501d-bf15-bd6c5c97584a",
+   "type": "boisson",
+   "nom": "Expresso",
+   "categorie": "Boissons chaudes",
+   "taux_tva": 10,
+   "prix_vente_ttc": 2.2,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "de1a1898-0661-5ba5-a341-810dc1f6a4d2",
+   "type": "plat",
+   "nom": "Gâteau de foies de volaille",
+   "categorie": "Entrées",
+   "taux_tva": 10,
+   "prix_vente_ttc": 10,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "a9895e9f-5d9e-599a-8da0-c25ae61d392f",
+   "type": "plat",
+   "nom": "Île flottante",
+   "categorie": "Desserts",
+   "taux_tva": 10,
+   "prix_vente_ttc": 7.5,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "ebe3e7d2-792b-5aa3-8b02-8f516dad599f",
+   "type": "boisson",
+   "nom": "IPA bouteille 33 cl",
+   "categorie": "Bières",
+   "taux_tva": 20,
+   "prix_vente_ttc": 6.5,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "91f186c3-c9ca-5f73-9502-fa8c22e9636a",
+   "type": "boisson",
+   "nom": "Jus de fruits",
+   "categorie": "Softs",
+   "taux_tva": 10,
+   "prix_vente_ttc": 4.5,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "ed600232-c4ac-56b2-a501-0bd5e00d9f97",
+   "type": "boisson",
+   "nom": "Kir royal",
+   "categorie": "Apéritifs",
+   "taux_tva": 20,
+   "prix_vente_ttc": 9.5,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "d2d161d9-3ffe-59f8-8275-45327b3db9ff",
+   "type": "boisson",
+   "nom": "Kir vin blanc",
+   "categorie": "Apéritifs",
+   "taux_tva": 20,
+   "prix_vente_ttc": 5,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "8356903a-d29a-51f3-81cc-830c0cf99db5",
+   "type": "boisson",
+   "nom": "Limonade artisanale",
+   "categorie": "Softs",
+   "taux_tva": 10,
+   "prix_vente_ttc": 5,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "d4a229e1-5217-51ac-bd1b-f26f34748753",
+   "type": "vin",
+   "nom": "Mâcon-Villages",
+   "categorie": "Vins au verre",
+   "taux_tva": 20,
+   "prix_vente_ttc": 6,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "e98af13b-d58c-5f5e-bb48-efbb643a6ef4",
+   "type": "boisson",
+   "nom": "Martini",
+   "categorie": "Apéritifs",
+   "taux_tva": 20,
+   "prix_vente_ttc": 6,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "0aeee112-2daf-56b2-9692-474eeb17b70f",
+   "type": "boisson",
+   "nom": "Monaco",
+   "categorie": "Bières",
+   "taux_tva": 20,
+   "prix_vente_ttc": 4.5,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "d8106367-225c-5967-b791-0fa35eb3ba70",
+   "type": "vin",
+   "nom": "Morgon (75 cl)",
+   "categorie": "Pots & bouteilles",
+   "taux_tva": 20,
+   "prix_vente_ttc": 34,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "22ced6a8-1c0b-530b-860d-bbb8a1a80fee",
+   "type": "plat",
+   "nom": "Mousse au chocolat",
+   "categorie": "Desserts",
+   "taux_tva": 10,
+   "prix_vente_ttc": 7.5,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "710a84de-17f8-5caf-aee8-400260519522",
+   "type": "boisson",
+   "nom": "Noisette",
+   "categorie": "Boissons chaudes",
+   "taux_tva": 10,
+   "prix_vente_ttc": 2.5,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "33bd62c5-e346-5540-9844-dae01b796f44",
+   "type": "plat",
+   "nom": "Œuf mayo",
+   "categorie": "Entrées",
+   "taux_tva": 10,
+   "prix_vente_ttc": 6.5,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "87be0c8c-6f8c-5c43-9f36-0cadf7e54f59",
+   "type": "boisson",
+   "nom": "Orangina",
+   "categorie": "Softs",
+   "taux_tva": 10,
+   "prix_vente_ttc": 4.5,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "e4a11622-5e1d-54a7-9be2-41a16b5e4fb1",
+   "type": "boisson",
+   "nom": "Panaché",
+   "categorie": "Bières",
+   "taux_tva": 20,
+   "prix_vente_ttc": 4,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "3c58762c-6fb3-54a7-86a1-11e211f8233e",
+   "type": "boisson",
+   "nom": "Pastis",
+   "categorie": "Apéritifs",
+   "taux_tva": 20,
+   "prix_vente_ttc": 4.5,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "e56a8c71-82cb-58e3-9517-082d0f3248e8",
+   "type": "boisson",
+   "nom": "Pinte pression",
+   "categorie": "Bières",
+   "taux_tva": 20,
+   "prix_vente_ttc": 8,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "8993ecfb-aea3-5919-b449-935c90463f87",
+   "type": "plat",
+   "nom": "Plat du jour",
+   "categorie": "Plats",
+   "taux_tva": 10,
+   "prix_vente_ttc": 16,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "0e824f45-f529-5d69-a610-10460d47b248",
+   "type": "plat",
+   "nom": "Poisson du marché",
+   "categorie": "Plats",
+   "taux_tva": 10,
+   "prix_vente_ttc": 22,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "6795e8db-11b9-56c4-819e-b359fd6d5681",
+   "type": "vin",
+   "nom": "Pot Brouilly 46 cl",
+   "categorie": "Pots & bouteilles",
+   "taux_tva": 20,
+   "prix_vente_ttc": 22,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "d8ad00ad-73c3-50af-af3c-e2de29fc192a",
+   "type": "vin",
+   "nom": "Pot Côtes-du-Rhône 46 cl",
+   "categorie": "Pots & bouteilles",
+   "taux_tva": 20,
+   "prix_vente_ttc": 18,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "cd0c68b5-cf70-53a1-a416-70582023730f",
+   "type": "plat",
+   "nom": "Quenelle de brochet, sauce Nantua",
+   "categorie": "Plats",
+   "taux_tva": 10,
+   "prix_vente_ttc": 21,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "630d5d95-bda8-5a88-b1c9-5521e68cc59b",
+   "type": "plat",
+   "nom": "Risotto végétarien",
+   "categorie": "Plats",
+   "taux_tva": 10,
+   "prix_vente_ttc": 17,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "1c0e2dc7-f846-5281-83cf-2da9c87875df",
+   "type": "vin",
+   "nom": "Rosé de Provence",
+   "categorie": "Vins au verre",
+   "taux_tva": 20,
+   "prix_vente_ttc": 6,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "5ae9ba39-c28c-5b23-a3cb-1c0cdb3abcdc",
+   "type": "vin",
+   "nom": "Saint-Joseph",
+   "categorie": "Vins au verre",
+   "taux_tva": 20,
+   "prix_vente_ttc": 8.5,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "413febb8-9119-51b0-b0fa-82058420ddd1",
+   "type": "plat",
+   "nom": "Saint-Marcellin",
+   "categorie": "Fromages",
+   "taux_tva": 10,
+   "prix_vente_ttc": 7.5,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "3445b325-7980-5ee2-9c2b-b93a773cbd25",
+   "type": "vin",
+   "nom": "Saint-Véran (75 cl)",
+   "categorie": "Pots & bouteilles",
+   "taux_tva": 20,
+   "prix_vente_ttc": 36,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "ad339fb9-bda4-5a65-a1cc-9423e7ca8ab9",
+   "type": "plat",
+   "nom": "Salade lyonnaise",
+   "categorie": "Entrées",
+   "taux_tva": 10,
+   "prix_vente_ttc": 11,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "42f42750-78c2-5e68-890d-3c57e1afe529",
+   "type": "boisson",
+   "nom": "Sirop à l'eau",
+   "categorie": "Softs",
+   "taux_tva": 10,
+   "prix_vente_ttc": 3,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "fe72b463-f274-51fe-a164-cbce538d6630",
+   "type": "boisson",
+   "nom": "Spritz Apérol",
+   "categorie": "Apéritifs",
+   "taux_tva": 20,
+   "prix_vente_ttc": 9,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "23a34f1a-e825-504f-9436-5fa9533e3955",
+   "type": "plat",
+   "nom": "Tablier de sapeur",
+   "categorie": "Plats",
+   "taux_tva": 10,
+   "prix_vente_ttc": 19,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "1ff2f95d-548d-5255-810c-442bdfae6b52",
+   "type": "plat",
+   "nom": "Tarte aux pralines",
+   "categorie": "Desserts",
+   "taux_tva": 10,
+   "prix_vente_ttc": 8,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "f635168d-c29f-52f5-9dc9-6c2b805273ed",
+   "type": "plat",
+   "nom": "Terrine maison",
+   "categorie": "Entrées",
+   "taux_tva": 10,
+   "prix_vente_ttc": 9,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "12633cb6-79a3-5198-8e23-af561a3c5237",
+   "type": "boisson",
+   "nom": "Thé ou infusion",
+   "categorie": "Boissons chaudes",
+   "taux_tva": 10,
+   "prix_vente_ttc": 3.8,
+   "vendu_en_caisse": true,
+   "actif": true
+  },
+  {
+   "id": "8e14d60d-f393-52c7-bec7-cf65c57bd191",
+   "type": "plat",
+   "nom": "Velouté du moment",
+   "categorie": "Entrées",
+   "taux_tva": 10,
+   "prix_vente_ttc": 8,
+   "vendu_en_caisse": true,
+   "actif": true
+  }
+ ],
+ "caisse_tickets": [
+  {
+   "id": "fbef02c5-64b7-510c-a7a6-b08dd228919a",
+   "numero": 1,
+   "type": "vente",
+   "mode": "test",
+   "jour": "2026-12-06",
+   "lignes": [
+    {
+     "libelle": "Demi pression",
+     "quantite": 1,
+     "prix": 4,
+     "tva": 20,
+     "remise": 0
+    },
+    {
+     "libelle": "Coupe de champagne",
+     "quantite": 1,
+     "prix": 11,
+     "tva": 20,
+     "remise": 0
+    },
+    {
+     "libelle": "Salade lyonnaise",
+     "quantite": 1,
+     "prix": 11,
+     "tva": 10,
+     "remise": 0
+    },
+    {
+     "libelle": "Œuf mayo",
+     "quantite": 1,
+     "prix": 6.5,
+     "tva": 10,
+     "remise": 0
+    },
+    {
+     "libelle": "Entrecôte 300 g",
+     "quantite": 1,
+     "prix": 29,
+     "tva": 10,
+     "remise": 0
+    },
+    {
+     "libelle": "Burger du Bistrot",
+     "quantite": 1,
+     "prix": 23.5,
+     "tva": 10,
+     "remise": 0
+    }
+   ],
+   "total_ttc": 85,
+   "total_ht": 76.14,
+   "total_tva": 8.86,
+   "detail_tva": [
+    {
+     "ht": 63.64,
+     "ttc": 70,
+     "tva": 6.36,
+     "taux": 10
+    },
+    {
+     "ht": 12.5,
+     "ttc": 15,
+     "tva": 2.5,
+     "taux": 20
+    }
+   ],
+   "reglements": [
+    {
+     "mode": "cb",
+     "montant": 85
+    }
+   ],
+   "couverts": 2,
+   "table_nom": "T9",
+   "cree_le": "2026-12-06T12:34:32.185739+00:00",
+   "hash_precedent": "",
+   "hash": "78e96cae78cf784b251ea6ea7ff59054985e4feecd319fee9e1838fa5a289987",
+   "importe": true
+  },
+  {
+   "id": "cdb4b345-632b-593b-8f6b-089485e7ac8b",
+   "numero": 2,
+   "type": "vente",
+   "mode": "test",
+   "jour": "2026-12-06",
+   "lignes": [
+    {
+     "libelle": "Pastis",
+     "quantite": 1,
+     "prix": 4.5,
+     "tva": 20,
+     "remise": 0
+    },
+    {
+     "libelle": "Spritz Apérol",
+     "quantite": 1,
+     "prix": 9,
+     "tva": 20,
+     "remise": 0
+    },
+    {
+     "libelle": "Pot Brouilly 46 cl",
+     "quantite": 1,
+     "prix": 22,
+     "tva": 20,
+     "remise": 0
+    },
+    {
+     "libelle": "Demi pression",
+     "quantite": 1,
+     "prix": 4,
+     "tva": 20,
+     "remise": 0
+    },
+    {
+     "libelle": "Monaco",
+     "quantite": 1,
+     "prix": 4.5,
+     "tva": 20,
+     "remise": 0
+    }
+   ],
+   "total_ttc": 44,
+   "total_ht": 36.67,
+   "total_tva": 7.33,
+   "detail_tva": [
+    {
+     "ht": 36.67,
+     "ttc": 44,
+     "tva": 7.33,
+     "taux": 20
+    }
+   ],
+   "reglements": [
+    {
+     "mode": "especes",
+     "montant": 44
+    }
+   ],
+   "couverts": 2,
+   "table_nom": "5",
+   "cree_le": "2026-12-06T12:35:30.942369+00:00",
+   "hash_precedent": "78e96cae78cf784b251ea6ea7ff59054985e4feecd319fee9e1838fa5a289987",
+   "hash": "c20d69d22be97b560fb26f28a5f05440e61ea3ad8d70ed00132835c88f7f69d5",
+   "importe": true
+  },
+  {
+   "id": "e67f0420-4739-5a24-b1b0-0df3e544daea",
+   "numero": 3,
+   "type": "vente",
+   "mode": "test",
+   "jour": "2026-12-06",
+   "lignes": [
+    {
+     "libelle": "Côtes-du-Rhône",
+     "quantite": 1,
+     "prix": 5.5,
+     "tva": 20,
+     "remise": 0
+    }
+   ],
+   "total_ttc": 5.5,
+   "total_ht": 4.58,
+   "total_tva": 0.92,
+   "detail_tva": [
+    {
+     "ht": 4.58,
+     "ttc": 5.5,
+     "tva": 0.92,
+     "taux": 20
+    }
+   ],
+   "reglements": [
+    {
+     "mode": "especes",
+     "montant": 2.75
+    },
+    {
+     "mode": "cb",
+     "montant": 2.75
+    }
+   ],
+   "couverts": 0,
+   "table_nom": "6",
+   "cree_le": "2026-12-06T12:36:09.932932+00:00",
+   "hash_precedent": "c20d69d22be97b560fb26f28a5f05440e61ea3ad8d70ed00132835c88f7f69d5",
+   "hash": "1c5031df4990113d54947abbb06930ef8c1ec0a6d9c9f08d858a30246f65975d",
+   "importe": true
+  },
+  {
+   "id": "c73b3994-795a-5736-8a2c-bb1dc24b43cc",
+   "numero": 4,
+   "type": "vente",
+   "mode": "test",
+   "jour": "2026-12-06",
+   "lignes": [
+    {
+     "libelle": "Kir vin blanc",
+     "quantite": 1,
+     "prix": 5,
+     "tva": 20,
+     "remise": 0
+    },
+    {
+     "libelle": "Kir royal",
+     "quantite": 1,
+     "prix": 9.5,
+     "tva": 20,
+     "remise": 0
+    },
+    {
+     "libelle": "Quenelle de brochet, sauce Nantua",
+     "quantite": 1,
+     "prix": 21,
+     "tva": 10,
+     "remise": 0
+    },
+    {
+     "libelle": "Tablier de sapeur",
+     "quantite": 1,
+     "prix": 19,
+     "tva": 10,
+     "remise": 0
+    },
+    {
+     "libelle": "Île flottante",
+     "quantite": 1,
+     "prix": 7.5,
+     "tva": 10,
+     "remise": 0
+    },
+    {
+     "libelle": "Crème brûlée",
+     "quantite": 1,
+     "prix": 8,
+     "tva": 10,
+     "remise": 0
+    }
+   ],
+   "total_ttc": 70,
+   "total_ht": 62.53,
+   "total_tva": 7.47,
+   "detail_tva": [
+    {
+     "ht": 50.45,
+     "ttc": 55.5,
+     "tva": 5.05,
+     "taux": 10
+    },
+    {
+     "ht": 12.08,
+     "ttc": 14.5,
+     "tva": 2.42,
+     "taux": 20
+    }
+   ],
+   "reglements": [
+    {
+     "mode": "especes",
+     "montant": 70
+    }
+   ],
+   "couverts": 3,
+   "table_nom": "6",
+   "cree_le": "2026-12-06T12:36:28.700115+00:00",
+   "hash_precedent": "1c5031df4990113d54947abbb06930ef8c1ec0a6d9c9f08d858a30246f65975d",
+   "hash": "0b716e6f05e698fb189f7288aa7ead226bc817b277675bf1ed8a95cee1bc3ef5",
+   "importe": true
+  },
+  {
+   "id": "bfb51cab-a893-54be-9b73-d077779a7883",
+   "numero": 5,
+   "type": "vente",
+   "mode": "test",
+   "jour": "2026-12-06",
+   "lignes": [
+    {
+     "libelle": "Pinte pression",
+     "quantite": 1,
+     "prix": 8,
+     "tva": 20,
+     "remise": 0
+    },
+    {
+     "libelle": "Panaché",
+     "quantite": 1,
+     "prix": 4,
+     "tva": 20,
+     "remise": 0
+    },
+    {
+     "libelle": "IPA bouteille 33 cl",
+     "quantite": 1,
+     "prix": 6.5,
+     "tva": 20,
+     "remise": 0
+    },
+    {
+     "libelle": "Rosé de Provence",
+     "quantite": 1,
+     "prix": 6,
+     "tva": 20,
+     "remise": 0
+    },
+    {
+     "libelle": "Demi pression",
+     "quantite": 1,
+     "prix": 4,
+     "tva": 20,
+     "remise": 100
+    }
+   ],
+   "total_ttc": 24.5,
+   "total_ht": 20.42,
+   "total_tva": 4.08,
+   "detail_tva": [
+    {
+     "ht": 20.42,
+     "ttc": 24.5,
+     "tva": 4.08,
+     "taux": 20
+    }
+   ],
+   "reglements": [
+    {
+     "mode": "cb",
+     "montant": 24.5
+    }
+   ],
+   "couverts": 2,
+   "table_nom": "5",
+   "cree_le": "2026-12-06T12:55:10.244194+00:00",
+   "hash_precedent": "0b716e6f05e698fb189f7288aa7ead226bc817b277675bf1ed8a95cee1bc3ef5",
+   "hash": "4db5381d25e5f81b4ffd15dc812eebdd409d78408c96273b4b0d2dcc8bc17133",
+   "importe": true
+  },
+  {
+   "id": "bb96efd3-f1cd-597b-a2e3-629b3fa1ede8",
+   "numero": 6,
+   "type": "vente",
+   "mode": "test",
+   "jour": "2026-12-06",
+   "lignes": [
+    {
+     "libelle": "Orangina",
+     "quantite": 1,
+     "prix": 4.5,
+     "tva": 10,
+     "remise": 0
+    }
+   ],
+   "total_ttc": 4.5,
+   "total_ht": 4.09,
+   "total_tva": 0.41,
+   "detail_tva": [
+    {
+     "ht": 4.09,
+     "ttc": 4.5,
+     "tva": 0.41,
+     "taux": 10
+    }
+   ],
+   "reglements": [
+    {
+     "mode": "especes",
+     "montant": 4.5
+    }
+   ],
+   "couverts": 2,
+   "table_nom": "5",
+   "cree_le": "2026-12-06T13:22:57.946676+00:00",
+   "hash_precedent": "4db5381d25e5f81b4ffd15dc812eebdd409d78408c96273b4b0d2dcc8bc17133",
+   "hash": "2a84d6feda3f61cec3bcc1f2b36301666880d755ccc976040b81931b6cff8789",
+   "importe": true
+  },
+  {
+   "id": "0fbd5832-5b81-5c67-a66d-4c0a808f92b1",
+   "numero": 7,
+   "type": "vente",
+   "mode": "test",
+   "jour": "2026-12-07",
+   "lignes": [
+    {
+     "libelle": "Kir vin blanc",
+     "quantite": 1,
+     "prix": 5,
+     "tva": 20,
+     "remise": 0
+    },
+    {
+     "libelle": "Kir royal",
+     "quantite": 1,
+     "prix": 9.5,
+     "tva": 20,
+     "remise": 0
+    },
+    {
+     "libelle": "Andouillette 5A, sauce moutarde",
+     "quantite": 1,
+     "prix": 20,
+     "tva": 10,
+     "remise": 0
+    },
+    {
+     "libelle": "Poisson du marché",
+     "quantite": 1,
+     "prix": 22,
+     "tva": 10,
+     "remise": 0
+    }
+   ],
+   "total_ttc": 56.5,
+   "total_ht": 50.26,
+   "total_tva": 6.24,
+   "detail_tva": [
+    {
+     "ht": 38.18,
+     "ttc": 42,
+     "tva": 3.82,
+     "taux": 10
+    },
+    {
+     "ht": 12.08,
+     "ttc": 14.5,
+     "tva": 2.42,
+     "taux": 20
+    }
+   ],
+   "reglements": [
+    {
+     "mode": "especes",
+     "montant": 56.5
+    }
+   ],
+   "couverts": 2,
+   "table_nom": "T1",
+   "cree_le": "2026-12-07T18:10:45.585614+00:00",
+   "hash_precedent": "2a84d6feda3f61cec3bcc1f2b36301666880d755ccc976040b81931b6cff8789",
+   "hash": "a44eefd11c63b9ae50dce2e8cd092444c78e20cfd7b14326d3b17cb6a0ddbe64",
+   "importe": true
+  },
+  {
+   "id": "44d3092a-16bf-5b02-9347-f5ad3f27d364",
+   "numero": 8,
+   "type": "vente",
+   "mode": "test",
+   "jour": "2026-12-07",
+   "lignes": [
+    {
+     "libelle": "Pastis",
+     "quantite": 1,
+     "prix": 4.5,
+     "tva": 20,
+     "remise": 0
+    },
+    {
+     "libelle": "Martini",
+     "quantite": 1,
+     "prix": 6,
+     "tva": 20,
+     "remise": 0
+    }
+   ],
+   "total_ttc": 10.5,
+   "total_ht": 8.75,
+   "total_tva": 1.75,
+   "detail_tva": [
+    {
+     "ht": 8.75,
+     "ttc": 10.5,
+     "tva": 1.75,
+     "taux": 20
+    }
+   ],
+   "reglements": [
+    {
+     "mode": "cb",
+     "montant": 10.5
+    }
+   ],
+   "couverts": 2,
+   "table_nom": "T9",
+   "cree_le": "2026-12-07T18:10:55.316321+00:00",
+   "hash_precedent": "a44eefd11c63b9ae50dce2e8cd092444c78e20cfd7b14326d3b17cb6a0ddbe64",
+   "hash": "c8f68137c344c0564843b685ef5ef7dddae97a436ef8646040b2e7e6cb6d82d7",
+   "importe": true
+  },
+  {
+   "id": "7fed9f32-3de9-5de9-bef1-21194b6a8635",
+   "numero": 9,
+   "type": "vente",
+   "mode": "test",
+   "jour": "2026-12-08",
+   "lignes": [
+    {
+     "libelle": "Kir vin blanc",
+     "quantite": 1,
+     "prix": 5,
+     "tva": 20,
+     "remise": 0
+    },
+    {
+     "libelle": "Kir royal",
+     "quantite": 1,
+     "prix": 9.5,
+     "tva": 20,
+     "remise": 0
+    },
+    {
+     "libelle": "Œuf mayo",
+     "quantite": 1,
+     "prix": 6.5,
+     "tva": 10,
+     "remise": 0
+    },
+    {
+     "libelle": "Salade lyonnaise",
+     "quantite": 1,
+     "prix": 11,
+     "tva": 10,
+     "remise": 0
+    },
+    {
+     "libelle": "Andouillette 5A, sauce moutarde",
+     "quantite": 1,
+     "prix": 20,
+     "tva": 10,
+     "remise": 0
+    },
+    {
+     "libelle": "Plat du jour",
+     "quantite": 1,
+     "prix": 16,
+     "tva": 10,
+     "remise": 0
+    }
+   ],
+   "total_ttc": 68,
+   "total_ht": 60.72,
+   "total_tva": 7.28,
+   "detail_tva": [
+    {
+     "ht": 48.64,
+     "ttc": 53.5,
+     "tva": 4.86,
+     "taux": 10
+    },
+    {
+     "ht": 12.08,
+     "ttc": 14.5,
+     "tva": 2.42,
+     "taux": 20
+    }
+   ],
+   "reglements": [
+    {
+     "mode": "cb",
+     "montant": 68
+    }
+   ],
+   "couverts": 2,
+   "table_nom": "T3",
+   "cree_le": "2026-12-07T23:14:37.348985+00:00",
+   "hash_precedent": "c8f68137c344c0564843b685ef5ef7dddae97a436ef8646040b2e7e6cb6d82d7",
+   "hash": "cfe5213353d332eb2f4053ae6575aef42f482fc4feeb2dbaa8cf66e2d73af520",
+   "importe": true
+  },
+  {
+   "id": "19215978-3223-5976-ba56-a37552bb728e",
+   "numero": 10,
+   "type": "vente",
+   "mode": "test",
+   "jour": "2026-12-09",
+   "lignes": [
+    {
+     "libelle": "Martini",
+     "quantite": 1,
+     "prix": 6,
+     "tva": 20,
+     "remise": 0
+    },
+    {
+     "libelle": "Quenelle de brochet, sauce Nantua",
+     "quantite": 1,
+     "prix": 21,
+     "tva": 10,
+     "remise": 0
+    },
+    {
+     "libelle": "Mousse au chocolat",
+     "quantite": 1,
+     "prix": 7.5,
+     "tva": 10,
+     "remise": 0
+    },
+    {
+     "libelle": "Morgon (75 cl) (1/2)",
+     "quantite": 1,
+     "prix": 17,
+     "tva": 20,
+     "remise": 0
+    }
+   ],
+   "total_ttc": 51.5,
+   "total_ht": 45.08,
+   "total_tva": 6.42,
+   "detail_tva": [
+    {
+     "ht": 25.91,
+     "ttc": 28.5,
+     "tva": 2.59,
+     "taux": 10
+    },
+    {
+     "ht": 19.17,
+     "ttc": 23,
+     "tva": 3.83,
+     "taux": 20
+    }
+   ],
+   "reglements": [
+    {
+     "mode": "especes",
+     "montant": 51.5
+    }
+   ],
+   "couverts": 0,
+   "table_nom": "T6",
+   "cree_le": "2026-12-09T17:05:32.089951+00:00",
+   "hash_precedent": "cfe5213353d332eb2f4053ae6575aef42f482fc4feeb2dbaa8cf66e2d73af520",
+   "hash": "3efd2222355a7e22d9ecc58d4f20477e4aed0519fb591c5f4988b10e017a8c49",
+   "importe": true
+  },
+  {
+   "id": "ae6f4847-c545-55d9-86c6-7a4082ea24e9",
+   "numero": 11,
+   "type": "vente",
+   "mode": "test",
+   "jour": "2026-12-09",
+   "lignes": [
+    {
+     "libelle": "IPA bouteille 33 cl",
+     "quantite": 1,
+     "prix": 6.5,
+     "tva": 20,
+     "remise": 0
+    },
+    {
+     "libelle": "Risotto végétarien",
+     "quantite": 1,
+     "prix": 17,
+     "tva": 10,
+     "remise": 0
+    },
+    {
+     "libelle": "Île flottante",
+     "quantite": 1,
+     "prix": 7.5,
+     "tva": 10,
+     "remise": 0
+    },
+    {
+     "libelle": "Morgon (75 cl) (1/2)",
+     "quantite": 1,
+     "prix": 17,
+     "tva": 20,
+     "remise": 0
+    }
+   ],
+   "total_ttc": 48,
+   "total_ht": 41.85,
+   "total_tva": 6.15,
+   "detail_tva": [
+    {
+     "ht": 22.27,
+     "ttc": 24.5,
+     "tva": 2.23,
+     "taux": 10
+    },
+    {
+     "ht": 19.58,
+     "ttc": 23.5,
+     "tva": 3.92,
+     "taux": 20
+    }
+   ],
+   "reglements": [
+    {
+     "mode": "cb",
+     "montant": 48
+    }
+   ],
+   "couverts": 2,
+   "table_nom": "T6",
+   "cree_le": "2026-12-09T17:05:58.304517+00:00",
+   "hash_precedent": "3efd2222355a7e22d9ecc58d4f20477e4aed0519fb591c5f4988b10e017a8c49",
+   "hash": "7bf529d6ebcc742608243d975cdc2983c7629141d5caef52c15e34c062f4f1c5",
+   "importe": true
+  }
+ ],
+ "caisse_clotures": [
+  {
+   "id": "e6078fc5-5dbc-5a35-9818-1183d8035050",
+   "numero": 1,
+   "type": "jour",
+   "debut": "2026-12-06",
+   "fin": "2026-12-06",
+   "totaux": {
+    "tva": [
+     {
+      "ht": 118.18,
+      "ttc": 130,
+      "tva": 11.82,
+      "taux": 10
+     },
+     {
+      "ht": 86.25,
+      "ttc": 103.5,
+      "tva": 17.25,
+      "taux": 20
+     }
+    ],
+    "couverts": 11,
+    "total_ht": 204.43,
+    "nb_avoirs": 0,
+    "nb_ventes": 6,
+    "total_ttc": 233.5,
+    "total_tva": 29.07,
+    "avoirs_ttc": 0,
+    "nb_tickets": 6,
+    "reglements": {
+     "cb": 112.25,
+     "especes": 121.25
+    },
+    "dernier_ticket": 6,
+    "exercice_debut": "2026-01-01",
+    "premier_ticket": 1,
+    "total_perpetuel": 233.5,
+    "grand_total_periode": 233.5,
+    "total_perpetuel_abs": 233.5
+   },
+   "cree_le": "2026-12-07T18:10:45.591106+00:00",
+   "mode": "test",
+   "importe": true
+  },
+  {
+   "id": "9f0a2b44-bd30-59b6-8adb-9f3ca33cbf3e",
+   "numero": 2,
+   "type": "jour",
+   "debut": "2026-12-07",
+   "fin": "2026-12-07",
+   "totaux": {
+    "tva": [
+     {
+      "ht": 38.18,
+      "ttc": 42,
+      "tva": 3.82,
+      "taux": 10
+     },
+     {
+      "ht": 20.83,
+      "ttc": 25,
+      "tva": 4.17,
+      "taux": 20
+     }
+    ],
+    "couverts": 4,
+    "total_ht": 59.01,
+    "nb_avoirs": 0,
+    "nb_ventes": 2,
+    "total_ttc": 67,
+    "total_tva": 7.99,
+    "avoirs_ttc": 0,
+    "nb_tickets": 2,
+    "reglements": {
+     "cb": 10.5,
+     "especes": 56.5
+    },
+    "dernier_ticket": 8,
+    "exercice_debut": "2026-01-01",
+    "premier_ticket": 7,
+    "total_perpetuel": 300.5,
+    "grand_total_periode": 300.5,
+    "total_perpetuel_abs": 300.5
+   },
+   "cree_le": "2026-12-07T20:19:42.196495+00:00",
+   "mode": "test",
+   "importe": true
+  },
+  {
+   "id": "7a189b3d-87c7-5c3f-a508-b0f785f93b66",
+   "numero": 3,
+   "type": "jour",
+   "debut": "2026-12-08",
+   "fin": "2026-12-08",
+   "totaux": {
+    "tva": [
+     {
+      "ht": 48.64,
+      "ttc": 53.5,
+      "tva": 4.86,
+      "taux": 10
+     },
+     {
+      "ht": 12.08,
+      "ttc": 14.5,
+      "tva": 2.42,
+      "taux": 20
+     }
+    ],
+    "couverts": 2,
+    "total_ht": 60.72,
+    "nb_avoirs": 0,
+    "nb_ventes": 1,
+    "total_ttc": 68,
+    "total_tva": 7.28,
+    "avoirs_ttc": 0,
+    "nb_tickets": 1,
+    "reglements": {
+     "cb": 68
+    },
+    "dernier_ticket": 9,
+    "exercice_debut": "2026-01-01",
+    "premier_ticket": 9,
+    "total_perpetuel": 368.5,
+    "grand_total_periode": 368.5,
+    "total_perpetuel_abs": 368.5
+   },
+   "cree_le": "2026-12-09T17:01:29.868894+00:00",
+   "mode": "test",
+   "importe": true
+  },
+  {
+   "id": "f4171beb-d10e-5d12-82ed-92f00b10d3b2",
+   "numero": 4,
+   "type": "jour",
+   "debut": "2026-12-09",
+   "fin": "2026-12-09",
+   "totaux": {
+    "tva": [
+     {
+      "ht": 48.18,
+      "ttc": 53,
+      "tva": 4.82,
+      "taux": 10
+     },
+     {
+      "ht": 38.75,
+      "ttc": 46.5,
+      "tva": 7.75,
+      "taux": 20
+     }
+    ],
+    "couverts": 2,
+    "total_ht": 86.93,
+    "nb_avoirs": 0,
+    "nb_ventes": 2,
+    "total_ttc": 99.5,
+    "total_tva": 12.57,
+    "avoirs_ttc": 0,
+    "nb_tickets": 2,
+    "reglements": {
+     "cb": 48,
+     "especes": 51.5
+    },
+    "dernier_ticket": 11,
+    "exercice_debut": "2026-01-01",
+    "premier_ticket": 10,
+    "total_perpetuel": 468,
+    "grand_total_periode": 468,
+    "total_perpetuel_abs": 468
+   },
+   "cree_le": "2026-12-10T13:59:52.276476+00:00",
+   "mode": "test",
+   "importe": true
+  }
+ ]
+}
