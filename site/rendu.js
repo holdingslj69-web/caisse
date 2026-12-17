@@ -217,6 +217,16 @@ const SECTIONS = {
   },
 };
 
+// Site en pause (maintenance) : seulement le message et de quoi joindre le restaurant
+export function dessinerPause(d, o = {}) {
+  const id = d.site?.identite || {}, logo = imageSure(id.logo), tel = (id.telephone || '').replace(/[^\d+]/g, '');
+  return `<div class="pause"><div class="pause-boite">${logo ? `<img class="pause-logo" src="${esc(logo)}" alt="">` : ''}
+    <h1>${esc(id.nom || '')}</h1><p class="pause-msg">${esc(d.message || 'Le site est en maintenance. Nous revenons très vite !')}</p>
+    <div class="boutons">${tel ? `<a class="btn" href="tel:${esc(tel)}">Appeler ${esc(id.telephone)}</a>` : ''}${id.email ? `<a class="btn contour" href="mailto:${esc(id.email)}">Écrire</a>` : ''}</div>
+    ${id.adresse ? `<p class="muted">${esc(id.adresse)}</p>` : ''}
+    ${o.adminUrl ? `<p class="pause-pied"><a href="${esc(o.adminUrl)}">Espace réservé</a></p>` : ''}</div></div>`;
+}
+
 // Données structurées (référencement Google) : restaurant, adresse, téléphone
 export function jsonLd(d, url) {
   const id = d.site?.identite || {};

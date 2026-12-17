@@ -11,6 +11,7 @@ const eur = n => Number(n || 0).toFixed(2).replace('.', ',') + ' €';
 const clone = o => JSON.parse(JSON.stringify(o));
 const nouvelId = () => 's' + Math.random().toString(36).slice(2, 8);
 
+let pause = { pause: false, message: '' };
 let moi = null, site = null, publieJson = '', resa = {}, boutique = {}, produits = [], carte = null, carteLien = null, photos = [];
 let onglet = 'pages', vue = 'liste', choisie = null, filtreProduits = 'vin', paiement = null;
 const hist = { passe: [], futur: [], cle: '', t: 0 };
@@ -60,6 +61,7 @@ async function demarrer() {
   site.theme ||= contenuParDefaut().theme; site.identite ||= {}; site.sections ||= [];
   publieJson = JSON.stringify(moi.publie || null);
   resa = moi.resa || {}; boutique = moi.boutique || {}; carteLien = moi.carte_lien;
+  pause = { pause: !!moi.pause, message: moi.pause_message || '' }; majPause();
   $('#b-voir').href = 'index.html' + (moi.lien !== (CONFIG.siteLien || 'lespetitspotins') ? '?s=' + encodeURIComponent(moi.lien) : '');
   ecran('#ecran-app');
   await Promise.all([
@@ -153,6 +155,34 @@ $('#b-publier').addEventListener('click', async () => {
     toast('Site publié ✓');
   } catch (e) { toast(e.message, 'err'); }
 });
+
+// ====================================================================== Pause du site (maintenance) : immédiate, sans « Publier »
+const MSG_PAUSE = 'Notre site est en maintenance. Nous revenons très vite !';
+function majPause() {
+  if (moi && !('pause' in moi)) { $('#b-pause').hidden = true; return; }   // site_v2.sql pas encore installé
+  $('#b-pause').classList.toggle('en-pause', pause.pause);
+  $('#b-pause').textContent = pause.pause ? '⏸ En pause' : '⏸ Pause';
+  $('#bandeau-pause').hidden = !pause.pause;
+}
+async function changerPause(etat, message) {
+  try {
+    pause = await rpc('site_pause', { p_pause: etat, p_message: message });
+    majPause(); toast(etat ? 'Site en pause ⏸ : les visiteurs voient votre message' : 'Site remis en ligne ✓');
+  } catch (e) { toast(e.message, 'err'); }
+}
+$('#b-pause').addEventListener('click', () => {
+  if (pause.pause) return changerPause(false, pause.message);
+  const tel = site?.identite?.telephone;
+  const m = modale(`<h2>Mettre le site en pause</h2>
+    <p class="muted">Les visiteurs ne verront plus que ce message (avec votre téléphone et votre adresse). Les réservations et la boutique sont fermées pendant la pause. Votre site et vos réglages ne bougent pas.</p>
+    <form class="panneau-corps" style="padding:0"><label>Message affiché<textarea name="m" maxlength="500" style="min-height:90px">${esc(pause.message || MSG_PAUSE + (tel ? ' Pour réserver, appelez-nous au ' + tel + '.' : ''))}</textarea></label>
+      <div class="choix-l">${['Notre site est en maintenance. Nous revenons très vite !', 'Le restaurant est fermé pour congés. Réouverture bientôt !', 'Fermeture exceptionnelle pour travaux. À très vite !'].map(t => `<button type="button" data-t="${esc(t)}">${esc(t.split('.')[0])}</button>`).join('')}</div>
+      <div class="actions"><button type="button" class="btn" data-fermer>Annuler</button><button class="btn primary">⏸ Mettre en pause</button></div></form>`);
+  const f = m.querySelector('form');
+  m.addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) f.m.value = b.dataset.t + (tel ? ' Pour réserver, appelez-nous au ' + tel + '.' : ''); });
+  f.onsubmit = async e => { e.preventDefault(); m.fermer(); await changerPause(true, f.m.value.trim() || MSG_PAUSE); };
+});
+$('#b-reprendre').addEventListener('click', () => changerPause(false, pause.message));
 
 // ====================================================================== Panneau
 document.querySelectorAll('[data-onglet]').forEach(b => b.addEventListener('click', () => { onglet = b.dataset.onglet; if (onglet === 'pages') vue = 'liste'; rendrePanneau(); }));

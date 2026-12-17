@@ -78,3 +78,18 @@ select pg_temp.doit_echouer($$select caisse_boutique_remettre('jeton-v28', 'op-v
 select pg_temp.doit_echouer($$select caisse_boutique_remettre('jeton-v28', 'op-v28', (select (v->>'id')::uuid from cmd where k = 'b'), true)$$, 'commande non payée : pas de remise');
 select pg_temp.doit_echouer($$select caisse_boutique_liste('mauvais-jeton', 'op-v28')$$, 'appareil inconnu refusé');
 select 'BOUTIQUE : TOUS LES TESTS OK' as resultat;
+
+-- Pause du site (site_v2.sql)
+select set_config('test.owner', 'a8000000-0000-0000-0000-000000000001', false), set_config('test.admin', '', false);
+select site_pause(true, 'Fermé pour travaux, retour lundi !');
+select pg_temp.verifier((site_moi()->>'pause')::boolean, 'le gérant voit le site en pause');
+select set_config('test.owner', '', false);
+select pg_temp.verifier((site_public('bistrot-v28')->>'pause')::boolean and site_public('bistrot-v28')->>'message' = 'Fermé pour travaux, retour lundi !' and site_public('bistrot-v28')->'site'->'sections' is null,
+  'en pause : les visiteurs ne voient que le message');
+select pg_temp.doit_echouer($$select boutique_commander('bistrot-v28', '[{"produit": "b8000000-0000-0000-0000-000000000002", "quantite": 1}]', 'Zoé', '0611223355', 'zoe@exemple.fr', (select d from jr), '18:00', '', true, true, true)$$, 'en pause : commande refusée');
+select pg_temp.doit_echouer($$select site_pause(false, '')$$, 'un visiteur ne retire pas la pause');
+select set_config('test.owner', 'a8000000-0000-0000-0000-000000000001', false);
+select site_pause(false, '');
+select set_config('test.owner', '', false);
+select pg_temp.verifier(site_public('bistrot-v28')->>'pause' is null, 'pause retirée : le site revient');
+select 'PAUSE DU SITE : TOUS LES TESTS OK' as resultat;

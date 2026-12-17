@@ -1,7 +1,7 @@
 // Site public du Bistrot : lit la version publiée (site_public) et la dessine avec rendu.js.
 // ?apercu=1 : mode aperçu de l'espace réservé (contenu reçu par message, clic sur une section = la modifier).
 import { CONFIG } from '../js/config.js';
-import { dessinerPage, styleTheme, policesCss, jsonLd, esc } from './rendu.js';
+import { dessinerPage, dessinerPause, styleTheme, policesCss, jsonLd, esc } from './rendu.js';
 import { brancherBoutique } from './boutique.js';
 
 const params = new URLSearchParams(location.search);
@@ -32,6 +32,11 @@ function afficher(d) {
   const s = d.site || {}, t = s.theme || {}, id = s.identite || {};
   document.body.setAttribute('style', styleTheme(t));
   document.getElementById('polices').textContent = policesCss(t, new URL(CONFIG.sitePolices || '../carte/polices/', import.meta.url).href);
+  if (d.pause) {
+    racine.innerHTML = dessinerPause(d, OPTIONS);
+    document.title = (id.nom ? id.nom + ' · ' : '') + 'Site en maintenance';
+    return;
+  }
   racine.innerHTML = dessinerPage(d, OPTIONS);
   if (!APERCU) {
     document.title = [id.nom, id.slogan].filter(Boolean).join(' · ') || document.title;

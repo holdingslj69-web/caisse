@@ -39,6 +39,7 @@
       </div>
       <div class="barre-d">
         <button class="btn petit voir-apercu" id="b-bascule">👁️ Aperçu</button>
+        <button class="btn petit" id="b-pause" title="Mettre le site en pause (maintenance)">⏸ Pause</button>
         <a class="btn petit" id="b-voir" target="_blank" rel="noopener">Voir le site</a>
         <button class="btn primary petit" id="b-publier">Publier</button>
         <button class="ico" id="b-quitter" title="Se déconnecter" aria-label="Se déconnecter">⎋</button>
@@ -54,6 +55,7 @@
           <button data-onglet="boutique">🛍️<span>Boutique</span></button>
           <button data-onglet="photos">🖼️<span>Photos</span></button>
         </nav>
+        <div class="bandeau-pause" id="bandeau-pause" hidden>⏸ <span><b>Site en pause</b> : les visiteurs voient le message de maintenance.</span><button class="btn petit" id="b-reprendre">Remettre en ligne</button></div>
         <div class="panneau-corps" id="panneau"></div>
       </aside>
       <div class="scene"><div class="cadre ordi" id="cadre"><iframe id="apercu" title="Aperçu du site" src="index.html?apercu=1"></iframe></div></div>

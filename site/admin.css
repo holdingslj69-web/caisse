@@ -34,6 +34,11 @@ body.adm { margin: 0; background: var(--f-creme, #f5efe4); }
 .cadre.tel { width: 390px; height: min(844px, 100%); border-radius: 36px; border: 10px solid #1b1b1b; }
 .cadre iframe { width: 100%; height: 100%; border: 0; display: block; }
 
+/* Pause du site */
+.bandeau-pause { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: #fff6e0; border-bottom: 1px solid #e8c76d; font-size: .84rem; }
+.bandeau-pause span { flex: 1; }
+.barre #b-pause.en-pause { background: #e8c76d; border-color: #e8c76d; color: var(--f-vert); }
+
 /* Liste des sections */
 .sections { display: grid; gap: 6px; }
 .sec-l { display: flex; align-items: center; gap: 8px; padding: 9px 10px; background: #fff; border: 1px solid var(--f-ligne, #e2d8c6); border-radius: 11px; cursor: pointer; }
@@ -122,5 +127,6 @@ body.adm { margin: 0; background: var(--f-creme, #f5efe4); }
   .barre { gap: 6px; padding: 8px 10px; }
   .cadre.ordi, .cadre.tel { width: 100%; height: 100%; border-radius: 10px; border: 0; }
   #b-voir { display: none; }
+  #b-pause { padding: 6px 9px; }
   .onglets-p button span { font-size: .6rem; }
 }

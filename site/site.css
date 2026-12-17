@@ -192,3 +192,12 @@ body.apercu [data-section].choisie { outline: 3px solid #3b82f6; outline-offset:
 .small { font-size: .82rem; }
 .etat-cmd { font-weight: 700; font-size: 1.1rem; color: var(--accent); }
 .cgv { font-size: .9rem; }
+
+/* Site en pause */
+.pause { min-height: 100vh; min-height: 100svh; display: grid; place-items: center; padding: 30px 20px; background: var(--sombre); color: var(--sur-sombre); text-align: center;
+  background-image: radial-gradient(circle at 20% 20%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 55%); }
+.pause-boite { max-width: 620px; }
+.pause-logo { height: 80px; width: auto; margin: 0 auto 18px; border-radius: 10px; }
+.pause h1 { font-size: clamp(2.2rem, 7vw, 4rem); }
+.pause-msg { font-size: clamp(1.1rem, 2.6vw, 1.4rem); margin-bottom: 1.6em; white-space: pre-line; }
+.pause-pied { margin-top: 30px; font-size: .8rem; opacity: .5; }
