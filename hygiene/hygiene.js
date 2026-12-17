@@ -8,6 +8,7 @@ import { brancherMenuApplis } from '../js/applis.js';
 
 const $ = s => document.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const COLS_EQ = 'id,owner_id,nom,min_c,max_c,ordre,actif,cree_le,sonde_derniere_valeur,sonde_derniere_le';
 const FREQ = { quotidienne: 'Chaque jour', hebdomadaire: 'Chaque semaine', mensuelle: 'Chaque mois' };
 const num = n => (n == null || n === '') ? '—' : String(Number(n)).replace('.', ',');
 const lireNombre = v => { const x = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(x) ? x : null; };
@@ -19,7 +20,7 @@ const heure = d => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', mi
 const dateHeure = d => `${dateFr(d)} ${heure(d)}`;
 
 let moi = null, vue = 'accueil';
-let D = { equipements: [], taches: [], releves: [], nettoyages: [], lots: [], etiquettes: [], nc: [] };
+let D = { equipements: [], taches: [], releves: [], nettoyages: [], lots: [], etiquettes: [], nc: [], mesures: [], sondes: [] };
 let filtreNC = 'ouverte', rechercheLot = '', periodeRegistre = 30;
 
 // ====================================================================== Connexion (même logique que Ma Com' et l'espace gérant)
@@ -73,7 +74,8 @@ async function toutCharger() {
   const depuis = new Date(Date.now() - 95 * 864e5).toISOString();
   const depuisJour = ajoutJours(jourParis(), -95);
   const r = await Promise.all([
-    sb.from('hyg_equipements').select('*').order('ordre').order('nom'),
+    sb.from('hyg_equipements').select(COLS_EQ).order('ordre').order('nom')
+      .then(r => r.error ? sb.from('hyg_equipements').select('id,owner_id,nom,min_c,max_c,ordre,actif,cree_le').order('ordre').order('nom') : r),
     sb.from('hyg_taches').select('*').order('ordre').order('libelle'),
     sb.from('hyg_releves').select('*').gte('cree_le', depuis).order('cree_le', { ascending: false }).limit(5000),
     sb.from('hyg_nettoyages').select('*').gte('jour', depuisJour).order('cree_le', { ascending: false }).limit(5000),
@@ -84,6 +86,13 @@ async function toutCharger() {
   const err = r.find(x => x.error);
   if (err) toast('Chargement incomplet : ' + traduire(err.error.message), 'err');
   [D.equipements, D.taches, D.releves, D.nettoyages, D.lots, D.etiquettes, D.nc] = r.map(x => x.data || []);
+  // Sondes connectées (hygiene_v2.sql) : facultatif, rien ne casse si ce n'est pas installé
+  D.v2 = true; D.sondes = await rpc('hyg_sondes_actives').catch(() => { D.v2 = false; return []; }) || [];
+  D.mesures = [];
+  if (D.sondes.length) {
+    const m = await sb.from('hyg_sonde_mesures').select('equipement_id,valeur,recu_le').gte('recu_le', new Date(Date.now() - 864e5).toISOString()).order('recu_le').limit(10000);
+    D.mesures = m.data || [];
+  }
   const n = D.nc.filter(x => x.statut === 'ouverte').length;
   ['#pastille-nc', '#pastille-nc-bas'].forEach(s => { $(s).hidden = !n; $(s).textContent = n; });
 }
@@ -125,7 +134,7 @@ function vueAccueil(el) {
   const eqReleves = eq.filter(e => rj.some(r => r.equipement_id === e.id)).length;
   const quot = tachesActives().filter(t => t.frequence === 'quotidienne'), faites = quot.filter(faitePour).length;
   const ouvertes = D.nc.filter(n => n.statut === 'ouverte'), dlc = dlcProches();
-  const dernier = D.releves[0];
+  const dernier = D.releves[0], muettes = equipementsActifs().filter(sondeMuette);
   el.innerHTML = `
     <h2>Bonjour ${esc(moi.nom.split(' ')[0])}</h2>
     <p class="muted">${esc(dateLongue(aujourdhui()))}${dernier ? ` · dernier relevé ${jourParis(dernier.cree_le) === aujourdhui() ? 'aujourd\'hui' : 'le ' + dateFr(dernier.cree_le)} à ${heure(dernier.cree_le)} par ${esc(dernier.par_nom || '—')}` : ''}</p>
@@ -135,6 +144,7 @@ function vueAccueil(el) {
       <button data-aller="nc" class="${ouvertes.length ? 'alerte' : 'ok'}"><small>Non-conformités ouvertes</small><b>${ouvertes.length}</b></button>
       <button data-aller="reception" class="${dlc.length ? 'alerte' : 'ok'}"><small>DLC dans les 48 h</small><b>${dlc.length}</b></button>
     </div>
+    ${muettes.length ? `<div class="bandeau-alerte"><b>Sonde muette</b><ul>${muettes.map(e => `<li>${esc(e.nom)} : ${e.sonde_derniere_le ? 'dernière mesure ' + ilYa(e.sonde_derniere_le) : 'aucune mesure reçue'} · vérifier la pile ou le Wi-Fi, et relever à la main en attendant</li>`).join('')}</ul></div>` : ''}
     ${dlc.length ? `<div class="bandeau-alerte"><b>À surveiller</b><ul>${dlc.map(l => `<li>${esc(l.produit)}${l.numero_lot ? ' · lot ' + esc(l.numero_lot) : ''} · DLC ${dateFr(l.dlc)}</li>`).join('')}</ul></div>` : ''}
     ${ouvertes.length ? `<div class="bandeau-alerte"><b>À traiter</b><ul>${ouvertes.slice(0, 5).map(n => `<li>${esc(n.constat)}</li>`).join('')}</ul></div>` : ''}
     <div class="tuiles">
@@ -146,6 +156,58 @@ function vueAccueil(el) {
     </div>`;
 }
 
+// ====================================================================== Sondes connectées
+const BT = typeof navigator !== 'undefined' && !!navigator.bluetooth;
+const aSonde = e => D.sondes.includes(e.id);
+const ilYa = d => { const m = Math.round((Date.now() - new Date(d)) / 60000); return m < 1 ? 'à l\'instant' : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.floor(m / 60)} h` : `le ${dateFr(d)}`; };
+const sondeMuette = e => aSonde(e) && (!e.sonde_derniere_le || Date.now() - new Date(e.sonde_derniere_le) > 3600e3);
+function courbe(e, pts) {
+  if (pts.length < 2) return '';
+  const W = 220, H = 34, vals = pts.map(p => Number(p.valeur));
+  const lo = Math.min(...vals, Number(e.min_c)) - 1, hi = Math.max(...vals, Number(e.max_c)) + 1;
+  const t0 = Date.now() - 864e5, x = d => ((new Date(d) - t0) / 864e5) * W, y = v => H - ((v - lo) / (hi - lo)) * H;
+  return `<svg class="courbe" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Courbe des dernières 24 heures">
+    <rect x="0" y="${y(Number(e.max_c))}" width="${W}" height="${Math.max(0, y(Number(e.min_c)) - y(Number(e.max_c)))}" class="zone"/>
+    <polyline points="${pts.map(p => `${x(p.recu_le).toFixed(1)},${y(Number(p.valeur)).toFixed(1)}`).join(' ')}"/></svg>`;
+}
+function infoSonde(e) {
+  if (!aSonde(e)) return '';
+  if (!e.sonde_derniere_le) return `<span class="sonde muette">Sonde Wi-Fi branchée : aucune mesure reçue pour l'instant</span>`;
+  const pts = D.mesures.filter(m => m.equipement_id === e.id), v = pts.map(m => Number(m.valeur));
+  const ok = Number(e.sonde_derniere_valeur) >= Number(e.min_c) && Number(e.sonde_derniere_valeur) <= Number(e.max_c);
+  return `<span class="sonde ${sondeMuette(e) ? 'muette' : ok ? '' : 'ko'}">Sonde : <b>${num(e.sonde_derniere_valeur)} °C</b> ${ilYa(e.sonde_derniere_le)}${sondeMuette(e) ? ' · muette, vérifier la pile ou le Wi-Fi' : ''}${v.length ? ` · 24 h : de ${num(Math.min(...v))} à ${num(Math.max(...v))} °C` : ''}</span>${courbe(e, pts)}`;
+}
+// Sonde Bluetooth : profils standard « thermomètre » (Health Thermometer) ou « capteur d'environnement » (Environmental Sensing)
+function float11073(dv, i) {
+  const raw = dv.getUint32(i, true); let m = raw & 0xffffff; if (m & 0x800000) m -= 0x1000000;
+  let ex = raw >>> 24; if (ex & 0x80) ex -= 0x100; return m * Math.pow(10, ex);
+}
+async function lireBluetooth() {
+  const dev = await navigator.bluetooth.requestDevice({
+    filters: [{ services: ['health_thermometer'] }, { services: ['environmental_sensing'] }],
+    optionalServices: ['health_thermometer', 'environmental_sensing'],
+  });
+  const gatt = await dev.gatt.connect();
+  try {
+    try {
+      const c = await (await gatt.getPrimaryService('environmental_sensing')).getCharacteristic('temperature');
+      return Math.round(((await c.readValue()).getInt16(0, true) / 100) * 10) / 10;
+    } catch { /* pas ce profil : on essaie le thermomètre */ }
+    const s = await gatt.getPrimaryService('health_thermometer');
+    let c; try { c = await s.getCharacteristic('intermediate_temperature'); } catch { c = await s.getCharacteristic('temperature_measurement'); }
+    return await new Promise((ok, ko) => {
+      const t = setTimeout(() => ko(new Error('La sonde n\'a rien envoyé : appuie sur son bouton de mesure, puis réessaie.')), 20000);
+      c.addEventListener('characteristicvaluechanged', ev => {
+        clearTimeout(t);
+        const dv = ev.target.value; let v = float11073(dv, 1);
+        if (dv.getUint8(0) & 1) v = (v - 32) * 5 / 9;   // la sonde mesure en °F
+        ok(Math.round(v * 10) / 10);
+      }, { once: true });
+      c.startNotifications().catch(ko);
+    });
+  } finally { setTimeout(() => { try { dev.gatt.disconnect(); } catch { /* déjà déconnectée */ } }, 400); }
+}
+
 // ====================================================================== Températures
 function vueTemperatures(el) {
   const eq = equipementsActifs(), rj = relevesDuJour();
@@ -155,20 +217,31 @@ function vueTemperatures(el) {
     <form id="form-temp" class="carte">
       ${eq.length ? eq.map(e => {
         const r = rj.filter(x => x.equipement_id === e.id);
+        const prendre = aSonde(e) && e.sonde_derniere_le && !sondeMuette(e);
         return `<div class="ligne-temp" data-id="${e.id}" data-min="${e.min_c}" data-max="${e.max_c}">
-          <div><b>${esc(e.nom)}</b><small>entre ${num(e.min_c)} et ${num(e.max_c)} °C${r.length ? ` · aujourd'hui : ${r.map(x => `<span class="${x.conforme ? '' : 'ko'}">${num(x.valeur)} °C à ${heure(x.cree_le)}</span>`).join(', ')}` : ' · pas encore relevé aujourd\'hui'}</small></div>
+          <div><b>${esc(e.nom)}</b><small>entre ${num(e.min_c)} et ${num(e.max_c)} °C${r.length ? ` · aujourd'hui : ${r.map(x => `<span class="${x.conforme ? '' : 'ko'}">${num(x.valeur)} °C à ${heure(x.cree_le)}${x.source === 'sonde' ? ' (sonde)' : ''}</span>`).join(', ')}` : ' · pas encore relevé aujourd\'hui'}</small>${infoSonde(e)}</div>
           <input name="t-${e.id}" inputmode="decimal" placeholder="°C" aria-label="Température ${esc(e.nom)}" autocomplete="off">
+          ${prendre || BT ? `<div class="outils-temp">${prendre ? `<button type="button" class="btn petit" data-prendre="${e.id}">Prendre ${num(e.sonde_derniere_valeur)} °C de la sonde</button>` : ''}${BT ? `<button type="button" class="btn petit" data-bt="${e.id}">Lire une sonde Bluetooth</button>` : ''}</div>` : ''}
           <label class="action-temp" hidden>Hors limites : qu'as-tu fait ?<textarea name="a-${e.id}" rows="2" maxlength="500" placeholder="Ex. : porte mal fermée, refermée ; produits contrôlés ; nouveau relevé dans 1 h"></textarea></label>
         </div>`;
       }).join('') : '<p class="vide">Aucun équipement : ajoute-les dans les réglages (⚙︎).</p>'}
-      ${eq.length ? `<p class="small muted">Relevé par <b>${esc(moi.nom)}</b> · l'heure est notée automatiquement.</p><div class="actions"><button class="btn primary grand">Enregistrer les relevés</button></div>` : ''}
+      ${eq.length ? `<p class="small muted">Relevé par <b>${esc(moi.nom)}</b> · l'heure est notée automatiquement.${BT ? '' : ' Sondes Bluetooth : avec Chrome sur Android ou sur ordinateur (sur iPhone et iPad, l\'appli gratuite Bluefy).'}</p><div class="actions"><button class="btn primary grand">Enregistrer les relevés</button></div>` : ''}
     </form>`;
   const f = $('#form-temp');
+  const remplir = (l, v, source) => { const i = l.querySelector('input'); i.value = num(v); i.dispatchEvent(new Event('input')); l.dataset.source = source; };
   $$('.ligne-temp', f).forEach(l => {
     const i = l.querySelector('input');
-    i.addEventListener('input', () => {
+    i.addEventListener('input', e => {
+      if (e.isTrusted) l.dataset.source = 'manuel';   // modifié à la main
       const v = lireNombre(i.value), hors = v != null && (v < Number(l.dataset.min) || v > Number(l.dataset.max));
       l.classList.toggle('hors', hors); l.querySelector('.action-temp').hidden = !hors;
+    });
+    l.querySelector('[data-prendre]')?.addEventListener('click', () => remplir(l, D.equipements.find(e => e.id === l.dataset.id).sonde_derniere_valeur, 'manuel'));
+    l.querySelector('[data-bt]')?.addEventListener('click', async ev => {
+      const b = ev.currentTarget; b.disabled = true; b.textContent = 'Connexion…';
+      try { remplir(l, await lireBluetooth(), 'bluetooth'); toast('Mesure lue par Bluetooth'); }
+      catch (e) { if (e?.name !== 'NotFoundError') toast(e?.message || 'Lecture Bluetooth impossible.', 'err'); }
+      finally { b.disabled = false; b.textContent = 'Lire une sonde Bluetooth'; }
     });
   });
   f.onsubmit = async e => {
@@ -178,7 +251,9 @@ function vueTemperatures(el) {
       const brut = l.querySelector('input').value.trim(); if (!brut) continue;
       const v = lireNombre(brut);
       if (v == null || v < -40 || v > 100) return toast('Température illisible : ' + brut, 'err');
-      lignes.push({ equipement_id: l.dataset.id, valeur: v, action: (l.querySelector('textarea').value || '').trim() });
+      const ligne = { equipement_id: l.dataset.id, valeur: v, action: (l.querySelector('textarea').value || '').trim() };
+      if (D.v2) ligne.source = l.dataset.source === 'bluetooth' ? 'bluetooth' : 'manuel';
+      lignes.push(ligne);
     }
     if (!lignes.length) return toast('Aucune température saisie.', 'err');
     f.querySelector('button.primary').disabled = true;
@@ -368,7 +443,7 @@ function vueRegistre(el) {
       <h2 class="titre-registre">${esc($('#etab').textContent)} · registre d'hygiène du ${dateFr(depuis)} au ${dateFr(aujourdhui())}</h2>
       <h3>Températures (${R.length})</h3>
       <div class="tableau"><table><thead><tr><th>Date</th><th>Équipement</th><th>Relevé</th><th>Limites</th><th>Conforme</th><th>Action</th><th>Par</th></tr></thead><tbody>
-        ${R.map(r => ligne([dateHeure(r.cree_le), esc(r.equipement_nom), num(r.valeur) + ' °C', `${num(r.min_c)} / ${num(r.max_c)} °C`, r.conforme ? 'oui' : '<b class="ko">non</b>', esc(r.action), esc(r.par_nom || '')])).join('') || '<tr><td colspan="7">—</td></tr>'}</tbody></table></div>
+        ${R.map(r => ligne([dateHeure(r.cree_le), esc(r.equipement_nom), num(r.valeur) + ' °C', `${num(r.min_c)} / ${num(r.max_c)} °C`, r.conforme ? 'oui' : '<b class="ko">non</b>', esc(r.action), esc((r.par_nom || '') + (r.source === 'bluetooth' ? ' (Bluetooth)' : ''))])).join('') || '<tr><td colspan="7">—</td></tr>'}</tbody></table></div>
       <h3>Nettoyage (${N.length})</h3>
       <div class="tableau"><table><thead><tr><th>Date</th><th>Tâche</th><th>Par</th></tr></thead><tbody>
         ${N.map(n => ligne([dateHeure(n.cree_le), esc(n.tache_libelle), esc(n.par_nom || '')])).join('') || '<tr><td colspan="3">—</td></tr>'}</tbody></table></div>
@@ -399,7 +474,7 @@ function vueReglages(el) {
     <h2>Réglages</h2>
     <div class="carte"><div class="titre-ligne"><h3>Frigos, chambre froide, congélateurs</h3><button class="btn petit" id="ajout-eq">＋ Ajouter</button></div>
       <p class="small muted">Limites habituelles : froid positif 0 à 4 °C ; produits de la mer frais 0 à 2 °C ; surgelés −18 °C ou moins. Un équipement retiré reste dans le registre.</p>
-      <div class="liste">${D.equipements.map(e => `<div class="element ${e.actif ? '' : 'passe'}"><div><b>${esc(e.nom)}</b><small>entre ${num(e.min_c)} et ${num(e.max_c)} °C${e.actif ? '' : ' · retiré'}</small></div>
+      <div class="liste">${D.equipements.map(e => `<div class="element ${e.actif ? '' : 'passe'}"><div><b>${esc(e.nom)}</b><small>entre ${num(e.min_c)} et ${num(e.max_c)} °C${aSonde(e) ? ' · sonde Wi-Fi' + (e.sonde_derniere_le ? ' (' + num(e.sonde_derniere_valeur) + ' °C ' + ilYa(e.sonde_derniere_le) + ')' : ' (en attente de mesure)') : ''}${e.actif ? '' : ' · retiré'}</small></div>
         <button class="btn petit" data-eq="${e.id}">Modifier</button></div>`).join('')}</div></div>
     <div class="carte"><div class="titre-ligne"><h3>Plan de nettoyage</h3><button class="btn petit" id="ajout-tache">＋ Ajouter</button></div>
       <div class="liste">${D.taches.map(t => `<div class="element ${t.actif ? '' : 'passe'}"><div><b>${esc(t.libelle)}</b><small>${esc(t.zone)} · ${FREQ[t.frequence]}${t.actif ? '' : ' · retirée'}</small></div>
@@ -419,8 +494,10 @@ function editerEquipement(e) {
     <div class="deux"><label>Minimum (°C)<input name="min" inputmode="decimal" required value="${e ? num(e.min_c) : '0'}"></label>
       <label>Maximum (°C)<input name="max" inputmode="decimal" required value="${e ? num(e.max_c) : '4'}"></label></div>
     ${e ? `<label class="check"><input type="checkbox" name="actif" ${e.actif ? 'checked' : ''}> En service (décocher pour le retirer)</label>` : ''}
-    <div class="actions"><button type="button" class="btn" data-fermer>Annuler</button><button class="btn primary">Enregistrer</button></div></form>`);
+    <div class="actions"><button type="button" class="btn" data-fermer>Annuler</button><button class="btn primary">Enregistrer</button></div></form>
+    ${e && D.v2 ? `<div class="bloc-sonde"><h3>Sonde connectée</h3><div id="zone-sonde"></div></div>` : ''}`);
   const f = m.querySelector('form');
+  if (e && D.v2) afficherSonde(m.querySelector('#zone-sonde'), e);
   f.onsubmit = async ev => {
     ev.preventDefault();
     const min = lireNombre(f.min.value), max = lireNombre(f.max.value);
@@ -455,3 +532,41 @@ function editerTache(t) {
 window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (moi && v && v !== vue) allerA(v); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').catch(() => {});
 demarrer().catch(e => { ecran('#ecran-login'); $('#login-erreur').textContent = e.message; });
+
+// ---------------------------------------------------------------------- Réglage d'une sonde Wi-Fi (responsables)
+async function afficherSonde(zone, e) {
+  let cle = null;
+  try { cle = (await rpc('hyg_sonde_cle', { p_equipement: e.id, p_action: 'voir' }))?.cle; } catch (x) { zone.innerHTML = `<p class="erreur">${esc(x.message)}</p>`; return; }
+  const bt = `<p class="small muted"><b>Sonde Bluetooth</b> : rien à régler ici. Au moment du relevé, touche « Lire une sonde Bluetooth » sous le frigo
+    (Chrome sur Android ou ordinateur ; sur iPhone et iPad, l'appli gratuite Bluefy). Sondes compatibles : celles qui suivent le profil Bluetooth standard
+    « thermomètre » ou « capteur d'environnement ».</p>`;
+  if (!cle) {
+    zone.innerHTML = `<p class="small muted"><b>Sonde Wi-Fi</b> : elle envoie la température toute seule, jour et nuit. Le registre reçoit un relevé le matin et le soir,
+      et une non-conformité s'ouvre si le frigo reste trop chaud plus de 15 minutes.</p>
+      <button type="button" class="btn" id="activer-sonde">Brancher une sonde Wi-Fi sur ce frigo</button>${bt}`;
+    zone.querySelector('#activer-sonde').onclick = async () => {
+      try { await rpc('hyg_sonde_cle', { p_equipement: e.id, p_action: 'nouvelle' }); await toutCharger(); afficherSonde(zone, e); }
+      catch (x) { toast(x.message, 'err'); }
+    };
+    return;
+  }
+  const adresseRpc = `${CONFIG.supabaseUrl}/rest/v1/rpc/hyg_sonde`;
+  const lienSimple = CONFIG.sondesUrl ? `${CONFIG.sondesUrl.replace(/\/$/, '')}/?cle=${cle}&t=` : null;
+  const copie = (t, v) => `<div class="copie"><small>${t}</small><code>${esc(v)}</code><button type="button" class="btn petit" data-copier="${esc(v)}">Copier</button></div>`;
+  zone.innerHTML = `<p class="small"><b>Sonde Wi-Fi branchée.</b> ${e.sonde_derniere_le ? `Dernière mesure : ${num(e.sonde_derniere_valeur)} °C ${ilYa(e.sonde_derniere_le)}.` : 'Aucune mesure reçue pour l\'instant.'}</p>
+    <p class="small muted">À donner à la sonde (ou à sa passerelle) dans son appli, rubrique « webhook », « action » ou « adresse d'envoi ». Garde la clé pour toi : qui l'a peut envoyer des mesures pour ce frigo.</p>
+    ${lienSimple ? copie('Adresse simple (la sonde ajoute la température à la fin)', lienSimple) : ''}
+    ${copie('Clé de ce frigo', cle)}
+    <details class="small"><summary>Réglage avancé (sonde qui sait envoyer un JSON)</summary>
+      ${copie('Adresse (POST)', adresseRpc)}${copie('En-tête apikey', CONFIG.supabaseKey)}${copie('Corps JSON', `{"p_cle":"${cle}","p_valeur":4.2}`)}</details>
+    <div class="actions"><button type="button" class="btn" id="nouvelle-cle">Changer la clé</button><button type="button" class="btn danger" id="retirer-sonde">Débrancher la sonde</button></div>${bt}`;
+  zone.querySelectorAll('[data-copier]').forEach(b => b.onclick = () => navigator.clipboard?.writeText(b.dataset.copier).then(() => toast('Copié'), () => toast('Copie impossible : sélectionne le texte.', 'err')));
+  zone.querySelector('#nouvelle-cle').onclick = async () => {
+    if (!confirm('L\'ancienne clé ne marchera plus : il faudra donner la nouvelle à la sonde. Continuer ?')) return;
+    try { await rpc('hyg_sonde_cle', { p_equipement: e.id, p_action: 'nouvelle' }); afficherSonde(zone, e); } catch (x) { toast(x.message, 'err'); }
+  };
+  zone.querySelector('#retirer-sonde').onclick = async () => {
+    if (!confirm('Débrancher la sonde de ce frigo ? Les mesures déjà reçues restent au registre.')) return;
+    try { await rpc('hyg_sonde_cle', { p_equipement: e.id, p_action: 'retirer' }); await toutCharger(); afficherSonde(zone, D.equipements.find(x => x.id === e.id) || e); } catch (x) { toast(x.message, 'err'); }
+  };
+}

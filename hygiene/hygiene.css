@@ -100,3 +100,18 @@ body.hyg { font-size: 16px; }
 .registre-papier table { width: 100%; border-collapse: collapse; }
 .registre-papier th, .registre-papier td { border: 1px solid #999; padding: 1mm 1.5mm; text-align: left; vertical-align: top; }
 .registre-papier .tableau { overflow: visible; }
+
+/* Sondes connectées */
+.hyg .ligne-temp .sonde { display: block; font-size: .84rem; color: var(--f-ok); margin-top: .2rem; }
+.hyg .ligne-temp .sonde.ko { color: var(--f-ko); }
+.hyg .ligne-temp .sonde.muette { color: #8a6a22; }
+.hyg .courbe { display: block; width: 220px; max-width: 100%; height: 34px; margin-top: .3rem; background: var(--f-creme); border-radius: 6px; }
+.hyg .courbe .zone { fill: var(--f-ok-fond); }
+.hyg .courbe polyline { fill: none; stroke: var(--f-vert); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.hyg .outils-temp { grid-column: 1 / -1; display: flex; gap: .4rem; flex-wrap: wrap; }
+.hyg .bloc-sonde { border-top: 1px solid var(--f-ligne); margin-top: 1rem; padding-top: .6rem; }
+.hyg .bloc-sonde h3 { margin-top: .2rem; }
+.hyg .copie { display: grid; grid-template-columns: 1fr auto; gap: .2rem .5rem; align-items: center; margin: .4rem 0; }
+.hyg .copie small { grid-column: 1 / -1; color: var(--f-gris); }
+.hyg .copie code { font-size: .75rem; background: var(--f-papier); border-radius: 6px; padding: .35rem .5rem; overflow-wrap: anywhere; }
+.hyg details summary { cursor: pointer; margin: .4rem 0; color: var(--f-gris); }
