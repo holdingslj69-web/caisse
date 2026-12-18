@@ -6,7 +6,7 @@ import { sb, rpc, traduire, eur, nb2, arrondi, dateHeure, dateCourte, isoJour, e
 import { imprimer, docTicket, docRapport, versHtml } from './impression.js';
 import { editeurPlan } from './plan-editeur.js';
 import { telechargerDossierControle } from './dossier-controle.js';
-import { menuParLogo, PAGE_LEGALE } from './applis.js';
+import { menuParLogo, PAGE_LEGALE, APPLIS, applisMasquees, definirMasquees } from './applis.js';
 import { envoyerEmail, ETAT_EMAIL } from './signalement.js';
 menuParLogo('#ecran-app .topbar .brand', 'gestion', [{ label: 'Se déconnecter', icone: '⎋', action: async () => { await sb.auth.signOut(); location.reload(); } }]);
 
@@ -82,7 +82,7 @@ async function charger() {
 }
 
 // ------------------------------------------------------------------ Navigation
-const ONGLETS = [['chiffres', 'Chiffres clés', '📈'], ['carte', 'Carte', '🍽'], ['offres', 'Formules et happy hour', '🍹'], ['plan', 'Plan de salle', '🪑'], ['ventes', 'Ventes', '📊'], ['journal', 'Journal', '🗒'], ['appareils', 'Appareils', '📱'], ['pourboires', 'Pourboires', '💶'], ['reglages', 'Réglages', '⚙️'], ['acces', 'Accès équipe', '🔑'], ['problemes', 'Problèmes', '🛟'], ['controle', 'Contrôle fiscal', '🛡'], ['attestation', 'Attestation', '📜']];
+const ONGLETS = [['chiffres', 'Chiffres clés', '📈'], ['carte', 'Carte', '🍽'], ['offres', 'Formules et happy hour', '🍹'], ['plan', 'Plan de salle', '🪑'], ['ventes', 'Ventes', '📊'], ['journal', 'Journal', '🗒'], ['appareils', 'Appareils', '📱'], ['pourboires', 'Pourboires', '💶'], ['reglages', 'Réglages', '⚙️'], ['acces', 'Accès équipe', '🔑'], ['applis', 'Applis affichées', '🧩'], ['problemes', 'Problèmes', '🛟'], ['controle', 'Contrôle fiscal', '🛡'], ['attestation', 'Attestation', '📜']];
 // Onglet « Contrôle fiscal » : gérant et administrateurs, ou manager qui a le droit « Contrôle fiscal » (caisse › Profils et droits)
 const voitControle = () => G.admin || !!G.dossier?.acces;
 async function chargerDossier() { try { G.dossier = await rpc('caisse_dossier_infos'); } catch { G.dossier = null; } }
@@ -91,7 +91,7 @@ function afficher() {
     .map(([k, l, i]) => `<button class="${k === G.onglet ? 'actif' : ''}" data-onglet="${k}"><span>${i}</span>${l}${k === 'problemes' && G.problemesOuverts ? ` <b class="badge-pb">${G.problemesOuverts}</b>` : ''}</button>`).join('');
   // l'éditeur de plan pose ses propres gestionnaires : on les retire en changeant d'onglet
   vue.onclick = vue.onchange = vue.onpointerdown = vue.onpointermove = vue.onpointerup = null;
-  ({ chiffres: vueChiffres, carte: vueCarte, plan: () => editeurPlan(vue, G, { recharger: charger }), ventes: vueVentes, journal: vueJournal, appareils: vueAppareils, offres: vueOffres, pourboires: vuePourboires, reglages: vueReglages, acces: vueAcces, problemes: vueProblemes, controle: vueControle, attestation: vueAttestation })[G.onglet]();
+  ({ chiffres: vueChiffres, carte: vueCarte, plan: () => editeurPlan(vue, G, { recharger: charger }), ventes: vueVentes, journal: vueJournal, appareils: vueAppareils, offres: vueOffres, pourboires: vuePourboires, reglages: vueReglages, acces: vueAcces, applis: vueApplis, problemes: vueProblemes, controle: vueControle, attestation: vueAttestation })[G.onglet]();
 }
 document.getElementById('tabs').addEventListener('click', e => {
   const b = e.target.closest('[data-onglet]'); if (!b) return;
@@ -1437,6 +1437,32 @@ const APPLIS_ACCES = [
   ['problemes', 'Problèmes', 'Voir et régler les problèmes signalés'],
 ];
 const NIV = { admin: 'Administrateur', manager: 'Manager', employe: 'Salarié', employee: 'Salarié' };
+// Applis affichées : cases à cocher pour épurer l'accueil et le menu du logo (supabase/applis_v1.sql).
+// Masquer ne retire aucun accès : les applis restent ouvertes par « Applis masquées » et à leur adresse.
+const APPLIS_MASQUABLES = () => [...APPLIS.filter(a => !['accueil', 'gestion'].includes(a.id)),
+  { id: 'pointeuse', lettre: 'S', nom: 'Pointeuse', sous: 'Sur la tablette fixe du Bistrot' }];
+async function vueApplis() {
+  if (!G.admin) { vue.innerHTML = `${retourChiffres()}<section class="bloc"><h2>Applis affichées</h2><p>Réservé au gérant et aux administrateurs.</p></section>`; return; }
+  let masquees = applisMasquees();
+  try { masquees = await rpc('applis_masquees'); definirMasquees(masquees); }
+  catch (e) { if (/applis_masquees/.test(e.message)) { vue.innerHTML = `${retourChiffres()}<section class="bloc"><h2>🧩 Applis affichées</h2><p class="erreur">Mise à jour de la base à faire : exécuter supabase/applis_v1.sql.</p></section>`; return; } }
+  const m = new Set(masquees);
+  vue.innerHTML = `${retourChiffres()}<section class="bloc applis-aff">
+    <h2>🧩 Applis affichées</h2>
+    <p class="small">Décochez les applis que vous n'utilisez pas : elles disparaissent de la page d'accueil et du menu du logo, <b>sur tous les appareils</b>. Elles restent accessibles à tout moment : « Applis masquées » en bas du menu, ou « Afficher les applis masquées » sur l'accueil. Les accès de l'équipe ne changent pas (onglet Accès équipe).</p>
+    <div class="liste-applis">${APPLIS_MASQUABLES().map(a => `<label class="ligne-appli"><input type="checkbox" data-appli="${a.id}" ${m.has(a.id) ? '' : 'checked'}><i>${esc(a.lettre)}</i><span><b>${esc(a.nom)}</b><small>${esc(a.sous)}</small></span></label>`).join('')}
+      <label class="ligne-appli fixe"><input type="checkbox" checked disabled><i>C</i><span><b>Espace gérant</b><small>Toujours affiché : c'est ici que se fait ce réglage</small></span></label></div>
+    <div class="actions"><button class="btn" id="b-tout">Tout afficher</button><span class="espace"></span><span class="small muted" id="etat-applis"></span></div>
+  </section>`;
+  const enregistrer = async () => {
+    const liste = [...vue.querySelectorAll('[data-appli]')].filter(c => !c.checked).map(c => c.dataset.appli);
+    try { definirMasquees(await rpc('applis_masquer', { p_masquees: liste })); vue.querySelector('#etat-applis').textContent = liste.length ? `${liste.length} appli${liste.length > 1 ? 's' : ''} masquée${liste.length > 1 ? 's' : ''} ✓` : 'Toutes les applis sont affichées ✓'; }
+    catch (e) { toast(e.message, 'err'); }
+  };
+  vue.querySelectorAll('[data-appli]').forEach(c => c.addEventListener('change', enregistrer));
+  vue.querySelector('#b-tout').onclick = () => { vue.querySelectorAll('[data-appli]').forEach(c => { c.checked = true; }); enregistrer(); };
+}
+
 async function vueAcces() {
   if (!G.admin) { vue.innerHTML = `${retourChiffres()}<section class="bloc"><h2>Accès de l'équipe</h2><p>Réservé au gérant et aux administrateurs.</p></section>`; return; }
   vue.innerHTML = '<div class="spinner"></div>';

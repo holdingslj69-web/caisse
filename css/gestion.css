@@ -264,3 +264,10 @@ tr.avoir td { color: var(--f-ko, #b3402e); }
 .gestion .titre-ligne { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; }
 .gestion .deux { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
 @media (max-width: 600px) { .gestion .deux { grid-template-columns: 1fr; } }
+.applis-aff .liste-applis { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; margin: 14px 0; }
+.applis-aff .ligne-appli { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--ligne, #e2d8c6); border-radius: 12px; background: #fff; cursor: pointer; }
+.applis-aff .ligne-appli input { width: 22px; height: 22px; flex: none; }
+.applis-aff .ligne-appli i { font-style: normal; width: 32px; height: 32px; flex: none; border-radius: 8px; display: grid; place-items: center; background: #1f2a24; color: #c8a45c; font-family: Georgia, serif; font-size: 1.1rem; }
+.applis-aff .ligne-appli small { display: block; color: #6b6b6b; font-size: .8rem; }
+.applis-aff .ligne-appli:has(input:not(:checked)) { opacity: .55; }
+.applis-aff .ligne-appli.fixe { cursor: default; }

@@ -334,6 +334,9 @@ export const FICHES = [
       'Le total par salarié est dans l\'espace gérant › Pourboires (export pour la paie).'] },
 
   // ------------------------------------------------------------------ Site internet et boutique
+  { id: 'gestion-applis-affichees', appli: 'gestion', titre: 'Masquer les applis que je n\'utilise pas', mots: 'masquer cacher applis accueil menu epurer afficher modules',
+    etapes: ['Espace gérant › onglet 🧩 Applis affichées.', 'Décoche les applis dont tu ne te sers pas : elles disparaissent de l\'accueil et du menu du logo, sur tous les appareils.', 'Elles restent accessibles : « Applis masquées » en bas du menu, ou « Afficher les applis masquées » sur l\'accueil.'],
+    astuce: 'Masquer une appli ne retire aucun accès à l\'équipe : les accès se règlent dans l\'onglet Accès équipe.' },
   { id: 'documents-retrouver', appli: 'documents', titre: 'Retrouver une facture ou un document', mots: 'ged documents facture retrouver chercher classer fournisseur archive pdf contrat',
     etapes: ['Ouvre Documents (menu du logo). Les factures importées dans Brigade y sont rangées toutes seules, avec le fichier d\'origine.',
       'Tape un mot dans la recherche : fournisseur, numéro de facture, produit…',
