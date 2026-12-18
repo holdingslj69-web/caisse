@@ -334,6 +334,12 @@ export const FICHES = [
       'Le total par salarié est dans l\'espace gérant › Pourboires (export pour la paie).'] },
 
   // ------------------------------------------------------------------ Site internet et boutique
+  { id: 'caisse-envoyer-reclamer', appli: 'caisse', titre: 'Envoyer et réclamer en cuisine (gros bouton en bas à droite)', mots: 'envoyer reclamer cuisine bon suite bouton carte categorie defiler',
+    etapes: ['Tape les articles : le gros bouton vert « Envoyer » apparaît en bas à droite de la carte, avec le nombre d\'articles à envoyer.', 'Une fois tout envoyé, le même bouton devient orange « Réclamer la suite » quand une suite attend (2, 3…).', 'La carte se déroule en entier : toucher une catégorie à droite y va directement, et on continue à faire défiler vers la suivante.'],
+    astuce: 'Gris « Tout est parti » : il n\'y a rien à envoyer ni à réclamer.' },
+  { id: 'caisse-fermeture-notes', appli: 'caisse', titre: 'Fermer la caisse avec des notes ouvertes', mots: 'fermeture cloture z fin de service fin de journee note ouverte table ouverte',
+    etapes: ['La caisse ne se ferme pas tant qu\'une note avec des articles est ouverte (ni fin de service, ni fin de journée).', 'La fermeture affiche la liste des notes encore ouvertes : encaisse-les ou transfère-les, puis relance la fermeture.'],
+    astuce: 'Une table ouverte sans rien dedans ne bloque pas.' },
   { id: 'hygiene-dossier-pdf', appli: 'hygiene', titre: 'Dossier PDF pour le contrôle sanitaire', mots: 'pdf dossier controle sanitaire ddpp inspecteur veterinaire registre export haccp imprimer',
     etapes: ['Hygiène › Registre › « 📄 Dossier PDF ».', 'Choisis la période (du… au…), puis « Créer le PDF ».', 'Ouvre, télécharge ou envoie le fichier : page de garde avec la synthèse et les frigos, puis températures, nettoyage, réceptions, étiquettes, cuisson, non-conformités, avec les numéros de page.'],
     astuce: 'L\'empreinte en page de garde prouve que les données n\'ont pas bougé : la même période réexportée plus tard donne la même empreinte.' },

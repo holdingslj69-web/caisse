@@ -611,10 +611,10 @@ function vueCommande() {
   const aReclamer = suiteAReclamer(c);
   const q = (S.rechercheArticle || '').trim().toLowerCase();
   const parCat = k => S.init.articles.filter(a => (a.categorie || '') === k.id && (!q || a.nom.toLowerCase().includes(q)));
-  // Une catégorie touchée = on ne montre que ses produits (en recherche : tous les produits trouvés)
-  const actif = cats.some(k => k.id === S.categorie && (k.id === '__formules' || parCat(k).length)) ? S.categorie : (cats.find(k => parCat(k).length) || cats[0])?.id ?? null;
-  const visibles = q ? cats : cats.filter(k => k.id === actif);
-  const formulesVisibles = !q && actif === '__formules';
+  // Toute la carte d'un seul tenant : une catégorie touchée fait défiler jusqu'à elle, on peut continuer vers la suivante
+  const actif = cats.some(k => k.id === S.categorie && (k.id === '__formules' || parCat(k).length)) ? S.categorie : (cats.find(k => k.id === '__formules' || parCat(k).length) || cats[0])?.id ?? null;
+  const visibles = cats;
+  const formulesVisibles = !q && S.formules.length > 0;
   const nbCat = k => S.init.articles.filter(a => (a.categorie || '') === k.id).reduce((t, a) => t + (n[a.id] || 0), 0);
   return html`<main class="commande2 ${tel ? 'tel onglet-' + S.ongletTel : ''}">
     <aside class="rail">
@@ -625,8 +625,6 @@ function vueCommande() {
       <button class="rail-btn ${c.client ? 'client-ok' : ''}" data-a="client">👤<span>${c.client || 'Client'}</span></button>
       <button class="rail-btn ${texteAllergies(c) ? 'allergies-ok' : ''}" data-a="allergenes">⚠️<span>Allergies</span></button>
       <button class="rail-btn" data-a="plus">⚙️<span>Actions</span></button>
-      <button class="rail-btn" data-a="envoyer" ${brut(nonEnvoyes ? '' : 'disabled')}>🍳<span>Envoyer</span></button>
-      <button class="rail-btn ${aReclamer != null ? 'a-reclamer' : ''}" data-a="reclamer-suivante" ${brut(aReclamer != null ? '' : 'disabled')}>📣<span>${aReclamer != null ? 'Réclamer S' + aReclamer : 'Réclamer'}</span></button>
       <button class="rail-btn ${c.addition_le ? 'addition-faite' : ''}" data-a="addition" ${brut(c.lignes.length ? '' : 'disabled')}>🧾<span>Addition</span></button>
       <button class="rail-btn primaire" data-a="encaisser" ${brut((totalAffiche() > 0 || c.lignes.length) && peut('encaisser') ? '' : 'disabled')}>💳<span>Encaisser</span></button>
     </aside>
@@ -636,9 +634,9 @@ function vueCommande() {
       <div class="lignes2">${brut(blocLignes(c))}</div>
       <div class="note2-pied">${Number(c.regle) ? html`<span class="muted">Déjà réglé ${eur(c.regle)}</span>` : ''}<span>${Number(c.regle) ? 'Reste' : 'Total'}</span><strong>${eur(totalAffiche())}</strong></div>
     </section>
-    <section class="produits" id="produits" data-cle="${c.id}|${S.rechercheOuverte ? 1 : 0}|${q}|${q ? '' : actif}|${Object.keys(S.photos || {}).length}">
+    <section class="produits" id="produits" data-cle="${c.id}|${S.rechercheOuverte ? 1 : 0}|${q}|${Object.keys(S.photos || {}).length}">
       ${S.rechercheOuverte ? html`<label class="recherche-art"><span>🔍</span><input id="recherche-article" placeholder="Chercher un produit" value="${S.rechercheArticle || ''}" autocomplete="off"><button class="lien-suite" data-a="fermer-recherche">Fermer</button></label>` : ''}
-      ${formulesVisibles ? html`<h4 class="sec" style="--c:#c8a45c"><i></i>Formules</h4><div class="grille2">${S.formules.map(f => html`<button class="tuile formule ${f.dispo ? '' : 'epuise'}" style="--c:${f.couleur || '#c8a45c'}" data-a="formule" data-id="${f.id}">
+      ${formulesVisibles ? html`<h4 class="sec" id="sec-__formules" style="--c:#c8a45c"><i></i>Formules</h4><div class="grille2">${S.formules.map(f => html`<button class="tuile formule ${f.dispo ? '' : 'epuise'}" style="--c:${f.couleur || '#c8a45c'}" data-a="formule" data-id="${f.id}">
           <span class="t-nom">${f.nom}</span><span class="t-prix">${nb2(f.prix)}</span><i class="t-stock ${f.dispo ? '' : 'zero'}">${f.dispo ? f.etapes.map(e => e.nom).join(' + ') : f.horaires ? 'servie ' + f.horaires : 'pas maintenant'}</i></button>`)}</div>` : ''}
       ${visibles.map(k => { const arts = parCat(k); return arts.length ? html`<h4 class="sec" id="sec-${k.id || 'divers'}" style="--c:${k.couleur}">${k.logo ? html`<span class="sec-logo">${logoCat(k)}</span>` : brut('<i></i>')}${k.nom}</h4>
         <div class="grille2">${arts.map(a => { const nb = n[a.id] || 0; const st = S.stockArt?.[a.id]; const reste = st?.reste;
@@ -647,7 +645,8 @@ function vueCommande() {
           return html`<button class="tuile ${nb ? 'choisie' : ''} ${epuise ? 'epuise' : ''} ${photo ? 'avec-photo' : ''}" style="--c:${a.couleur || k.couleur}" data-a="art" data-id="${a.id}">
           ${photo ? html`<img class="t-photo" src="${photo}" alt="" loading="lazy" decoding="async">` : ''}<span class="t-nom">${a.nom}</span><span class="t-prix">${a.options?.length ? '⋯ ' : ''}${prixHH(a) != null ? html`<s>${nb2(a.prix)}</s> <b class="hh">${nb2(prixHH(a))}</b>` : nb2(a.prix)}</span>${nb ? html`<b class="nb">${nb}</b>` : ''}
           ${st && (epuise || st.alerte || st.reste <= 5) ? html`<i class="t-stock ${epuise ? 'zero' : 'bas'}">${epuise ? 'Épuisé' : 'reste ' + reste}</i>` : ''}</button>`; })}</div>` : ''; })}
-      ${brut(q && !cats.some(k => parCat(k).length) ? '<p class="muted vide">Aucun produit trouvé.</p>' : !q && !formulesVisibles && !visibles.some(k => parCat(k).length) ? '<p class="muted vide">Aucun produit dans cette catégorie.</p>' : '')}
+      ${brut(boutonEnvoi(c, nonEnvoyes, aReclamer))}
+      ${brut(q && !cats.some(k => parCat(k).length) ? '<p class="muted vide">Aucun produit trouvé.</p>' : !q && !formulesVisibles && !visibles.some(k => parCat(k).length) ? '<p class="muted vide">Aucun produit sur la carte.</p>' : '')}
     </section>
     <nav class="rail-envoi" aria-label="Suite et place des prochains articles">
       <small class="re-titre">Envoi</small>
@@ -815,6 +814,15 @@ function logoCat(k) {
 }
 
 // Prochaine suite envoyée mais pas encore réclamée (raccourci « Réclamer »)
+// Gros bouton en bas à droite de la carte : « Envoyer » s'il reste des articles à envoyer, sinon « Réclamer » la suite suivante
+function boutonEnvoi(c, nonEnvoyes, aReclamer) {
+  const n = c.lignes.filter(l => !l.envoye && l.destination !== 'aucune').reduce((t, l) => t + Number(l.quantite || 1), 0)
+    + S.attente.filter(a => a.destination !== 'aucune').reduce((t, a) => t + a.quantite, 0);
+  const b = nonEnvoyes ? html`<button class="envoi-gros envoyer" data-a="envoyer"><i>🍳</i><span><b>Envoyer</b><small>${n} article${n > 1 ? 's' : ''} à envoyer</small></span></button>`
+    : aReclamer != null ? html`<button class="envoi-gros reclamer" data-a="reclamer-suivante"><i>📣</i><span><b>Réclamer</b><small>la suite ${aReclamer}</small></span></button>`
+    : html`<button class="envoi-gros fait" disabled><i>✓</i><span><b>Tout est parti</b><small>rien à envoyer</small></span></button>`;
+  return html`<div class="envoi-zone">${b}</div>`;
+}
 function suiteAReclamer(c = S.cmd) {
   const s = (c?.lignes || []).filter(l => l.envoye && !l.reclame && Number(l.suite) > 1).map(l => Number(l.suite));
   return s.length ? Math.min(...s) : null;
@@ -864,12 +872,8 @@ function grilleProduits(c) {
   const cats = categoriesCarte();
   const actif = categorieActive(cats);
   const q = (S.rechercheArticle || '').trim().toLowerCase();
-  if (!q && actif === '__formules') return grilleFormules(c);
-  const arts = S.init.articles.filter(a => (q ? a.nom.toLowerCase().includes(q) : (a.categorie || '') === actif));
   const catDe = a => cats.find(k => k.id === (a.categorie || '')) || {};
-  return html`<section class="produits" id="produits" data-cle="${c?.id || '-'}|${actif}|${q}|${Object.keys(S.photos).length}">
-    ${c ? '' : html`<div class="indice">${icone('table')}<span>Touchez une table pour commencer la commande, ouvrez une <button class="lien" data-a="comptoir">vente sans table</button>, ou scannez la <button class="lien" data-a="carte-client">carte d'un client</button>.</span></div>`}
-    <div class="grille-produits">${arts.map(a => {
+  const tuile = a => {
       const k = catDe(a); const nb = n[a.id] || 0; const st = S.stockArt?.[a.id];
       const epuise = st && st.reste <= 0; const photo = S.photos[a.id];
       return html`<button class="tuile pcarte ${nb ? 'choisie' : ''} ${epuise ? 'epuise' : ''} ${photo ? 'avec-photo' : ''}" style="--c:${a.couleur || k.couleur || '#8FA58A'}" data-a="art" data-id="${a.id}">
@@ -878,13 +882,29 @@ function grilleProduits(c) {
         ${nb ? html`<b class="nb">${nb}</b>` : ''}
         ${st ? html`<i class="t-stock ${epuise ? 'zero' : st.alerte || st.reste <= 5 ? 'bas' : 'ok'}">${epuise ? 'Épuisé' : st.alerte || st.reste <= 5 ? 'Reste ' + st.reste : 'Disponible'}</i>` : ''}
       </button>`;
-    })}</div>
-    ${brut(!arts.length ? `<p class="muted vide">${q ? 'Aucun produit trouvé.' : 'Aucun produit dans cette catégorie.'}</p>` : '')}
+  };
+  // Recherche : les produits trouvés ; sinon toute la carte, catégorie par catégorie (une catégorie touchée fait défiler jusqu'à elle)
+  const trouves = q ? S.init.articles.filter(a => a.nom.toLowerCase().includes(q)) : [];
+  const sections = q ? '' : cats.map(k => {
+    if (k.id === '__formules') return S.formules.length ? html`<h4 class="sec" id="sec-__formules" style="--c:#c8a45c"><i></i>Formules</h4>${brut(grilleFormules(c, true))}` : '';
+    const arts = S.init.articles.filter(a => (a.categorie || '') === k.id);
+    return arts.length ? html`<h4 class="sec" id="sec-${k.id || 'divers'}" style="--c:${k.couleur || '#8FA58A'}"><i></i>${k.nom}</h4><div class="grille-produits">${arts.map(tuile)}</div>` : '';
+  }).join('');
+  return html`<section class="produits" id="produits" data-cle="${c?.id || '-'}|${q}|${Object.keys(S.photos).length}">
+    ${c ? '' : html`<div class="indice">${icone('table')}<span>Touchez une table pour commencer la commande, ouvrez une <button class="lien" data-a="comptoir">vente sans table</button>, ou scannez la <button class="lien" data-a="carte-client">carte d'un client</button>.</span></div>`}
+    ${q ? html`<div class="grille-produits">${trouves.map(tuile)}</div>` : brut(sections)}
+    ${brut(q && !trouves.length ? '<p class="muted vide">Aucun produit trouvé.</p>' : !q && !sections ? '<p class="muted vide">Aucun produit sur la carte.</p>' : '')}
   </section>`;
 }
 
 // ------------------------------------------------------------------ Formules (menus) : on choisit un plat par étape, la base répartit le prix
-function grilleFormules(c) {
+function grilleFormules(c, interieur = false) {
+  const grille = html`<div class="grille-produits">${S.formules.map(f => html`<button class="tuile pcarte formule ${f.dispo ? '' : 'epuise'}" style="--c:${f.couleur || '#c8a45c'}" data-a="formule" data-id="${f.id}">
+      <span class="p-photo"><i>${f.nom.slice(0, 1)}</i></span>
+      <span class="p-info"><span class="t-nom">${f.nom}</span><span class="t-prix">${eur(f.prix)}</span></span>
+      <i class="t-stock ${f.dispo ? 'ok' : 'zero'}">${f.dispo ? f.etapes.map(e => e.nom).join(' + ') : f.horaires ? 'Servie ' + f.horaires : 'Pas maintenant'}</i>
+    </button>`)}</div>`;
+  if (interieur) return grille;
   return html`<section class="produits" id="produits" data-cle="${c?.id || '-'}|formules">
     <div class="grille-produits">${S.formules.map(f => html`<button class="tuile pcarte formule ${f.dispo ? '' : 'epuise'}" style="--c:${f.couleur || '#c8a45c'}" data-a="formule" data-id="${f.id}">
       <span class="p-photo"><i>${f.nom.slice(0, 1)}</i></span>
@@ -1844,7 +1864,7 @@ async function fermetureCaisse() {
         <div><small>Tickets</small><b>${tot.nb_tickets || 0}</b></div><div><small>Couverts</small><b>${tot.couverts || 0}</b></div></div>
       ${prep.deja_aujourdhui ? html`<p class="bandeau-info">Déjà ${prep.deja_aujourdhui} fermeture(s) aujourd'hui : celle-ci reprend toute la journée.</p>` : ''}
       ${prep.tables_ouvertes.length ? html`<div class="ferm-alerte"><b>⚠️ ${prep.tables_ouvertes.length} table(s) encore ouverte(s)</b>
-          <p>Encaisse-les avant de fermer. <b>Tant qu'elles sont ouvertes, la fin de journée (clôture Z) est impossible</b> : tu peux seulement faire une fin de service.</p>
+          <p><b>Impossible de fermer la caisse tant qu'une note est ouverte</b> (ni fin de service, ni fin de journée) : encaisse-les ou transfère-les d'abord.</p>
           <ul>${prep.tables_ouvertes.map(t => html`<li>${/^\d/.test(t.nom) ? 'Table ' + t.nom : t.nom} · ${t.serveur} · <b>${eur(t.total)}</b></li>`)}</ul></div>`
         : brut('<p class="ferm-ok">✓ Toutes les tables sont encaissées.</p>')}
       <p class="muted">La fermeture se fait en 3 étapes : tu comptes le tiroir, tu notes le total de la carte bleue, la caisse calcule les écarts et imprime le ticket de fermeture.</p>
@@ -1888,7 +1908,8 @@ async function fermetureCaisse() {
         <ol class="ferm-etapes">${etapes.map((x, i) => html`<li class="${i + 1 === e ? 'actif' : i + 1 < e ? 'fait' : ''}"><i>${i + 1 < e ? '✓' : i + 1}</i>${x}</li>`)}</ol></header>
       <div class="ferm-corps ${F.occupe ? 'occupe' : ''}"><div class="ferm-carte">${brut(corps)}</div></div>
       <footer class="ferm-pied">${e > 1 ? brut('<button class="btn grand" data-f="prec">‹ Retour</button>') : ''}<span class="espace"></span>
-        ${e < 4 ? html`<button class="btn primary grand" data-f="suiv">${e === 1 && prep.tables_ouvertes.length ? 'Fin de service quand même ›' : 'Continuer ›'}</button>`
+        ${e === 1 && prep.tables_ouvertes.length ? brut('<button class="btn grand" data-f="fermer">Retour à la salle</button>')
+          : e < 4 ? html`<button class="btn primary grand" data-f="suiv">Continuer ›</button>`
           : brut(`<button class="btn primary grand" data-f="valider">✓ ${F.finJournee ? 'Terminer la journée (clôture Z)' : 'Terminer le service'}</button>`)}</footer>`;
     const c = fond.querySelector('.ferm-corps'); if (c) c.scrollTop = defil;
   };
@@ -1916,7 +1937,7 @@ async function fermetureCaisse() {
     if (f === 'mode-billets') { F.modeTotal = false; return dessiner(); }
     if (f === 'mode-total') { F.modeTotal = true; if (!F.totalDirect && especesComptees()) F.totalDirect = nb2(especesComptees()); return dessiner(); }
     if (f === 'prec') { F.etape--; return dessiner(); }
-    if (f === 'suiv') { F.etape++; return dessiner(); }
+    if (f === 'suiv') { if (F.etape === 1 && prep.tables_ouvertes.length) return toast('Encaisse d\'abord les notes encore ouvertes.', 'err'); F.etape++; return dessiner(); }
     if (f === 'historique') return historiqueFermetures();
     if (f === 'fin-journee') { if (prep.tables_ouvertes.length) return toast('Encaisse d\'abord les tables encore ouvertes.', 'err'); F.finJournee = true; return dessiner(); }
     if (f === 'fin-service') { F.finJournee = false; return dessiner(); }
@@ -3680,8 +3701,8 @@ app.addEventListener('scroll', e => {
   if (id === 'divers') id = '';
   if (id === S.categorie) return;
   S.categorie = id;
-  app.querySelectorAll('.rail-cats .rc[data-a="cat"]').forEach(x => x.classList.toggle('actif', x.dataset.id === id));
-  app.querySelector(`.rail-cats .rc[data-id="${id}"]`)?.scrollIntoView?.({ block: 'nearest' });
+  app.querySelectorAll('.rail-cats .rc[data-a="cat"], .cats-mp [data-a="cat"]').forEach(x => x.classList.toggle('actif', x.dataset.id === id));
+  app.querySelector(`.rail-cats .rc[data-id="${id}"], .cats-mp [data-a="cat"][data-id="${id}"]`)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
 }, true);
 
 app.addEventListener('click', async e => {
