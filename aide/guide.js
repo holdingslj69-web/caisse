@@ -334,6 +334,9 @@ export const FICHES = [
       'Le total par salarié est dans l\'espace gérant › Pourboires (export pour la paie).'] },
 
   // ------------------------------------------------------------------ Site internet et boutique
+  { id: 'hors-ligne', appli: 'caisse', titre: 'Coupure d\'internet pendant le service', mots: 'hors ligne coupure internet wifi reseau panne connexion commandes',
+    etapes: ['Un bandeau rouge « Pas de connexion » apparaît : continue à prendre les commandes, à passer d\'une table à l\'autre et même à ouvrir une table libre.', 'Tout est gardé sur l\'appareil, même si tu le redémarres, et part tout seul au retour du réseau (puis appuie sur « Envoyer » pour la cuisine).', 'L\'encaissement attend le retour du réseau : les tickets sont chaînés et scellés par le serveur, jamais sur l\'appareil.', 'Écran cuisine : les bons déjà reçus restent affichés et « Servi » est gardé jusqu\'au retour du réseau.'],
+    astuce: 'Pendant la coupure, la caisse ne se reverrouille pas toute seule (ton code ne pourrait pas être vérifié).' },
   { id: 'kiosque', appli: 'gestion', titre: 'Tablette fixe du Bistrot (mode tablette)', mots: 'kiosque tablette fixe comptoir partagee pointeuse caisse ecran cuisine verrouiller',
     etapes: ['Sur la tablette, connecte-toi à l\'Espace gérant et autorise-la comme caisse (Appareils) si elle doit encaisser.', 'Toujours dans Appareils : « 🔒 Faire de cet appareil la tablette du Bistrot ».', 'La tablette n\'ouvre plus que Pointeuse, Caisse et Écran cuisine ; chacun s\'identifie avec son code, la caisse se reverrouille seule après 5 minutes sans activité.', 'Pour en sortir : « Quitter le mode tablette » en bas de son accueil, avec le mot de passe du gérant.'],
     astuce: 'Les autres applis (planning, Brigade…) s\'ouvrent sur le téléphone de chacun, avec son propre compte.' },

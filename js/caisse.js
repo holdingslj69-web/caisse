@@ -70,6 +70,8 @@ function choixPlaces(actuelle, attr = 'data-place') {
 
 // ------------------------------------------------------------------ Appels serveur avec gestion de session
 async function appel(nom, args = {}) {
+  if (nom !== 'caisse_commande_ouvrir' && Object.values(args).some(v => typeof v === 'string' && v.startsWith('hl-')))
+    throw new Error('Note ouverte hors ligne : attends le retour du réseau pour cette action (les articles, eux, sont gardés).');
   try {
     return await rpc(nom, { p_token: S.jeton, p_op: S.op, ...args });
   } catch (e) {
@@ -98,8 +100,18 @@ async function demarrer() {
     // Réglages du ticket client (base pas encore en v23 : ticket habituel, sans QR)
     try { const tc = await rpc('caisse_ticket_client', { p_token: S.jeton }); if (tc && S.init?.parametres) S.init.parametres.ticket_client = tc; } catch {}
   }
-  catch (e) { S.vue = 'erreur'; S.erreur = e.message; return rendre(); }
+  catch (e) {
+    // Sans réseau : on repart de la dernière caisse connue sur cet appareil, pour continuer à prendre les commandes
+    const init = erreurReseau(e) && memoire('init');
+    if (!init) { S.vue = 'erreur'; S.erreur = e.message; return rendre(); }
+    S.init = init; S.horsLigne = true; S.jour = memoire('jour');
+    S.init.salles ||= []; S.init.decors ||= []; S.init.options ||= [];
+    S.commandes = [...(memoire('etat')?.commandes || []), ...notesLocales()];
+    if (!ongletsSalles().some(o => o.id === S.salle)) S.salle = ongletsSalles()[0]?.id || null;
+    S.vue = S.op ? 'salle' : 'equipe'; return rendre();
+  }
   if (!S.init) { signalerAccesRefuse(); return oublierAppareil(); }
+  memoriser('init', S.init);
   // Version de l'application en service sur cet appareil : chaque nouvelle version est inscrite au journal (déploiements)
   rpc('caisse_version_appareil', { p_token: S.jeton, p_version: CONFIG.version }).catch(() => {});
   S.init.salles ||= []; S.init.decors ||= []; S.init.options ||= [];
@@ -155,7 +167,8 @@ async function rechargerCarte() {
 
 // État du jour (base v12) ; sans le script v12, rien ne s'affiche et la caisse marche comme avant
 async function chargerJour() {
-  try { S.jour = await appel('caisse_aujourdhui'); } catch { S.jour = null; }
+  try { S.jour = await appel('caisse_aujourdhui'); memoriser('jour', S.jour); }
+  catch (e) { S.jour = erreurReseau(e) ? (S.jour || memoire('jour')) : null; }
 }
 
 async function rafraichir() {
@@ -166,16 +179,24 @@ async function rafraichir() {
   chargerRetraits();
   chargerEnLigne();
   await chargerJour();
+  if (enAttenteHorsLigne()) await synchroniser();
   const v = S.version;
   try {
     const e = await appel('caisse_etat');
+    memoriser('etat', e);
+    S.horsLigne = false;
+    const locales = notesLocales().filter(l => !e.commandes.some(c => l.table_id && c.table_id === l.table_id));
+    e.commandes = [...e.commandes, ...locales];
     if (v !== S.version && S.cmd) {   // des articles ont été enregistrés pendant l'appel : on garde la note la plus récente
       const i = e.commandes.findIndex(c => c.id === S.cmd.id); if (i >= 0) e.commandes[i] = S.cmd;
     }
     S.commandes = e.commandes;
     if (S.cmd) S.cmd = S.commandes.find(c => c.id === S.cmd.id) || null;
     if (S.vue === 'commande' && !S.cmd) S.vue = 'salle';
-  } catch (e) { if (!e.code) toast(e.message, 'err'); }
+  } catch (e) {
+    if (erreurReseau(e)) { S.horsLigne = true; S.commandes = [...S.commandes.filter(c => !estLocale(c)), ...notesLocales()]; }
+    else if (!e.code) toast(e.message, 'err');
+  }
   rendre();
 }
 
@@ -254,19 +275,93 @@ function rendre() {
   garderAttente();
 }
 
-// Articles tapés mais pas encore enregistrés : gardés sur l'appareil (coupure de réseau, rechargement)
-function garderAttente() {
+// ------------------------------------------------------------------ Hors ligne
+// Articles tapés mais pas encore enregistrés : gardés sur l'appareil, note par note (coupure de réseau, rechargement).
+// Hors ligne on peut passer d'une table à l'autre et ouvrir une table libre (note « locale », créée au retour du réseau).
+// L'encaissement, lui, attend toujours le réseau : rien de fiscal n'est fait sur l'appareil (tickets chaînés et scellés par le serveur).
+// File : { [id de note]: { attente: [...], locale?: { table_id, libelle, couverts } } } dans 'caisse-attentes'.
+const CLE_FILE = 'caisse-attentes';
+function lireFile() {
   try {
-    if (S.cmd && S.attente.length) localStorage.setItem('caisse-attente', JSON.stringify({ cmd: S.cmd.id, attente: S.attente }));
-    else if (S.cmd) localStorage.removeItem('caisse-attente');
+    const f = JSON.parse(localStorage.getItem(CLE_FILE) || '{}') || {};
+    const ancien = JSON.parse(localStorage.getItem('caisse-attente') || 'null');   // ancienne forme : une seule note
+    if (ancien?.cmd && ancien.attente?.length && !f[ancien.cmd]) f[ancien.cmd] = { attente: ancien.attente };
+    return f;
+  } catch { return {}; }
+}
+function ecrireFile(f) {
+  try {
+    for (const k of Object.keys(f)) if (!f[k].attente?.length && !f[k].locale) delete f[k];
+    localStorage.setItem(CLE_FILE, JSON.stringify(f)); localStorage.removeItem('caisse-attente');
   } catch {}
+}
+const estLocale = c => typeof c?.id === 'string' && c.id.startsWith('hl-');
+function garderAttente() {
+  if (!S.cmd) return;
+  const f = lireFile();
+  if (S.attente.length || estLocale(S.cmd)) f[S.cmd.id] = { ...(f[S.cmd.id] || {}), attente: S.attente };
+  else delete f[S.cmd.id];
+  ecrireFile(f);
 }
 function reprendreAttente(c) {
-  try {
-    const x = JSON.parse(localStorage.getItem('caisse-attente') || 'null');
-    if (x?.cmd === c.id && x.attente?.length) { S.attente = x.attente; toast(`${x.attente.length} article(s) non envoyés retrouvés`); setTimeout(() => vider().catch(() => {}), 300); }
-  } catch {}
+  const x = lireFile()[c.id];
+  if (x?.attente?.length) { S.attente = x.attente; if (!S.horsLigne) setTimeout(() => vider().catch(() => {}), 300); }
 }
+const enAttenteHorsLigne = () => Object.entries(lireFile()).filter(([id, x]) => x.attente?.length || x.locale).length;
+const erreurReseau = e => !navigator.onLine || /connexion|fetch|network|réseau/i.test(e?.message || '');
+// Notes ouvertes sur cet appareil hors ligne (pas encore connues du serveur)
+function notesLocales() {
+  return Object.entries(lireFile()).filter(([, x]) => x.locale).map(([id, x]) => noteLocale(id, x.locale));
+}
+function noteLocale(id, l) {
+  const t = (S.init?.tables || []).find(x => x.id === l.table_id);
+  return { id, table_id: l.table_id, table: t?.nom || null, libelle: l.libelle || '', couverts: l.couverts || 0, ouverte_le: l.ouverte_le, maj_le: l.ouverte_le,
+    addition_le: null, regle: 0, client: null, allergies: null, serveur: S.moi?.prenom || '', serveur_id: null, lignes: [], total: 0, locale: true };
+}
+function ouvrirNoteLocale(table_id, libelle, couverts) {
+  const id = 'hl-' + crypto.randomUUID();
+  const f = lireFile(); f[id] = { attente: [], locale: { table_id, libelle, couverts, ouverte_le: new Date().toISOString() } }; ecrireFile(f);
+  toast('Hors ligne : note ouverte sur cet appareil, elle partira au retour du réseau.');
+  return noteLocale(id, f[id].locale);
+}
+// Envoi de tout ce qui attend (au retour du réseau, à chaque actualisation, toutes les 20 s)
+let synchroEnCours = null;
+function synchroniser() {
+  if (synchroEnCours || !S.op || !S.jeton) return synchroEnCours;
+  synchroEnCours = (async () => {
+    let envoyes = 0;
+    for (const [id, x] of Object.entries(lireFile())) {
+      if (S.cmd?.id === id && S.attente.length) continue;   // note à l'écran : vider() s'en charge
+      try {
+        let cid = id;
+        if (x.locale) {   // création de la note (si la table a été ouverte ailleurs entre-temps, le serveur renvoie sa note)
+          const c = await appel('caisse_commande_ouvrir', { p_table: x.locale.table_id || null, p_libelle: x.locale.libelle || '', p_couverts: x.locale.couverts || 0 });
+          cid = c.id;
+          const f = lireFile(); const v = f[id]; delete f[id]; if (v) f[cid] = { attente: [...(f[cid]?.attente || []), ...(v.attente || [])] }; ecrireFile(f);
+          if (S.cmd?.id === id) { S.cmd = c; }
+        }
+        const lot = lireFile()[cid]?.attente || [];
+        if (lot.length) {
+          const c = await appel('caisse_ajouter', { p_commande: cid, p_lignes: lot.map(a => ({ article: a.article, quantite: a.quantite, note: a.note, suite: a.suite, place: a.place || 0,
+            options: (a.options || []).map(o => ({ groupe: o.groupe, nom: o.nom })) })) });
+          const f = lireFile(); if (f[cid]) f[cid].attente = (f[cid].attente || []).slice(lot.length); ecrireFile(f);
+          if (S.cmd?.id === cid) { S.cmd = c; S.attente = []; }
+          envoyes += lot.length;
+        }
+      } catch (e) {
+        if (erreurReseau(e)) { S.horsLigne = true; break; }
+        // Refus du serveur (note encaissée ou fermée ailleurs, article retiré…) : on prévient, la file est gardée pour être revue
+        toast(`Articles hors ligne non enregistrés : ${e.message}`, 'err'); break;
+      }
+    }
+    if (envoyes) { S.horsLigne = false; S.version++; toast(`${envoyes} article(s) tapé(s) hors ligne envoyé(s) ✓`); }
+  })().finally(() => { synchroEnCours = null; });
+  return synchroEnCours;
+}
+setInterval(() => { if (enAttenteHorsLigne() && navigator.onLine) synchroniser()?.then(() => rafraichir()); }, 20000);
+// Dernière caisse connue, pour redémarrer sans réseau (prise de commande seulement)
+function memoriser(cle, v) { try { localStorage.setItem('caisse-hl-' + cle, JSON.stringify(v)); } catch {} }
+function memoire(cle) { try { return JSON.parse(localStorage.getItem('caisse-hl-' + cle) || 'null'); } catch { return null; } }
 
 const vueChargement = () => '<div class="centre"><div class="spinner"></div></div>';
 const vueErreur = () => html`<div class="centre carte-msg"><h2>Caisse indisponible</h2><p>${S.erreur}</p><button class="btn primary" data-a="recharger">Réessayer</button></div>`;
@@ -327,7 +422,7 @@ const motOuverture = () => (S.jour?.premiere_ouverture === false ? 'Ouvrir le se
 function bandeaux() {
   return html`${S.jour && !S.jour.ouverture ? html`<div class="bandeau-ouverture"><span>☀️ La journée n'est pas encore ouverte${S.jour.peut_ouvrir ? '' : ' : demande à un responsable'}.</span>
       ${S.jour.peut_ouvrir ? brut(`<button class="btn primary" data-a="ouvrir-caisse">${motOuverture()}</button>`) : ''}</div>` : ''}
-    ${S.horsLigne ? html`<div class="bandeau-reseau">${icone('wifi')}<span>Pas de connexion. Les articles tapés restent sur cet appareil et partiront dès le retour du réseau.</span></div>` : ''}
+    ${S.horsLigne ? html`<div class="bandeau-reseau">${icone('wifi')}<span>Pas de connexion : tu peux continuer à prendre les commandes (et ouvrir des tables), elles partiront dès le retour du réseau. L'encaissement attend le réseau.${enAttenteHorsLigne() ? ` · ${enAttenteHorsLigne()} note(s) en attente` : ''}</span></div>` : ''}
     ${S.hh ? html`<div class="bandeau-hh">🍹 <span><b>${S.hh.nom}</b> jusqu'à ${S.hh.fin} : les prix réduits s'appliquent tout seuls.</span></div>` : ''}`;
 }
 
@@ -435,7 +530,7 @@ function vueSalle() {
     </aside>
     <div class="salle-zone ${serviceFerme() && !S.voirTablesFerme ? 'barree' : ''}">
       ${serviceFerme() && !S.voirTablesFerme ? brut(barriereService()) : ''}
-      ${S.horsLigne ? html`<div class="bandeau-reseau">📡 <span>Pas de connexion : les articles tapés partiront au retour du réseau.</span></div>` : ''}
+      ${S.horsLigne ? html`<div class="bandeau-reseau">📡 <span>Pas de connexion : continue à prendre les commandes (tables comprises), elles partiront au retour du réseau. Encaissement au retour du réseau.${enAttenteHorsLigne() ? ` · ${enAttenteHorsLigne()} note(s) en attente` : ''}</span></div>` : ''}
       ${brut(enteteSalle(onglets, salleId))}
       <div class="panneau-salle">${brut(liste ? listeTables(onglets, salleId, parTable) : planSalle(onglets.find(o => o.id === salleId), parTable))}</div>
     </div>
@@ -1330,7 +1425,10 @@ async function ouvrirTable(t) {
   const couverts = await choisirCouverts(t.places, `Table ${t.nom}`);
   if (couverts == null) return;
   try { afficherCommande(await appel('caisse_commande_ouvrir', { p_table: t.id, p_libelle: '', p_couverts: couverts })); }
-  catch (e) { toast(e.message, 'err'); rafraichir(); }
+  catch (e) {
+    if (erreurReseau(e)) { S.horsLigne = true; return afficherCommande(ouvrirNoteLocale(t.id, '', couverts)); }
+    toast(e.message, 'err'); rafraichir();
+  }
 }
 
 function choisirCouverts(defaut = 2, titre = 'Couverts', { sansCouverts = true } = {}) {
@@ -1347,10 +1445,11 @@ async function venteComptoir() {
   const nom = await demander('Vente sans table : nom (facultatif)', { placeholder: 'ex. Marc, à emporter', ok: 'Ouvrir' });
   if (nom == null) return;
   try { afficherCommande(await appel('caisse_commande_ouvrir', { p_table: null, p_libelle: nom || 'Comptoir', p_couverts: 0 })); }
-  catch (e) { toast(e.message, 'err'); }
+  catch (e) { if (erreurReseau(e)) { S.horsLigne = true; return afficherCommande(ouvrirNoteLocale(null, nom || 'Comptoir', 0)); } toast(e.message, 'err'); }
 }
 
 function afficherCommande(c) {
+  if (S.cmd && S.cmd.id !== c.id) garderAttente();
   S.cmd = c; S.attente = []; S.vue = 'commande'; S.ongletTel = c.lignes?.length ? 'note' : 'carte'; S.place = 0; S.placesEnPlus = 0; S.suiteForcee = null; S.rechercheArticle = ''; S.rechercheOuverte = false;
   if (!S.commandes.some(x => x.id === c.id)) S.commandes.push(c);
   reprendreAttente(c);
@@ -1436,6 +1535,15 @@ function vider() {
   clearTimeout(minuteurAttente);
   enCours = enCours.then(async () => {
     if (!S.attente.length || !S.cmd) return;
+    if (estLocale(S.cmd)) {   // note ouverte hors ligne : elle part avec synchroniser()
+      garderAttente();
+      if (!navigator.onLine) return;
+      const garde = S.attente; S.attente = [];
+      await synchroniser();
+      if (estLocale(S.cmd)) S.attente = lireFile()[S.cmd.id]?.attente || garde;   // toujours hors ligne
+      if (S.vue === 'commande') rendre();
+      return;
+    }
     const lot = S.attente; S.attente = [];
     try {
       const c = await appel('caisse_ajouter', { p_commande: S.cmd.id, p_lignes: lot.map(a => ({ article: a.article, quantite: a.quantite, note: a.note, suite: a.suite, place: a.place || 0,
@@ -1445,7 +1553,7 @@ function vider() {
       if (S.stockArt) chargerStockArticles().then(() => { if (S.vue === 'commande') rendre(); });
     } catch (e) {
       S.attente = [...lot, ...S.attente];
-      if (!navigator.onLine || /connexion/i.test(e.message)) { S.horsLigne = true; toast('Pas de connexion : les articles sont gardés et repartiront tout seuls.', 'err'); }
+      if (erreurReseau(e)) { S.horsLigne = true; garderAttente(); toast('Pas de connexion : les articles sont gardés et repartiront tout seuls.', 'err'); }
       else toast(e.message, 'err');
       throw e;
     } finally { if (S.vue === 'commande') rendre(); }
@@ -2522,6 +2630,7 @@ const prixU = l => Number(l.prix) * (1 - Number(l.remise || 0) / 100);
 const montantSel = (l, q) => (q >= l.quantite ? Number(l.montant) : arrondi(prixU(l) * q));
 
 async function encaisser(preselection = null, depart = {}) {
+  if (S.horsLigne || estLocale(S.cmd)) return toast('Pas de connexion : l\'encaissement attend le retour du réseau (la note est gardée).', 'err');
   try { await vider(); } catch { return; }
   if (!S.cmd?.lignes.length) return toast('Rien à encaisser.', 'err');
   const cmdId = S.cmd.id;
@@ -3624,7 +3733,11 @@ async function agir(a, b) {
   if (a === 'art') { if (!S.cmd || S.vue !== 'commande') { toast('Choisis d\'abord une table (ou « Sans table »).', 'err'); app.querySelector('.col-salle')?.classList.add('secoue'); setTimeout(() => app.querySelector('.col-salle')?.classList.remove('secoue'), 400); return; } ajouterArticle(id); }
   if (a === 'attente') editerAttente(Number(b.dataset.i));
   if (a === 'ligne') editerLigne(id);
-  if (a === 'retour') { try { await vider(); } catch { return; } S.cmd = null; S.vue = 'salle'; rafraichir(); }
+  if (a === 'retour') {
+    try { await vider(); } catch { if (!S.horsLigne) return; }   // hors ligne : les articles restent dans la file de cette note
+    garderAttente(); S.cmd = null; S.attente = []; S.vue = 'salle';
+    if (S.horsLigne) rendre(); else rafraichir();
+  }
   if (a === 'infos-cmd') infosCommande();
   if (a === 'plus') menuPlus();
   if (a === 'envoyer') envoyer();
@@ -3726,6 +3839,7 @@ setInterval(() => { const t = horloge(); app.querySelectorAll('[data-horloge]').
 // Réseau : bandeau quand la connexion tombe, envoi des articles gardés quand elle revient
 window.addEventListener('offline', () => { S.horsLigne = true; if (S.op) rendre(); });
 window.addEventListener('online', () => { S.horsLigne = false; if (!S.op) return; if (S.attente.length) vider().catch(() => {}); rafraichir(); });
+window.addEventListener('pagehide', garderAttente);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.op && S.vue !== 'commande') rafraichir(); });
 let minuteurResize;
 window.addEventListener('resize', () => { clearTimeout(minuteurResize); minuteurResize = setTimeout(() => {
@@ -3735,6 +3849,7 @@ window.addEventListener('resize', () => { clearTimeout(minuteurResize); minuteur
 // Verrouillage automatique après 5 minutes sans activité (iPad partagé)
 let derniereAction = Date.now();
 ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { derniereAction = Date.now(); }, { passive: true }));
-setInterval(() => { if (S.op && !estTel() && Date.now() - derniereAction > 5 * 60000 && !S.attente.length) verrouiller(); }, 30000);
+// Pas de verrouillage automatique hors ligne : le code du serveur se vérifie sur le serveur, on ne pourrait plus se reconnecter
+setInterval(() => { if (S.op && !S.horsLigne && !estTel() && Date.now() - derniereAction > 5 * 60000 && !S.attente.length) verrouiller(); }, 30000);
 
 demarrer();

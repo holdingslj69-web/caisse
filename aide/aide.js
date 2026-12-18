@@ -152,6 +152,23 @@ document.addEventListener('click', e => {
 });
 
 // ---------------------------------------------------------------- Signaler (enregistrement + e-mail ; la notification part toujours de la base)
+// Signalements faits sans réseau (au plus 20, gardés sur l'appareil jusqu'à leur envoi)
+const CLE_FILE_SIG = 'aide-signalements-en-attente';
+function fileSignalements() { try { return JSON.parse(localStorage.getItem(CLE_FILE_SIG) || '[]'); } catch { return []; } }
+function garderFile(f) { try { if (f.length) localStorage.setItem(CLE_FILE_SIG, JSON.stringify(f.slice(-20))); else localStorage.removeItem(CLE_FILE_SIG); } catch {} }
+async function envoyerFileSignalements() {
+  const f = fileSignalements(); if (!f.length || !moi || !navigator.onLine) return;
+  const { data: u } = await sb.auth.getUser().catch(() => ({ data: null }));
+  if (!u?.user) return;
+  while (f.length) {
+    const { data, error } = await sb.from('aide_signalements').insert({ ...f[0], cree_par: u.user.id }).select().single();
+    if (error) break;
+    if (moi.envoi_email && moi.email_admin) { const etat = await envoyerEmail(moi.email_admin, data); await sb.from('aide_signalements').update({ email: etat }).eq('id', data.id); }
+    f.shift(); garderFile(f);
+  }
+}
+addEventListener('online', () => envoyerFileSignalements().catch(() => {}));
+
 async function signaler(s, zone) {
   if (!moi) { zone.innerHTML = '<p class="small">Connecte-toi pour prévenir l\'administrateur.</p>'; return; }
   zone.innerHTML = '<p class="small muted">⏳ Je préviens l\'administrateur…</p>';
@@ -164,7 +181,14 @@ async function signaler(s, zone) {
     const { data, error } = await sb.from('aide_signalements').insert({ ...ligne, cree_par: u.user.id }).select().single();
     if (error) throw new Error(/aide_signalements/.test(error.message) ? 'Mise à jour de la base à faire (supabase/aide_v1.sql).' : traduire(error.message));
     sig = data;
-  } catch (ex) { zone.innerHTML = `<p class="erreur">Le problème n'a pas pu être enregistré : ${esc(ex.message)}</p>`; return; }
+  } catch (ex) {
+    if (!navigator.onLine || /fetch|network|connexion/i.test(ex.message)) {   // sans réseau : gardé sur l'appareil, envoyé au retour du réseau
+      const f = fileSignalements(); f.push(ligne); garderFile(f);
+      zone.innerHTML = '<p class="signal-ok">📡 Pas de connexion : le problème est gardé sur cet appareil et sera transmis tout seul au retour du réseau.</p>';
+      return;
+    }
+    zone.innerHTML = `<p class="erreur">Le problème n'a pas pu être enregistré : ${esc(ex.message)}</p>`; return;
+  }
   let etat = 'non';
   if (moi.envoi_email && moi.email_admin) {
     etat = await envoyerEmail(moi.email_admin, sig);
@@ -254,9 +278,13 @@ async function demarrer() {
   moi = null;
   try {
     const s = (await sb.auth.getSession()).data.session;
-    if (s) moi = await rpc('aide_moi');
-  } catch { moi = null; }
+    if (s) { moi = await rpc('aide_moi'); try { sessionStorage.setItem('aide-moi', JSON.stringify(moi)); } catch {} }
+  } catch (e) {   // sans réseau : on garde qui est connecté (pour pouvoir signaler, envoyé au retour du réseau)
+    moi = null;
+    if (!navigator.onLine || /fetch|network|connexion/i.test(e?.message || '')) { try { moi = JSON.parse(sessionStorage.getItem('aide-moi') || 'null'); } catch {} }
+  }
   rendreQui(); rendreSignaler();
+  envoyerFileSignalements().catch(() => {});
 }
 
 rendreGuide();

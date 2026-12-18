@@ -31,8 +31,13 @@ async function demarrer() {
   enregistrerSW();
   document.body.classList.toggle('sombre', K.sombre);
   if (!K.jeton) return rendreAppairage();
-  try { K.postes = await rpc('caisse_postes', { p_token: K.jeton }); }
-  catch (e) { if (e.code === 'appareil') return oublier(); return rendreErreur(e.message); }
+  try { K.postes = await rpc('caisse_postes', { p_token: K.jeton }); memo('postes', K.postes); }
+  catch (e) {
+    if (e.code === 'appareil') return oublier();
+    // Sans réseau : derniers postes et derniers bons connus sur cet écran
+    if (!memo('postes')) return rendreErreur(e.message);
+    K.postes = memo('postes'); K.bons = memo('bons') || []; K.bons.forEach(b => K.connu.add(b.id)); K.premier = false; K.hors = true;
+  }
   if (K.choix) K.choix = K.choix.filter(c => K.postes.some(p => p.code === c));
   if (K.choix && !K.choix.length) K.choix = null;
   await charger();
@@ -46,6 +51,7 @@ function oublier() {
 
 async function charger() {
   try {
+    if (memo('file')?.length) await viderFile();
     const [bons, servis] = await Promise.all([
       rpc('caisse_cuisine_bons', { p_token: K.jeton, p_postes: K.choix, p_servis: false }),
       K.onglet === 'servis' ? rpc('caisse_cuisine_bons', { p_token: K.jeton, p_postes: K.choix, p_servis: true }) : Promise.resolve(K.servis),
@@ -54,7 +60,7 @@ async function charger() {
     nouveaux.forEach(b => K.connu.add(b.id));
     if (!K.premier && nouveaux.length) sonner(nouveaux.some(b => b.type === 'annulation'));
     K.premier = false;
-    K.bons = bons; K.servis = servis; K.hors = false;
+    K.bons = bons; K.servis = servis; K.hors = false; memo('bons', bons);
   } catch (e) {
     if (e.code === 'appareil') return oublier();
     K.hors = true;
@@ -123,7 +129,7 @@ function rendre() {
       <strong class="kds-heure">${hhmm(new Date())}</strong>
     </div>
   </header>
-  ${K.hors ? brut('<div class="kds-hors">Connexion perdue : les nouveaux bons s\'afficheront dès le retour du réseau.</div>') : ''}
+  ${K.hors ? brut('<div class="kds-hors">Connexion perdue : les bons déjà reçus restent affichés, « Servi » est gardé et les nouveaux bons arriveront dès le retour du réseau.</div>') : ''}
   <main class="kds-grille">
     ${liste.length ? liste.map(carteBon) : brut(`<p class="kds-vide">${K.onglet === 'servis' ? 'Aucun bon servi récemment.' : 'Aucun bon en attente. Bon service !'}</p>`)}
   </main>
@@ -161,8 +167,26 @@ function carteBon(b) {
   </article>`;
 }
 
+// ------------------------------------------------------------------ Hors ligne
+// Derniers bons gardés sur l'écran ; un « Servi » touché sans réseau est envoyé au retour du réseau.
+function memo(cle, v) {
+  try { if (v === undefined) return JSON.parse(localStorage.getItem('cuisine-hl-' + cle) || 'null'); localStorage.setItem('cuisine-hl-' + cle, JSON.stringify(v)); } catch { return null; }
+}
+async function viderFile() {
+  const file = memo('file') || [];
+  while (file.length) {
+    try { await rpc('caisse_cuisine_statut', { p_token: K.jeton, p_bon: file[0].id, p_statut: file[0].statut }); }
+    catch (e) { if (!navigator.onLine || /fetch|connexion|network/i.test(e.message)) break; }   // refus du serveur (bon déjà servi…) : on passe
+    file.shift(); memo('file', file);
+  }
+}
+
 // ------------------------------------------------------------------ Actions
 async function changerStatut(id, statut) {
+  if (K.hors && statut === 'servi') {
+    memo('file', [...(memo('file') || []), { id, statut }]);
+    K.bons = K.bons.filter(x => x.id !== id); memo('bons', K.bons); toast('Servi ✓ (envoyé au retour du réseau)'); return rendre();
+  }
   try {
     const b = await rpc('caisse_cuisine_statut', { p_token: K.jeton, p_bon: id, p_statut: statut });
     if (statut === 'servi') { K.bons = K.bons.filter(x => x.id !== id); toast('Servi ✓'); }
