@@ -445,3 +445,6 @@
 .pt-attente.longue { background: #fbd3d0; border-color: #ee9e98; color: #8f2a22; }
 .pt-pret { background: #d6f0df; border-color: var(--e-pret); color: var(--e-pret-t); animation: pret-pulse 2.4s ease-in-out infinite; }
 .lt-info .pt-etat { margin-right: .5rem; vertical-align: middle; }
+/* Les suites gardent toute leur hauteur même quand la note dépasse l'écran (sinon les noms étaient coupés) */
+.lignes2 { grid-auto-rows: max-content; }
+.lignes2 > .carte-suite { min-height: max-content; }
