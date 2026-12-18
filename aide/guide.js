@@ -335,7 +335,7 @@ export const FICHES = [
 
   // ------------------------------------------------------------------ Site internet et boutique
   { id: 'caisse-envoyer-reclamer', appli: 'caisse', titre: 'Envoyer et réclamer en cuisine (gros bouton en bas à droite)', mots: 'envoyer reclamer cuisine bon suite bouton carte categorie defiler',
-    etapes: ['Tape les articles : le gros bouton vert « Envoyer » apparaît en bas à droite de la carte, avec le nombre d\'articles à envoyer.', 'Une fois tout envoyé, le même bouton devient orange « Réclamer la suite » quand une suite attend (2, 3…).', 'La carte se déroule en entier : toucher une catégorie à droite y va directement, et on continue à faire défiler vers la suivante.'],
+    etapes: ['Tape les articles : le gros bouton vert « Envoyer » apparaît en bas à droite de la carte, avec le nombre d\'articles à envoyer.', 'Une fois envoyé, le même bouton devient orange « Réclamer la suite 1 », puis « Réclamer la suite 2 », et ainsi de suite. Seul le Direct part tout de suite en préparation.', 'La carte se déroule en entier : toucher une catégorie à droite y va directement, et on continue à faire défiler vers la suivante.'],
     astuce: 'Gris « Tout est parti » : il n\'y a rien à envoyer ni à réclamer.' },
   { id: 'caisse-fermeture-notes', appli: 'caisse', titre: 'Fermer la caisse avec des notes ouvertes', mots: 'fermeture cloture z fin de service fin de journee note ouverte table ouverte',
     etapes: ['La caisse ne se ferme pas tant qu\'une note avec des articles est ouverte (ni fin de service, ni fin de journée).', 'La fermeture affiche la liste des notes encore ouvertes : encaisse-les ou transfère-les, puis relance la fermeture.'],

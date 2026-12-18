@@ -25,6 +25,14 @@ begin
     msg := null;
   exception when others then msg := sqlerrm; end;
   perform pg_temp.verifier(msg like 'TABLES:%', 'garde-fou dans la base, même sans passer par l''écran');
+  -- Suites : le direct part tout de suite, la suite 1 attend d'être réclamée
+  perform caisse_ajouter('jeton-v28', 'op-v28', (c->>'id')::uuid, '[{"article":"a8000000-0000-0000-0000-0000000000a1","quantite":1,"suite":1}]'::jsonb);
+  perform caisse_envoyer('jeton-v28', 'op-v28', (c->>'id')::uuid);
+  perform pg_temp.verifier((select count(*) from caisse_lignes where commande_id = (c->>'id')::uuid and suite = 1 and envoye_le is not null and reclame_le is null) = 1,
+    'suite 1 envoyée mais en attente de réclamation');
+  perform pg_temp.verifier((select count(*) from caisse_lignes where commande_id = (c->>'id')::uuid and suite = 0 and reclame_le is not null) >= 1, 'direct : part tout de suite en préparation');
+  perform caisse_reclamer('jeton-v28', 'op-v28', (c->>'id')::uuid, 1);
+  perform pg_temp.verifier((select count(*) from caisse_lignes where commande_id = (c->>'id')::uuid and suite = 1 and reclame_le is null) = 0, 'Réclamer la suite 1');
 end $$;
 rollback;
 select 'CLÔTURE ET NOTES OUVERTES : TOUS LES TESTS OK' as resultat;

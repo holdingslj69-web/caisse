@@ -272,7 +272,16 @@ function rendre() {
   app.dataset.mob = S.mob; app.dataset.ecran = tel ? 'tel' : 'tablette';
   if (focus && (focus === 'recherche-table' || focus === 'recherche-article')) { const el = document.getElementById(focus); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
   if (S.vue === 'salle' || S.vue === 'commande') { ajusterPlan(); filtrerTables(); }
+  majBoutonEnvoi();
   garderAttente();
+}
+// La carte (#produits) n'est pas redessinée quand on ajoute un article (pour garder le défilement) : le bouton Envoyer/Réclamer, lui, l'est toujours
+function majBoutonEnvoi() {
+  const z = app.querySelector('#produits .envoi-zone'); if (!z || !S.cmd) return;
+  const c = S.cmd;
+  const nonEnvoyes = c.lignes.some(l => !l.envoye && l.destination !== 'aucune') || S.attente.some(a => a.destination !== 'aucune');
+  const neuf = boutonEnvoi(c, nonEnvoyes, suiteAReclamer(c));
+  if (z.outerHTML !== neuf) z.outerHTML = neuf;
 }
 
 // ------------------------------------------------------------------ Hors ligne
@@ -824,7 +833,7 @@ function boutonEnvoi(c, nonEnvoyes, aReclamer) {
   return html`<div class="envoi-zone">${b}</div>`;
 }
 function suiteAReclamer(c = S.cmd) {
-  const s = (c?.lignes || []).filter(l => l.envoye && !l.reclame && Number(l.suite) > 1).map(l => Number(l.suite));
+  const s = (c?.lignes || []).filter(l => l.envoye && !l.reclame && Number(l.suite) >= 1).map(l => Number(l.suite));   // suite 1, puis 2, 3…
   return s.length ? Math.min(...s) : null;
 }
 

@@ -22,3 +22,26 @@ create trigger caisse_fermeture_notes_ouvertes before insert on public.caisse_fe
 revoke all on function public.caisse_fermeture_notes_ouvertes() from public, anon, authenticated;
 
 select 'Caisse v31 installée : pas de fermeture avec une note ouverte' as resultat;
+
+-- ---------------------------------------------------------------------
+-- Suites : seul l'envoi « Direct » (suite 0) part tout de suite en préparation.
+-- La suite 1 attend d'être réclamée, comme les suivantes (bouton « Réclamer la suite 1 », puis 2, 3…).
+-- (Avant : la suite 1 partait en même temps que le direct.)
+-- ---------------------------------------------------------------------
+create or replace function public.caisse_envoyer(p_token text, p_op text, p_commande uuid) returns json
+language plpgsql security definer set search_path = public, extensions as $$
+declare x record; c caisse_commandes; ids uuid[]; maintenant timestamptz := now();
+begin
+  select * into x from caisse_ctx(p_token, p_op);
+  select * into c from caisse_commandes where id = p_commande and owner_id = x.owner and statut = 'ouverte';
+  if c.id is null then raise exception 'Commande introuvable ou déjà réglée.'; end if;
+  select array_agg(id) into ids from caisse_lignes where commande_id = c.id and statut = 'active' and envoye_le is null;
+  update caisse_lignes set envoye_le = maintenant,
+    reclame_le = case when suite = 0 then maintenant else reclame_le end   -- direct : tout de suite ; suites 1, 2… : à réclamer
+  where id = any(coalesce(ids, '{}'));
+  update caisse_commandes set maj_le = now() where id = c.id;
+  return json_build_object('bons', caisse_bons(coalesce(ids, '{}')), 'table', coalesce((select nom from caisse_tables where id = c.table_id), c.libelle),
+    'couverts', c.couverts, 'serveur', x.employe_nom, 'heure', maintenant, 'commande', caisse_commande_json(c.id));
+end $$;
+
+select 'Caisse v31 : suites à réclamer dès la suite 1' as resultat;
