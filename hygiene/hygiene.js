@@ -547,6 +547,37 @@ function vueNC(el) {
 }
 
 // ====================================================================== Registre (contrôle sanitaire)
+// Dossier de contrôle sanitaire en PDF (hygiene/registre-pdf.js) : période au choix, page de garde, sections, numéros de page, empreinte
+function dossierPdf(depuis) {
+  const m = modale(`<h2>📄 Dossier de contrôle sanitaire</h2>
+    <p class="muted">Tout le registre d'une période, en PDF, prêt à remettre aux services vétérinaires (DDPP) ou à garder.</p>
+    <form id="f-pdf"><div class="ligne2"><label>Du<input type="date" name="du" value="${depuis}" max="${aujourdhui()}" required></label>
+      <label>Au<input type="date" name="au" value="${aujourdhui()}" max="${aujourdhui()}" required></label></div>
+      <p class="erreur" id="err-pdf" role="alert"></p>
+      <div class="actions"><button type="button" class="btn" data-fermer>Annuler</button><button class="btn primary">Créer le PDF</button></div></form>`);
+  m.querySelector('form').onsubmit = async e => {
+    e.preventDefault();
+    const f = e.target, err = m.querySelector('#err-pdf'), bt = f.querySelector('.primary');
+    if (f.du.value > f.au.value) { err.textContent = 'La date de début doit être avant la date de fin.'; return; }
+    err.textContent = ''; bt.disabled = true; bt.textContent = '⏳ Création…';
+    try {
+      const { creerDossierControle } = await import('./registre-pdf.js');
+      let infos = {};
+      try {
+        const i = await rpc('caisse_infos_legales');
+        if (i) infos = { nom: i.enseigne || i.raison_sociale, adresse: i.adresse, siret: i.siret, telephone: i.telephone };
+      } catch { /* base sans informations légales : nom affiché dans l'appli */ }
+      const r = await creerDossierControle({ sb, du: f.du.value, au: f.au.value, etab: $('#etab').textContent, infos, auteur: moi?.nom || '' });
+      const fichier = new File([r.blob], r.nom, { type: 'application/pdf' });
+      const url = URL.createObjectURL(r.blob);
+      m.innerHTML = `<h2>✓ Dossier prêt</h2><p>${r.pages} page${r.pages > 1 ? 's' : ''} · du ${dateFr(f.du.value)} au ${dateFr(f.au.value)}</p>
+        <p class="small muted">Empreinte des données : <code style="word-break:break-all">${r.empreinte}</code></p>
+        <div class="actions"><a class="btn" href="${url}" target="_blank" rel="noopener">Ouvrir</a><a class="btn" href="${url}" download="${esc(r.nom)}">Télécharger</a>
+        ${navigator.canShare?.({ files: [fichier] }) ? '<button class="btn primary" data-partager>Partager / envoyer</button>' : ''}<button class="btn" data-fermer>Fermer</button></div>`;
+      m.querySelector('[data-partager]')?.addEventListener('click', () => navigator.share({ files: [fichier], title: r.nom }).catch(() => {}));
+    } catch (ex) { err.textContent = 'Le PDF n\'a pas pu être créé : ' + (ex.message || ex); bt.disabled = false; bt.textContent = 'Créer le PDF'; }
+  };
+}
 function vueRegistre(el) {
   const depuis = ajoutJours(aujourdhui(), -periodeRegistre);
   const R = D.releves.filter(r => jourParis(r.cree_le) >= depuis);
@@ -556,7 +587,7 @@ function vueRegistre(el) {
   const C = D.nc.filter(n => jourParis(n.cree_le) >= depuis);
   const ligne = cells => `<tr>${cells.map(c => `<td>${c}</td>`).join('')}</tr>`;
   el.innerHTML = `
-    <div class="titre-ligne pas-imprime"><h2>Registre</h2><button class="btn primary" id="imprimer-registre">Imprimer</button></div>
+    <div class="titre-ligne pas-imprime"><h2>Registre</h2><div class="actions"><button class="btn primary" id="dossier-pdf">📄 Dossier PDF</button><button class="btn" id="imprimer-registre">Imprimer</button></div></div>
     <p class="muted pas-imprime">Mode contrôle sanitaire : tout le registre en lecture seule, prêt à montrer ou à imprimer.</p>
     <div class="puces pas-imprime">${[[7, '7 jours'], [30, '30 jours'], [90, '90 jours']].map(([k, l]) => `<button class="puce ${periodeRegistre === k ? 'actif' : ''}" data-periode="${k}">${l}</button>`).join('')}</div>
     <div id="registre">
@@ -591,6 +622,7 @@ function vueRegistre(el) {
       <p class="small muted">Le plan de maîtrise sanitaire (PMS) de l'établissement est un document à part, à faire rédiger ou relire par un professionnel de l'hygiène. Ce registre en est une partie (enregistrements).</p>
     </div>`;
   $$('[data-periode]', el).forEach(b => b.onclick = () => { periodeRegistre = Number(b.dataset.periode); allerA('registre'); });
+  $('#dossier-pdf').onclick = () => dossierPdf(depuis);
   $('#imprimer-registre').onclick = () => { $('#print').innerHTML = `<div class="registre-papier">${$('#registre').innerHTML}</div>`; setTimeout(() => window.print(), 50); };
 }
 

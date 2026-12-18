@@ -334,6 +334,9 @@ export const FICHES = [
       'Le total par salarié est dans l\'espace gérant › Pourboires (export pour la paie).'] },
 
   // ------------------------------------------------------------------ Site internet et boutique
+  { id: 'hygiene-dossier-pdf', appli: 'hygiene', titre: 'Dossier PDF pour le contrôle sanitaire', mots: 'pdf dossier controle sanitaire ddpp inspecteur veterinaire registre export haccp imprimer',
+    etapes: ['Hygiène › Registre › « 📄 Dossier PDF ».', 'Choisis la période (du… au…), puis « Créer le PDF ».', 'Ouvre, télécharge ou envoie le fichier : page de garde avec la synthèse et les frigos, puis températures, nettoyage, réceptions, étiquettes, cuisson, non-conformités, avec les numéros de page.'],
+    astuce: 'L\'empreinte en page de garde prouve que les données n\'ont pas bougé : la même période réexportée plus tard donne la même empreinte.' },
   { id: 'accueil-pastilles', appli: 'accueil', titre: 'Pastilles rouges et « Pour toi » sur l\'accueil', mots: 'pastille badge rouge notification accueil pour toi ordre role a faire',
     etapes: ['En haut de l\'accueil, « Pour toi » montre d\'abord les applis de ton poste (cuisine, salle, responsable, gérant).', 'Une pastille rouge = des choses à faire : frigos pas encore relevés et non-conformités (Hygiène), demandes des salariés (Schedule), réservations du site et commandes de la boutique (Mon site), commandes à remettre (Caisse), problèmes signalés (Espace gérant).', 'Une carte grisée « accès à demander » : le gérant peut l\'ouvrir dans Espace gérant › Accès équipe.'],
     astuce: 'Les pastilles se mettent à jour à chaque ouverture de l\'accueil ou du menu.' },

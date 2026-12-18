@@ -1,0 +1,2 @@
+jsPDF 4.2.1 (MIT, https://github.com/parallax/jsPDF) et jsPDF-AutoTable 5.0.9 (MIT, https://github.com/simonbengtsson/jsPDF-AutoTable)
+Copiés tels quels depuis npm (npm audit : 0 vulnérabilité au 18/12/2026). Chargés seulement à la demande (dossier PDF du registre d'hygiène).
