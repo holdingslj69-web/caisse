@@ -334,6 +334,9 @@ export const FICHES = [
       'Le total par salarié est dans l\'espace gérant › Pourboires (export pour la paie).'] },
 
   // ------------------------------------------------------------------ Site internet et boutique
+  { id: 'accueil-pastilles', appli: 'accueil', titre: 'Pastilles rouges et « Pour toi » sur l\'accueil', mots: 'pastille badge rouge notification accueil pour toi ordre role a faire',
+    etapes: ['En haut de l\'accueil, « Pour toi » montre d\'abord les applis de ton poste (cuisine, salle, responsable, gérant).', 'Une pastille rouge = des choses à faire : frigos pas encore relevés et non-conformités (Hygiène), demandes des salariés (Schedule), réservations du site et commandes de la boutique (Mon site), commandes à remettre (Caisse), problèmes signalés (Espace gérant).', 'Une carte grisée « accès à demander » : le gérant peut l\'ouvrir dans Espace gérant › Accès équipe.'],
+    astuce: 'Les pastilles se mettent à jour à chaque ouverture de l\'accueil ou du menu.' },
   { id: 'hors-ligne', appli: 'caisse', titre: 'Coupure d\'internet pendant le service', mots: 'hors ligne coupure internet wifi reseau panne connexion commandes',
     etapes: ['Un bandeau rouge « Pas de connexion » apparaît : continue à prendre les commandes, à passer d\'une table à l\'autre et même à ouvrir une table libre.', 'Tout est gardé sur l\'appareil, même si tu le redémarres, et part tout seul au retour du réseau (puis appuie sur « Envoyer » pour la cuisine).', 'L\'encaissement attend le retour du réseau : les tickets sont chaînés et scellés par le serveur, jamais sur l\'appareil.', 'Écran cuisine : les bons déjà reçus restent affichés et « Servi » est gardé jusqu\'au retour du réseau.'],
     astuce: 'Pendant la coupure, la caisse ne se reverrouille pas toute seule (ton code ne pourrait pas être vérifié).' },

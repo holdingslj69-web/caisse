@@ -53,5 +53,6 @@ test "${PIPESTATUS[0]}" -eq 0
 psql -X -v ON_ERROR_STOP=1 -d "$BASE" -f "$ICI/38_applis.sql" 2>&1 | sed -n 's/^.*NOTICE:  //p; /ÉCHEC\|ERROR\|TOUS LES TESTS/p'
 test "${PIPESTATUS[0]}" -eq 0
 (cd "$RACINE" && psql -X -v ON_ERROR_STOP=1 -d "$BASE" -f "$ICI/39_acces.sql" 2>&1) | sed -n 's/^.*NOTICE:  //p; /ÉCHEC\|ERROR\|TOUS LES TESTS/p'
+(cd "$RACINE" && psql -X -v ON_ERROR_STOP=1 -d "$BASE" -f "$ICI/40_accueil.sql" 2>&1) | sed -n 's/^.*NOTICE:  //p; /ÉCHEC\|ERROR\|TOUS LES TESTS/p'
 test "${PIPESTATUS[0]}" -eq 0
 [ -n "${GARDER:-}" ] || dropdb "$BASE"

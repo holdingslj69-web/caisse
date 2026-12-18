@@ -238,3 +238,10 @@ main.salle { flex: 1; min-height: 0; display: grid !important; grid-template-col
 .fp-badges span { background: var(--f-papier, #ece4d6); border-radius: 99px; padding: .2rem .6rem; font-size: .88rem; font-weight: 600; }
 .fp-equipe { background: var(--f-papier, #ece4d6); border-left: 4px solid var(--f-or, #c8a45c); border-radius: 10px; padding: .5rem .7rem; margin-top: .8rem; }
 .fp-equipe p { margin: .2rem 0 0; white-space: pre-wrap; }
+
+/* Cibles tactiles d'au moins 44 px (mains pressées pendant le service) */
+.barre-salles .bascule-mode button, .barre-salles .onglets-salles .onglet { min-height: 44px; }
+.barre-salles .recherche input { min-height: 40px; }
+.barre-salles .recherche { min-height: 44px; display: flex; align-items: center; }
+.mp-tete .brand.cliquable { min-height: 44px; }
+.sc-btn { min-height: 44px; }
