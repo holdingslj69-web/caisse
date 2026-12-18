@@ -334,6 +334,9 @@ export const FICHES = [
       'Le total par salarié est dans l\'espace gérant › Pourboires (export pour la paie).'] },
 
   // ------------------------------------------------------------------ Site internet et boutique
+  { id: 'gestion-acces-postes', appli: 'gestion', titre: 'Qui a accès à quoi (selon le poste)', mots: 'acces droits role poste cuisine salle serveur cuisinier responsable documents verbatim site tableau',
+    etapes: ['Espace gérant › 🔑 Accès équipe : une ligne par salarié, une case par appli.', 'Par défaut : la cuisine a Hygiène, la salle a aussi la Caisse, les responsables ont la gestion, Brigade, Documents, Verbatim et le tableau de bord, les administrateurs ont Mon site.', 'Coche ou décoche pour faire une exception : c\'est immédiat, et la base refuse l\'appli même par un lien direct.'],
+    astuce: 'Un cuisinier qui doit aussi encaisser : coche sa case « Caisse ».' },
   { id: 'gestion-applis-affichees', appli: 'gestion', titre: 'Masquer les applis que je n\'utilise pas', mots: 'masquer cacher applis accueil menu epurer afficher modules',
     etapes: ['Espace gérant › onglet 🧩 Applis affichées.', 'Décoche les applis dont tu ne te sers pas : elles disparaissent de l\'accueil et du menu du logo, sur tous les appareils.', 'Elles restent accessibles : « Applis masquées » en bas du menu, ou « Afficher les applis masquées » sur l\'accueil.'],
     astuce: 'Masquer une appli ne retire aucun accès à l\'équipe : les accès se règlent dans l\'onglet Accès équipe.' },

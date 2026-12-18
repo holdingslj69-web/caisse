@@ -1442,7 +1442,7 @@ async function vueProblemes() {
 
 // ------------------------------------------------------------------ Accès de l'équipe aux applis (cases à cocher)
 const APPLIS_ACCES = [
-  ['caisse', 'Caisse', 'Prise de commande et encaissement (avec son code)'],
+  ['caisse', 'Caisse', 'Prise de commande et encaissement (avec son code) — salle par défaut, pas la cuisine'],
   ['gestion', 'Espace gérant', 'Carte, ventes, réglages de la caisse (responsables seulement)'],
   ['brigade', 'Brigade', 'Factures, prix, inventaire'],
   ['carte', 'La Carte', 'Carte des clients, QR code'],
@@ -1450,6 +1450,10 @@ const APPLIS_ACCES = [
   ['hygiene', 'Hygiène', 'Températures, nettoyage, traçabilité (toute l\'équipe par défaut)'],
   ['aide_ia', 'Assistant', 'Assistant du mode d\'emploi'],
   ['problemes', 'Problèmes', 'Voir et régler les problèmes signalés'],
+  ['documents', 'Documents', 'Factures et documents (GED)'],
+  ['verbatim', 'Verbatim', 'Comptes rendus de réunion (chacun ne voit que les siens)'],
+  ['tableau', 'Tableau de bord', 'Chiffres du jour et de l\'équipe'],
+  ['site', 'Mon site', 'Site internet, réservations en ligne, boutique (administrateurs par défaut)'],
 ];
 const NIV = { admin: 'Administrateur', manager: 'Manager', employe: 'Salarié', employee: 'Salarié' };
 // Applis affichées : cases à cocher pour épurer l'accueil et le menu du logo (supabase/applis_v1.sql).
@@ -1494,6 +1498,8 @@ async function vueAcces() {
             aria-label="${esc(e.prenom)} : ${esc(APPLIS_ACCES.find(x => x[0] === k)[1])}" title="${bloque ? (e.id === d.moi ? 'Tes propres accès se changent par le gérant' : 'Réservé aux responsables : change le niveau dans Schedule') : ''}"></label></td>`; }).join('')}</tr>`).join('') || `<tr><td colspan="${APPLIS_ACCES.length + 1}" class="muted">Aucun salarié actif dans Schedule.</td></tr>`}
     </tbody></table></div>
     <ul class="small muted legende-acces">
+      <li>Réglage normal selon le poste : la cuisine a Hygiène (l'écran cuisine est un appareil appairé), la salle a aussi la Caisse ; les responsables ont la gestion, Brigade, Documents, Verbatim et le tableau de bord.</li>
+      <li>Ces cases sont vérifiées par la base elle-même : une appli décochée refuse de s'ouvrir et ses données restent inaccessibles, même par un lien direct.</li>
       <li>Schedule (planning) et la pointeuse restent ouverts à toute l'équipe : chacun n'y voit que ce qui le concerne.</li>
       <li>Toi, le gérant, tu as toujours accès à tout. Un administrateur ne peut pas changer ses propres accès.</li>
       <li>Caisse décochée : son code est refusé sur la caisse. Photos de Ma Com' pour un salarié : Ma Com' › Réglages › « Qui peut déposer des photos ».</li>

@@ -26,7 +26,7 @@ create or replace function net.http_post(url text, body jsonb default '{}'::json
 -- Schedule : équipe et rôles
 create table if not exists public.employees (id uuid primary key default gen_random_uuid(), owner_id uuid references auth.users(id), user_id uuid,
   first_name text not null default 'Prénom', last_name text not null default 'Nom', access_level text default 'employee', active boolean default true,
-  color text, pin_hash text, pin_tries int default 0, pin_bloque_jusqu timestamptz, created_at timestamptz default now());
+  color text, role text not null default 'salle', pin_hash text, pin_tries int default 0, pin_bloque_jusqu timestamptz, created_at timestamptz default now());
 create or replace function public.mon_etablissement() returns uuid language sql stable as $$ select nullif(current_setting('test.owner', true), '')::uuid $$;
 create or replace function public.peut_gerer() returns boolean language sql stable as $$ select current_setting('test.owner', true) is not null $$;
 create or replace function public.est_admin() returns boolean language sql stable as $$ select current_setting('test.owner', true) is not null and coalesce(current_setting('test.admin', true), '') <> 'non' $$;

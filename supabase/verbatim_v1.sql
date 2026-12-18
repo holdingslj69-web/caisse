@@ -29,8 +29,8 @@ revoke all on public.verbatim_reunions from anon, authenticated;
 grant select, insert, update, delete on public.verbatim_reunions to authenticated;
 drop policy if exists verbatim_mes_reunions on public.verbatim_reunions;
 create policy verbatim_mes_reunions on public.verbatim_reunions for all to authenticated
-  using (user_id = auth.uid() and owner_id = public.mon_etablissement() and public.peut_gerer())
-  with check (user_id = auth.uid() and owner_id = public.mon_etablissement() and public.peut_gerer());
+  using (user_id = auth.uid() and owner_id = public.mon_etablissement() and public.acces_appli('verbatim'))
+  with check (user_id = auth.uid() and owner_id = public.mon_etablissement() and public.acces_appli('verbatim'));
 
 create or replace function public.verbatim_maj() returns trigger language plpgsql as $$
 begin
@@ -46,7 +46,7 @@ create or replace function public.verbatim_moi() returns json
 language plpgsql security definer set search_path = public as $$
 declare o uuid := public.mon_etablissement(); n int;
 begin
-  if o is null or auth.uid() is null or not public.peut_gerer() then raise exception 'Verbatim est réservé au gérant et aux responsables.'; end if;
+  if o is null or auth.uid() is null or not public.acces_appli('verbatim') then raise exception 'Verbatim est réservé au gérant et aux responsables.'; end if;
   delete from verbatim_reunions where owner_id = o and modele = 'entretien' and cree_le < now() - interval '2 years';
   select count(*) into n from verbatim_reunions where user_id = auth.uid() and owner_id = o;
   return json_build_object('owner', o, 'reunions', n);
@@ -67,7 +67,7 @@ create or replace function public.verbatim_destinataires() returns json
 language plpgsql stable security definer set search_path = public as $$
 declare o uuid := public.mon_etablissement();
 begin
-  if o is null or not public.peut_gerer() then raise exception 'Réservé au gérant et aux responsables.'; end if;
+  if o is null or not public.acces_appli('verbatim') then raise exception 'Réservé au gérant et aux responsables.'; end if;
   return json_build_object(
     'salaries', coalesce((select json_agg(json_build_object('id', e.id, 'nom', trim(e.first_name || ' ' || coalesce(e.last_name, '')), 'poste', coalesce(nullif(e.poste, ''), e.role), 'email', e.email) order by e.first_name)
       from employees e where e.owner_id = o and e.active), '[]'::json),
@@ -79,7 +79,7 @@ create or replace function public.verbatim_email_salarie(p_employe uuid, p_email
 language plpgsql security definer set search_path = public as $$
 declare o uuid := public.mon_etablissement(); e text := nullif(lower(trim(coalesce(p_email, ''))), '');
 begin
-  if o is null or not public.peut_gerer() then raise exception 'Réservé au gérant et aux responsables.'; end if;
+  if o is null or not public.acces_appli('verbatim') then raise exception 'Réservé au gérant et aux responsables.'; end if;
   if e is not null and e !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then raise exception 'Adresse e-mail invalide.'; end if;
   update employees set email = e where id = p_employe and owner_id = o;
   if not found then raise exception 'Salarié introuvable.'; end if;

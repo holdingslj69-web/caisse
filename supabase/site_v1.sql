@@ -23,7 +23,7 @@ revoke all on public.site_reglages from anon, authenticated;
 grant select on public.site_reglages to authenticated;
 drop policy if exists site_reglages_lecture on public.site_reglages;
 create policy site_reglages_lecture on public.site_reglages for select to authenticated
-  using (owner_id = public.mon_etablissement() and public.est_admin());
+  using (owner_id = public.mon_etablissement() and public.acces_appli('site'));
 
 -- Demandes venant du site : statut « demande » (à confirmer) et « refusee »
 alter table public.caisse_reservations drop constraint if exists caisse_reservations_statut_check;
@@ -59,7 +59,7 @@ create or replace function public.site_moi() returns json
 language plpgsql security definer set search_path = public as $$
 declare o uuid := public.mon_etablissement(); g site_reglages; base text; n int := 0;
 begin
-  if o is null or not public.est_admin() then raise exception 'Espace réservé au gérant.'; end if;
+  if o is null or not public.acces_appli('site') then raise exception 'Espace réservé au gérant.'; end if;
   perform public.site_menage();
   select * into g from site_reglages where owner_id = o;
   if not found then
@@ -76,7 +76,7 @@ create or replace function public.site_enregistrer(p_brouillon jsonb) returns ti
 language plpgsql security definer set search_path = public as $$
 declare o uuid := public.mon_etablissement(); t timestamptz;
 begin
-  if o is null or not public.est_admin() then raise exception 'Espace réservé au gérant.'; end if;
+  if o is null or not public.acces_appli('site') then raise exception 'Espace réservé au gérant.'; end if;
   if jsonb_typeof(p_brouillon) <> 'object' then raise exception 'Contenu du site illisible.'; end if;
   update site_reglages set brouillon = p_brouillon, maj_le = now() where owner_id = o returning maj_le into t;
   if t is null then raise exception 'Ouvre d''abord l''espace réservé.'; end if;
@@ -87,7 +87,7 @@ create or replace function public.site_publier() returns timestamptz
 language plpgsql security definer set search_path = public as $$
 declare o uuid := public.mon_etablissement(); t timestamptz;
 begin
-  if o is null or not public.est_admin() then raise exception 'Espace réservé au gérant.'; end if;
+  if o is null or not public.acces_appli('site') then raise exception 'Espace réservé au gérant.'; end if;
   update site_reglages set publie = brouillon, publie_le = now() where owner_id = o and brouillon <> '{}'::jsonb returning publie_le into t;
   if t is null then raise exception 'Rien à publier pour l''instant.'; end if;
   return t;
@@ -97,7 +97,7 @@ create or replace function public.site_reglages_resa(p_resa jsonb) returns json
 language plpgsql security definer set search_path = public as $$
 declare o uuid := public.mon_etablissement(); r jsonb; c text;
 begin
-  if o is null or not public.est_admin() then raise exception 'Espace réservé au gérant.'; end if;
+  if o is null or not public.acces_appli('site') then raise exception 'Espace réservé au gérant.'; end if;
   r := jsonb_build_object(
     'active', coalesce((p_resa->>'active')::boolean, true),
     'max_couverts', least(greatest(coalesce((p_resa->>'max_couverts')::int, 8), 1), 40),
@@ -114,7 +114,7 @@ create or replace function public.site_changer_lien(p_lien text) returns text
 language plpgsql security definer set search_path = public as $$
 declare o uuid := public.mon_etablissement(); l text := lower(trim(p_lien));
 begin
-  if o is null or not public.est_admin() then raise exception 'Espace réservé au gérant.'; end if;
+  if o is null or not public.acces_appli('site') then raise exception 'Espace réservé au gérant.'; end if;
   if l !~ '^[a-z0-9][a-z0-9-]{2,39}$' then raise exception 'Adresse : 3 à 40 lettres minuscules, chiffres ou tirets.'; end if;
   if exists (select 1 from site_reglages where lien = l and owner_id <> o) then raise exception 'Cette adresse est déjà prise.'; end if;
   update site_reglages set lien = l where owner_id = o;
@@ -204,13 +204,13 @@ begin
     on conflict (id) do update set public = true, file_size_limit = 3145728, allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp'];
     execute 'drop policy if exists site_photos_ajouter on storage.objects';
     execute $p$create policy site_photos_ajouter on storage.objects for insert to authenticated
-      with check (bucket_id = 'site' and (storage.foldername(name))[1] = public.mon_etablissement()::text and public.est_admin())$p$;
+      with check (bucket_id = 'site' and (storage.foldername(name))[1] = public.mon_etablissement()::text and public.acces_appli('site'))$p$;
     execute 'drop policy if exists site_photos_lister on storage.objects';
     execute $p$create policy site_photos_lister on storage.objects for select to authenticated
-      using (bucket_id = 'site' and (storage.foldername(name))[1] = public.mon_etablissement()::text and public.est_admin())$p$;
+      using (bucket_id = 'site' and (storage.foldername(name))[1] = public.mon_etablissement()::text and public.acces_appli('site'))$p$;
     execute 'drop policy if exists site_photos_supprimer on storage.objects';
     execute $p$create policy site_photos_supprimer on storage.objects for delete to authenticated
-      using (bucket_id = 'site' and (storage.foldername(name))[1] = public.mon_etablissement()::text and public.est_admin())$p$;
+      using (bucket_id = 'site' and (storage.foldername(name))[1] = public.mon_etablissement()::text and public.acces_appli('site'))$p$;
   end if;
 end $$;
 

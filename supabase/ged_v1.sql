@@ -5,7 +5,7 @@
 -- • Brigade y range automatiquement chaque facture importée (lien brigade_facture_id) : depuis un produit, on retrouve ses factures
 -- • Conservation : une facture ou un avoir ne peut pas être supprimé avant 10 ans (art. L123-22 du Code de commerce) ;
 --   le fichier et son empreinte ne se modifient jamais (seul le classement se corrige).
--- Accès : comme Brigade (acces_appli('brigade') : gérant et responsables autorisés).
+-- Accès : case « Documents » (acces_appli('documents') : gérant et responsables par défaut).
 -- ======================================================================
 create table if not exists public.ged_documents (
   id uuid primary key default gen_random_uuid(),
@@ -41,8 +41,8 @@ revoke all on public.ged_documents from anon, authenticated;
 grant select, insert, update, delete on public.ged_documents to authenticated;
 drop policy if exists ged_documents_equipe on public.ged_documents;
 create policy ged_documents_equipe on public.ged_documents for all to authenticated
-  using (owner_id = public.mon_etablissement() and public.acces_appli('brigade'))
-  with check (owner_id = public.mon_etablissement() and public.acces_appli('brigade'));
+  using (owner_id = public.mon_etablissement() and public.acces_appli('documents'))
+  with check (owner_id = public.mon_etablissement() and public.acces_appli('documents'));
 
 -- Garde-fous : le fichier ne change jamais ; factures et avoirs gardés 10 ans
 create or replace function public.ged_garde() returns trigger language plpgsql security definer set search_path = public as $$
@@ -73,7 +73,7 @@ create or replace function public.ged_chercher(p_texte text default '', p_type t
 returns json language plpgsql stable security definer set search_path = public as $$
 declare o uuid := public.mon_etablissement(); q tsquery;
 begin
-  if o is null or not public.acces_appli('brigade') then raise exception 'Documents : accès réservé (comme Brigade).'; end if;
+  if o is null or not public.acces_appli('documents') then raise exception 'Documents : accès réservé (case « Documents » de l''Espace gérant › Accès équipe).'; end if;
   if coalesce(trim(p_texte), '') <> '' then q := websearch_to_tsquery('french', p_texte); end if;
   return coalesce((select json_agg(x) from (
     select d.id, d.type, d.titre, d.fournisseur, d.fournisseur_id, d.date_doc, d.numero, d.montant_ht, d.montant_ttc, d.mots, d.format, d.chemin, d.nom_fichier, d.mime, d.taille,
@@ -92,7 +92,7 @@ create or replace function public.ged_resume() returns json
 language plpgsql stable security definer set search_path = public as $$
 declare o uuid := public.mon_etablissement();
 begin
-  if o is null or not public.acces_appli('brigade') then raise exception 'Documents : accès réservé (comme Brigade).'; end if;
+  if o is null or not public.acces_appli('documents') then raise exception 'Documents : accès réservé (case « Documents » de l''Espace gérant › Accès équipe).'; end if;
   return json_build_object(
     'total', (select count(*) from ged_documents where owner_id = o),
     'octets', (select coalesce(sum(taille), 0) from ged_documents where owner_id = o),
@@ -105,7 +105,7 @@ create or replace function public.ged_moi() returns json
 language plpgsql stable security definer set search_path = public as $$
 declare o uuid := public.mon_etablissement();
 begin
-  if o is null or not public.acces_appli('brigade') then raise exception 'Documents : accès réservé au gérant et aux responsables autorisés pour Brigade.'; end if;
+  if o is null or not public.acces_appli('documents') then raise exception 'Documents : accès réservé (case « Documents » de l''Espace gérant › Accès équipe).'; end if;
   return json_build_object('owner', o, 'a_classer', (select count(*) from ged_documents where owner_id = o and fournisseur = '' and type in ('facture', 'avoir', 'bl')));
 end $$;
 
@@ -121,14 +121,14 @@ begin
     on conflict (id) do update set public = false, file_size_limit = 20971520;
     execute 'drop policy if exists ged_fichiers_lire on storage.objects';
     execute $p$create policy ged_fichiers_lire on storage.objects for select to authenticated
-      using (bucket_id = 'ged' and (storage.foldername(name))[1] = public.mon_etablissement()::text and public.acces_appli('brigade'))$p$;
+      using (bucket_id = 'ged' and (storage.foldername(name))[1] = public.mon_etablissement()::text and public.acces_appli('documents'))$p$;
     execute 'drop policy if exists ged_fichiers_deposer on storage.objects';
     execute $p$create policy ged_fichiers_deposer on storage.objects for insert to authenticated
-      with check (bucket_id = 'ged' and (storage.foldername(name))[1] = public.mon_etablissement()::text and public.acces_appli('brigade'))$p$;
+      with check (bucket_id = 'ged' and (storage.foldername(name))[1] = public.mon_etablissement()::text and public.acces_appli('documents'))$p$;
     -- suppression d'un fichier : seulement s'il appartient à un document qui peut être supprimé (pas une facture de moins de 10 ans)
     execute 'drop policy if exists ged_fichiers_supprimer on storage.objects';
     execute $p$create policy ged_fichiers_supprimer on storage.objects for delete to authenticated
-      using (bucket_id = 'ged' and (storage.foldername(name))[1] = public.mon_etablissement()::text and public.acces_appli('brigade')
+      using (bucket_id = 'ged' and (storage.foldername(name))[1] = public.mon_etablissement()::text and public.acces_appli('documents')
         and exists (select 1 from public.ged_documents d where d.chemin = name and d.owner_id = public.mon_etablissement()
           and (d.type not in ('facture', 'avoir') or coalesce(d.date_doc, d.cree_le::date) <= current_date - interval '10 years')))$p$;
   end if;

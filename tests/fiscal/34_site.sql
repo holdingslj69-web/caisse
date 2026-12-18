@@ -21,11 +21,11 @@ select set_config('test.owner', '', false);
 select pg_temp.doit_echouer($$select site_moi()$$, 'sans compte, pas d''espace réservé');
 
 -- Responsable (manager) : pas d'espace réservé non plus
-select set_config('test.owner', 'a9000000-0000-0000-0000-000000000001', false), set_config('test.admin', 'non', false);
+select set_config('test.owner', 'a9000000-0000-0000-0000-000000000001', false), set_config('test.admin', 'non', false), set_config('test.niveau', 'manager', false);
 select pg_temp.doit_echouer($$select site_moi()$$, 'un responsable n''ouvre pas l''espace réservé');
 
 -- Gérant
-select set_config('test.admin', '', false);
+select set_config('test.admin', '', false), set_config('test.niveau', '', false);
 select pg_temp.verifier((site_moi()->>'lien') = 'lespetitspotins', 'premier site : adresse lespetitspotins');
 select pg_temp.verifier(site_public('lespetitspotins') is null, 'rien de visible avant publication');
 select pg_temp.doit_echouer($$select site_publier()$$, 'on ne publie pas une page vide');

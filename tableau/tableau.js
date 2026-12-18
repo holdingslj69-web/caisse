@@ -79,6 +79,9 @@ async function demarrer() {
     $('#tb-form').hidden = true;
     return;
   }
+  // Case « Tableau de bord » (Espace gérant › Accès équipe) : un responsable peut en être privé
+  try { if (await rpc('acces_appli', { p_appli: 'tableau' }) === false) { montrerLogin('Le gérant t\'a retiré l\'accès au tableau de bord.'); $('#tb-form').hidden = true; return; } }
+  catch { /* base sans la case (acces_v1.sql ancien) : comme avant */ }
   moi = { uid: s.user.id, etab, niveau, admin: niveau === 'proprietaire' || niveau === 'admin' };
   $('#tb-login').hidden = true; $('#tb-tableau').hidden = false; $('#tb-choisir').hidden = false;
   const h = new Date().getHours();

@@ -38,8 +38,8 @@ revoke all on public.boutique_produits from anon, authenticated;
 grant select, insert, update, delete on public.boutique_produits to authenticated;
 drop policy if exists boutique_produits_gerant on public.boutique_produits;
 create policy boutique_produits_gerant on public.boutique_produits for all to authenticated
-  using (owner_id = public.mon_etablissement() and public.peut_gerer())
-  with check (owner_id = public.mon_etablissement() and public.peut_gerer());
+  using (owner_id = public.mon_etablissement() and public.acces_appli('site'))
+  with check (owner_id = public.mon_etablissement() and public.acces_appli('site'));
 
 create sequence if not exists public.boutique_numero;
 create table if not exists public.boutique_commandes (
@@ -76,7 +76,7 @@ revoke all on public.boutique_commandes from anon, authenticated;
 grant select on public.boutique_commandes to authenticated;
 drop policy if exists boutique_commandes_gerant on public.boutique_commandes;
 create policy boutique_commandes_gerant on public.boutique_commandes for select to authenticated
-  using (owner_id = public.mon_etablissement() and public.peut_gerer());
+  using (owner_id = public.mon_etablissement() and public.acces_appli('site'));
 
 -- ------------------------------------------------------------------ Stock mis de côté : rendu si le paiement n'a pas abouti
 create or replace function public.boutique_liberer(p_owner uuid) returns void
@@ -282,7 +282,7 @@ create or replace function public.boutique_commandes_gerant() returns json
 language plpgsql security definer set search_path = public as $$
 declare o uuid := public.mon_etablissement();
 begin
-  if o is null or not public.peut_gerer() then raise exception 'Réservé au gérant et aux responsables.'; end if;
+  if o is null or not public.acces_appli('site') then raise exception 'Réservé au gérant et aux responsables.'; end if;
   perform boutique_liberer(o);
   return coalesce((select json_agg(boutique_commande_json(c) order by c.retrait_jour desc, c.retrait_heure desc)
     from boutique_commandes c where c.owner_id = o and c.statut <> 'attente_paiement' and c.statut <> 'expiree' and c.retrait_jour > (now() at time zone 'Europe/Paris')::date - 60), '[]'::json);
@@ -292,7 +292,7 @@ create or replace function public.boutique_reglages(p_b jsonb) returns json
 language plpgsql security definer set search_path = public as $$
 declare o uuid := public.mon_etablissement(); b jsonb;
 begin
-  if o is null or not public.est_admin() then raise exception 'Espace réservé au gérant.'; end if;
+  if o is null or not public.acces_appli('site') then raise exception 'Espace réservé au gérant.'; end if;
   if coalesce((p_b->>'vin')::boolean, false) and not coalesce((p_b->>'licence_emporter')::boolean, false) then
     raise exception 'Pour vendre du vin à emporter, cochez d''abord « J''ai la licence à emporter ».'; end if;
   b := jsonb_build_object(
@@ -313,7 +313,7 @@ create or replace function public.site_moi() returns json
 language plpgsql security definer set search_path = public as $$
 declare o uuid := public.mon_etablissement(); g site_reglages; base text; n int := 0;
 begin
-  if o is null or not public.est_admin() then raise exception 'Espace réservé au gérant.'; end if;
+  if o is null or not public.acces_appli('site') then raise exception 'Espace réservé au gérant.'; end if;
   perform public.site_menage();
   select * into g from site_reglages where owner_id = o;
   if not found then

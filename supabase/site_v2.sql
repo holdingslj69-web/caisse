@@ -12,7 +12,7 @@ create or replace function public.site_pause(p_pause boolean, p_message text) re
 language plpgsql security definer set search_path = public as $$
 declare o uuid := public.mon_etablissement(); g site_reglages;
 begin
-  if o is null or not public.est_admin() then raise exception 'Espace réservé au gérant.'; end if;
+  if o is null or not public.acces_appli('site') then raise exception 'Espace réservé au gérant.'; end if;
   update site_reglages set pause = coalesce(p_pause, false), pause_message = left(trim(coalesce(p_message, '')), 500), maj_le = now()
     where owner_id = o returning * into g;
   if g.owner_id is null then raise exception 'Ouvre d''abord l''espace réservé.'; end if;
@@ -63,7 +63,7 @@ create or replace function public.site_moi() returns json
 language plpgsql security definer set search_path = public as $$
 declare o uuid := public.mon_etablissement(); g site_reglages; base text; n int := 0;
 begin
-  if o is null or not public.est_admin() then raise exception 'Espace réservé au gérant.'; end if;
+  if o is null or not public.acces_appli('site') then raise exception 'Espace réservé au gérant.'; end if;
   perform public.site_menage();
   select * into g from site_reglages where owner_id = o;
   if not found then
