@@ -93,6 +93,21 @@ function afficher() {
   vue.onclick = vue.onchange = vue.onpointerdown = vue.onpointermove = vue.onpointerup = null;
   ({ chiffres: vueChiffres, carte: vueCarte, plan: () => editeurPlan(vue, G, { recharger: charger }), ventes: vueVentes, journal: vueJournal, appareils: vueAppareils, offres: vueOffres, pourboires: vuePourboires, reglages: vueReglages, acces: vueAcces, applis: vueApplis, problemes: vueProblemes, controle: vueControle, attestation: vueAttestation })[G.onglet]();
 }
+// Effet « Dock du Mac » sur la colonne d'onglets (ordinateur) : l'onglet sous la souris grossit, ses voisins un peu moins
+(() => {
+  const barre = document.getElementById('tabs');
+  const actif = () => matchMedia('(min-width: 900px) and (hover: hover)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let attente = 0;
+  barre.addEventListener('mousemove', e => {
+    if (!actif()) return;
+    cancelAnimationFrame(attente);
+    attente = requestAnimationFrame(() => barre.querySelectorAll('button').forEach(b => {
+      const r = b.getBoundingClientRect(), d = Math.abs(e.clientY - (r.top + r.height / 2));
+      b.style.transform = `scale(${(1 + 0.22 * Math.max(0, 1 - d / 110)).toFixed(3)})`;
+    }));
+  });
+  barre.addEventListener('mouseleave', () => { cancelAnimationFrame(attente); barre.querySelectorAll('button').forEach(b => { b.style.transform = ''; }); });
+})();
 document.getElementById('tabs').addEventListener('click', e => {
   const b = e.target.closest('[data-onglet]'); if (!b) return;
   G.onglet = b.dataset.onglet; afficher(); window.scrollTo(0, 0);
