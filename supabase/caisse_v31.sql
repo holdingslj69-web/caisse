@@ -45,3 +45,45 @@ begin
 end $$;
 
 select 'Caisse v31 : suites à réclamer dès la suite 1' as resultat;
+
+-- ---------------------------------------------------------------------
+-- Suivi des suites (couleurs de la note et du plan de salle) : pour chaque note ouverte,
+-- l'état de chaque ligne vu de la cuisine, et l'heure du dernier départ en préparation.
+--   a_envoyer : tapée, pas envoyée · attente : envoyée, suite pas encore réclamée
+--   cuisine : en préparation · pret : prêt à servir · servi : servi (écran cuisine)
+-- Lecture seule ; rien de fiscal.
+-- ---------------------------------------------------------------------
+-- Le bon de la cuisine n'affiche « à lancer » que pour le direct (suite 0), comme caisse_envoyer
+create or replace function public.caisse_bon_ligne(l caisse_lignes, p_quantite int, p_info text) returns jsonb
+language sql immutable as $$
+  select jsonb_build_object('id', l.id, 'quantite', p_quantite, 'libelle', l.libelle,
+    'options', (select coalesce(string_agg(o->>'nom', ', '), '') from jsonb_array_elements(coalesce(l.options, '[]'::jsonb)) o),
+    'note', coalesce(l.note, ''), 'suite', l.suite, 'place', coalesce(l.place, 0),
+    'demarre', l.reclame_le is not null or coalesce(l.suite, 0) = 0, 'fait', false, 'info', coalesce(p_info, ''));
+$$;
+
+create or replace function public.caisse_suivi(p_token text, p_op text) returns json
+language plpgsql stable security definer set search_path = public, extensions as $$
+declare x record;
+begin
+  select * into x from caisse_ctx(p_token, p_op);
+  return coalesce((
+    select json_object_agg(c.id, json_build_object(
+      'depuis', (select max(l.reclame_le) from caisse_lignes l where l.commande_id = c.id and l.statut = 'active'),
+      'lignes', coalesce((select json_object_agg(l.id,
+          case when l.envoye_le is null then 'a_envoyer'
+               when l.reclame_le is null then 'attente'
+               else coalesce((
+                 select case when b.statut = 'servi' then 'servi'
+                             when b.statut = 'pret' or coalesce((e->>'fait')::boolean, false) then 'pret'
+                             else 'cuisine' end
+                   from caisse_bons_poste b, jsonb_array_elements(b.lignes) e
+                  where b.commande_id = c.id and b.type <> 'annulation' and e->>'id' = l.id::text
+                  order by b.cree_le desc limit 1), case when l.destination = 'aucune' then 'servi' else 'cuisine' end) end)
+        from caisse_lignes l where l.commande_id = c.id and l.statut = 'active'), '{}'::json)))
+    from caisse_commandes c where c.owner_id = x.owner and c.statut = 'ouverte'), '{}'::json);
+end $$;
+revoke all on function public.caisse_suivi(text, text) from public;
+grant execute on function public.caisse_suivi(text, text) to anon, authenticated;
+
+select 'Caisse v31 : suivi des suites en couleurs' as resultat;

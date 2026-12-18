@@ -31,7 +31,10 @@ begin
   perform pg_temp.verifier((select count(*) from caisse_lignes where commande_id = (c->>'id')::uuid and suite = 1 and envoye_le is not null and reclame_le is null) = 1,
     'suite 1 envoyée mais en attente de réclamation');
   perform pg_temp.verifier((select count(*) from caisse_lignes where commande_id = (c->>'id')::uuid and suite = 0 and reclame_le is not null) >= 1, 'direct : part tout de suite en préparation');
+  perform pg_temp.verifier((caisse_suivi('jeton-v28', 'op-v28')->(c->>'id')->'lignes')::text ~ 'attente', 'suivi : la suite 1 apparaît « en attente »');
   perform caisse_reclamer('jeton-v28', 'op-v28', (c->>'id')::uuid, 1);
+  perform pg_temp.verifier((caisse_suivi('jeton-v28', 'op-v28')->(c->>'id')->'lignes')::text !~ 'attente'
+    and (caisse_suivi('jeton-v28', 'op-v28')->(c->>'id')->>'depuis') is not null, 'suivi : réclamée, elle passe en cuisine (avec l''heure)');
   perform pg_temp.verifier((select count(*) from caisse_lignes where commande_id = (c->>'id')::uuid and suite = 1 and reclame_le is null) = 0, 'Réclamer la suite 1');
 end $$;
 rollback;

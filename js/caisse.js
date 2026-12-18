@@ -17,6 +17,7 @@ const S = {
   moi: JSON.parse(localStorage.getItem('caisse-moi') || 'null'),
   init: null,          // carte, plan, équipe, paramètres
   commandes: [],       // commandes ouvertes
+  suivi: {},           // état cuisine de chaque ligne et heure du dernier départ en préparation (caisse_suivi, caisse_v31.sql)
   cmd: null,           // commande affichée
   attente: [],         // articles tapés pas encore enregistrés
   categorie: null,
@@ -192,6 +193,7 @@ async function rafraichir() {
     }
     S.commandes = e.commandes;
     if (S.cmd) S.cmd = S.commandes.find(c => c.id === S.cmd.id) || null;
+    try { S.suivi = await appel('caisse_suivi') || {}; } catch { /* base pas encore en v31 */ }
     if (S.vue === 'commande' && !S.cmd) S.vue = 'salle';
   } catch (e) {
     if (erreurReseau(e)) { S.horsLigne = true; S.commandes = [...S.commandes.filter(c => !estLocale(c)), ...notesLocales()]; }
@@ -505,8 +507,19 @@ function etatCommande(c) {
 const LIB_ETATS = { libre: 'Libre', occupee: 'Occupée', addition: 'À régler' };
 
 function suiteEnAttente(c) {
-  const s = (c?.lignes || []).filter(l => l.envoye && !l.reclame && l.suite > 1).map(l => l.suite);
+  const s = (c?.lignes || []).filter(l => l.envoye && !l.reclame && Number(l.suite) >= 1).map(l => Number(l.suite));
   return s.length ? Math.min(...s) : null;
+}
+// Pastille d'une table : « Prêt » (vert) s'il y a quelque chose à servir, sinon « S1 · 18 min » (orange) si une suite attend d'être réclamée
+function pastilleTable(c) {
+  if (!c) return '';
+  const lignes = S.suivi?.[c.id]?.lignes || {};
+  if (Object.values(lignes).includes('pret')) return html`<em class="pt-etat pt-pret">Prêt</em>`;
+  const s = suiteEnAttente(c);
+  if (s == null) return '';
+  const depuis = S.suivi?.[c.id]?.depuis;
+  const min = depuis ? Math.max(0, Math.round((Date.now() - new Date(depuis)) / 60000)) : null;
+  return html`<em class="pt-etat pt-attente ${min != null && min >= 20 ? 'longue' : ''}">S${s}${min != null ? ' · ' + min + ' min' : ''}</em>`;
 }
 
 const tableDansSalle = (t, salleId) => salleId === 'toutes' ? true : salleId === 'autres' ? !S.init.salles.some(s => s.id === t.salle_id) : t.salle_id === salleId;
@@ -600,7 +613,7 @@ function listeTables(onglets, salleId, parTable) {
         const c = parTable[t.id];
         return html`<button class="ligne-table etat-${etatCommande(c)}" data-a="table" data-id="${t.id}" data-nom="${String(t.nom).toLowerCase()}">
           <span class="lt-cv">${c ? c.couverts || '–' : t.places} 🍴</span><span class="lt-nom"><b>${t.nom}</b><small>${s.nom}</small></span>
-          ${c ? html`<span class="lt-info"><b>${eur(c.total)}</b><small>${minutes(c.ouverte_le)} · ${c.serveur}${c.addition_le ? ' · addition' : ''}</small></span>`
+          ${c ? html`<span class="lt-info">${brut(pastilleTable(c))}<b>${eur(c.total)}</b><small>${minutes(c.ouverte_le)} · ${c.serveur}${c.addition_le ? ' · addition' : ''}</small></span>`
             : resaDeTable(t) ? html`<span class="lt-info resa-lt"><b>${resaDeTable(t).heure}</b><small>Résa ${resaDeTable(t).nom} · ${resaDeTable(t).couverts} pers.</small></span>` : brut('<span class="lt-plus">＋</span>')}
         </button>`;
       })}</section>`;
@@ -640,6 +653,7 @@ function vueCommande() {
     <section class="note2">
       <div class="note2-tete"><h2>${titreCmd(c)}</h2>${c.client ? html`<button class="puce client" data-a="client">⭐ Points fidélité</button>` : ''}</div>
       ${texteAllergies(c) ? html`<button class="bandeau-allergies" data-a="allergenes">⚠️ Allergies : ${texteAllergies(c)}</button>` : ''}
+      ${brut(friseSuites(c))}
       <div class="lignes2">${brut(blocLignes(c))}</div>
       <div class="note2-pied">${Number(c.regle) ? html`<span class="muted">Déjà réglé ${eur(c.regle)}</span>` : ''}<span>${Number(c.regle) ? 'Reste' : 'Total'}</span><strong>${eur(totalAffiche())}</strong></div>
     </section>
@@ -715,7 +729,7 @@ function grilleTables(tables, parTable, c) {
     const x = parTable[t.id]; const attente = suiteEnAttente(x);
     return html`<button class="t tg etat-${etatCommande(x)} ${c?.table_id === t.id ? 'choisie' : ''}" data-a="table" data-id="${t.id}" data-nom="${String(t.nom).toLowerCase()}">
       <b>${nomTable(t.nom)}</b><small class="cv">${icone('personne')}${x ? x.couverts || '–' : t.places}</small>
-      ${x ? html`<span class="m">${eur(x.total)}</span>` : resaDeTable(t) ? html`<em class="resa-t">${resaDeTable(t).heure} ${resaDeTable(t).nom}</em>` : ''}${attente ? html`<em class="att">S${attente}</em>` : ''}
+      ${x ? html`<span class="m">${eur(x.total)}</span>` : resaDeTable(t) ? html`<em class="resa-t">${resaDeTable(t).heure} ${resaDeTable(t).nom}</em>` : ''}${brut(pastilleTable(x))}
     </button>`;
   })}</div>`;
 }
@@ -764,7 +778,7 @@ function planSalle(salle, parTable, c) {
       return html`<button class="t forme-${t.forme} etat-${etatCommande(x)} ${c?.table_id === t.id ? 'choisie' : ''}" data-a="table" data-id="${t.id}" data-nom="${String(t.nom).toLowerCase()}"
         style="left:${t.x}px;top:${t.y}px;width:${t.largeur}px;height:${t.hauteur}px">
         <b>${nomTable(t.nom)}</b><small class="cv">👤 ${x ? x.couverts || '–' : t.places}</small>
-        ${x ? html`<span class="m">${eur(x.total)}</span><small>${minutes(x.ouverte_le)}</small>${attente ? html`<em class="att">S${attente}</em>` : ''}` : resaDeTable(t) ? html`<em class="resa-t">${resaDeTable(t).heure} ${resaDeTable(t).nom}</em>` : ''}
+        ${x ? html`<span class="m">${eur(x.total)}</span><small>${minutes(x.ouverte_le)}</small>${brut(pastilleTable(x))}` : resaDeTable(t) ? html`<em class="resa-t">${resaDeTable(t).heure} ${resaDeTable(t).nom}</em>` : ''}
       </button>`;
     })}
   </div></div></div>`;
@@ -828,7 +842,11 @@ function boutonEnvoi(c, nonEnvoyes, aReclamer) {
   const n = c.lignes.filter(l => !l.envoye && l.destination !== 'aucune').reduce((t, l) => t + Number(l.quantite || 1), 0)
     + S.attente.filter(a => a.destination !== 'aucune').reduce((t, a) => t + a.quantite, 0);
   const b = nonEnvoyes ? html`<button class="envoi-gros envoyer" data-a="envoyer"><i>🍳</i><span><b>Envoyer</b><small>${n} article${n > 1 ? 's' : ''} à envoyer</small></span></button>`
-    : aReclamer != null ? html`<button class="envoi-gros reclamer" data-a="reclamer-suivante"><i>📣</i><span><b>Réclamer</b><small>la suite ${aReclamer}</small></span></button>`
+    : aReclamer != null ? (() => {
+      const ls = c.lignes.filter(l => Number(l.suite) === aReclamer && l.envoye && !l.reclame);
+      const nb = ls.reduce((t, l) => t + Number(l.quantite || 1), 0);
+      const noms = [...new Set(ls.map(l => l.libelle))].join(', ');
+      return html`<button class="envoi-gros reclamer" data-a="reclamer-suivante"><i>📣</i><span><b>Réclamer la suite ${aReclamer}</b><small>${nb} article${nb > 1 ? 's' : ''} · ${noms.length > 42 ? noms.slice(0, 40) + '…' : noms}</small></span></button>`; })()
     : html`<button class="envoi-gros fait" disabled><i>✓</i><span><b>Tout est parti</b><small>rien à envoyer</small></span></button>`;
   return html`<div class="envoi-zone">${b}</div>`;
 }
@@ -1158,18 +1176,51 @@ function etatTicket(c) {
   return { cls: 'clair', txt: 'Nouvelle commande' };
 }
 
+// ------------------------------------------------------------------ Suivi des suites en couleurs
+// À envoyer (jaune) → À réclamer (orange) → En cuisine (bleu) → Prêt (vert) → Servi (gris barré)
+const ETATS_LIGNE = { a_envoyer: 'À envoyer', attente: 'À réclamer', cuisine: 'En cuisine', pret: 'Prêt', servi: 'Servi', sans: '' };
+const ORDRE_ETATS = ['a_envoyer', 'attente', 'cuisine', 'pret', 'servi', 'sans'];
+function etatLigne(l, c = S.cmd) {
+  if (l.type === 'attente' || (!l.envoye && l.type === 'ligne')) return l.destination === 'aucune' ? 'sans' : 'a_envoyer';
+  const s = S.suivi?.[c?.id]?.lignes?.[l.id];
+  if (s && s !== 'a_envoyer' && !(s === 'attente' && l.reclame)) return s;   // suivi un peu en retard sur la note : la note fait foi
+  if (l.destination === 'aucune') return 'sans';
+  return l.reclame || Number(l.suite) === 0 ? 'cuisine' : 'attente';
+}
+// État d'un groupe de lignes : le plus « en retard » l'emporte (à envoyer, puis à réclamer…)
+const etatGroupe = (lignes, c) => ORDRE_ETATS.find(e => lignes.some(l => etatLigne(l, c) === e)) || 'sans';
+async function chargerSuivi() {
+  if (!S.op || S.horsLigne) return;
+  try {
+    const v = await appel('caisse_suivi') || {};
+    const change = JSON.stringify(v) !== JSON.stringify(S.suivi);
+    S.suivi = v;
+    if (change && !document.querySelector('.modale-fond, .enc3-fond') && (S.vue === 'salle' || S.vue === 'commande')) rendre();
+  } catch { /* base pas encore en v31 : couleurs déduites de la note */ }
+}
+setInterval(chargerSuivi, 8000);
+function friseSuites(c) {
+  const toutes = lignesAffichees(c).filter(l => etatLigne(l, c) !== 'sans');
+  const suites = [...new Set(toutes.map(l => Number(l.suite) || 0))].sort((a, b) => a - b);
+  if (!suites.length) return '';
+  return html`<div class="frise-suites">${suites.map((s, i) => {
+    const e = etatGroupe(toutes.filter(l => (Number(l.suite) || 0) === s), c);
+    return html`${i ? brut('<i class="fs-fl">›</i>') : ''}<span class="fs fs-${e}" title="${ETATS_LIGNE[e]}">${s === 0 ? 'Direct' : 'S' + s}<small>${ETATS_LIGNE[e]}</small></span>`;
+  })}</div>`;
+}
+
 function ligneTicket(l) {
   const ref = l.type === 'ligne' ? brut(`data-id="${esc(l.id)}"`) : brut(`data-i="${l.i}"`);
   const details = brut(`${avecPlaces() && l.place ? `<em class="pl">P${esc(l.place)}</em>` : ''}`);
   const infos = [l.options?.length ? esc(libOptions(l.options)) : '', l.note ? esc(l.note) : ''].filter(Boolean);
   const remise = Number(l.remise) === 100 ? `<small class="offert">${esc(l.note && /abonnement|cadeau/i.test(l.note) ? l.note : 'Offert')}</small>`
     : Number(l.remise) ? `<small class="offert">Remise ${esc(nb2(l.remise).replace(',00', ''))} %</small>` : '';
-  const statut = l.type === 'attente' ? '<i class="st attente" title="Pas encore enregistré">…</i>'
-    : l.envoye ? `<i class="st envoye" title="Envoyé">${l.reclame || Number(l.suite) <= 1 ? '✓' : '⏸'}</i>` : '<i class="st"></i>';
-  return html`<div class="ligne2 ${l.type === 'attente' ? 'attente' : ''} ${l.envoye ? 'envoyee' : ''}" data-type="${l.type}" ${ref}>
+  const etat = etatLigne(l);
+  const statut = `<i class="st"></i>`;
+  return html`<div class="ligne2 el-${etat} ${l.type === 'attente' ? 'attente' : ''} ${l.envoye ? 'envoyee' : ''}" data-type="${l.type}" ${ref}>
     ${l.formule ? html`<div class="stepper-mp formule" title="Plat d'une formule : touche le plat pour l'annuler"><b>F</b></div>`
       : html`<div class="stepper-mp"><button data-a="qte-moins" data-type="${l.type}" ${ref} aria-label="Retirer un">${icone('moins')}</button><b>${l.quantite}</b><button data-a="qte-plus" data-type="${l.type}" ${ref} aria-label="Ajouter un">${icone('plus')}</button></div>`}
-    <button class="lib" data-a="${l.type}" ${ref}><span>${details}${l.libelle}</span>${infos.map(x => brut(`<small>• ${x}</small>`))}${brut(remise)}</button>
+    <button class="lib" data-a="${l.type}" ${ref}><span>${details}${l.libelle}</span>${infos.map(x => brut(`<small>• ${x}</small>`))}${brut(remise)}${ETATS_LIGNE[etat] ? html`<em class="badge-etat be-${etat}">${ETATS_LIGNE[etat]}</em>` : ''}</button>
     <span class="m">${eur(l.montant)}</span>${brut(statut)}
   </div>`;
 }
@@ -1182,9 +1233,10 @@ function blocLignes(c) {
   const plusieurs = suites.length > 1 || suites[0] > 0;
   return suites.map(s => {
     const lignes = toutes.filter(l => (Number(l.suite) || 0) === s);
-    const enAttente = lignes.some(l => l.type === 'ligne' && l.envoye && !l.reclame && s > 1);
-    return html`<div class="carte-suite">
-      ${plusieurs ? html`<div class="tete-suite2"><b>${nomSuite(s)}</b><span class="espace"></span>${enAttente ? html`<button class="lien-suite reclame" data-a="reclamer" data-s="${s}">Réclamer</button>` : ''}</div>` : ''}
+    const e = etatGroupe(lignes, c);
+    const enAttente = lignes.some(l => l.type === 'ligne' && etatLigne(l, c) === 'attente');
+    return html`<div class="carte-suite cs-${e}">
+      ${plusieurs ? html`<div class="tete-suite2"><b>${nomSuite(s)}</b>${ETATS_LIGNE[e] ? html`<small class="ts-etat">${ETATS_LIGNE[e]}</small>` : ''}<span class="espace"></span>${enAttente ? html`<button class="lien-suite reclame" data-a="reclamer" data-s="${s}">📣 Réclamer</button>` : ''}</div>` : ''}
       ${lignes.map(ligneTicket)}
     </div>`;
   }).join('');
@@ -1370,6 +1422,7 @@ function vueCommandeTel() {
     return html`<main class="tel-ticket">
       ${brut(tete(['onglet-tel', 'carte'], `<button class="mp-icone ${c.client ? 'actif' : ''}" data-a="client" aria-label="Carte fidélité">${ic('etoile')}</button>`))}
       ${brut(barrePlaces(c))}
+      ${brut(friseSuites(c))}
       <div class="lignes2">${brut(blocLignes(c))}</div>
       <div class="tk-ajout-ligne"><span class="muted small">Prochains articles</span><span class="espace"></span><button class="tk-envoi ${S.suiteForcee != null ? 'force' : ''}" data-a="choisir-suite"><small>Envoi</small><b>${S.suiteForcee == null ? 'Auto' : nomSuite(S.suiteForcee)}</b></button></div>
       ${brut(totaux(c))}
@@ -2604,6 +2657,7 @@ async function envoyer() {
   try {
     const r = await appel('caisse_envoyer', { p_commande: S.cmd.id });
     majCommande(r.commande);
+    chargerSuivi();
     const ok = await imprimerBons(r.bons, r);
     if (!ok) return;
     toast(Object.keys(r.bons).length ? 'Envoyé ✓' : 'Rien de nouveau à envoyer');
@@ -2616,6 +2670,7 @@ async function reclamer(suite) {
     const r = await appel('caisse_reclamer', { p_commande: S.cmd.id, p_suite: suite });
     majCommande(r.commande);
     if (await imprimerBons(r.bons, { ...r, reclame: suite })) toast(`${nomSuite(suite)} réclamée ✓`);
+    chargerSuivi();
   } catch (e) { toast(e.message, 'err'); }
 }
 
