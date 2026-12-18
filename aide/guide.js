@@ -334,6 +334,9 @@ export const FICHES = [
       'Le total par salarié est dans l\'espace gérant › Pourboires (export pour la paie).'] },
 
   // ------------------------------------------------------------------ Site internet et boutique
+  { id: 'kiosque', appli: 'gestion', titre: 'Tablette fixe du Bistrot (mode tablette)', mots: 'kiosque tablette fixe comptoir partagee pointeuse caisse ecran cuisine verrouiller',
+    etapes: ['Sur la tablette, connecte-toi à l\'Espace gérant et autorise-la comme caisse (Appareils) si elle doit encaisser.', 'Toujours dans Appareils : « 🔒 Faire de cet appareil la tablette du Bistrot ».', 'La tablette n\'ouvre plus que Pointeuse, Caisse et Écran cuisine ; chacun s\'identifie avec son code, la caisse se reverrouille seule après 5 minutes sans activité.', 'Pour en sortir : « Quitter le mode tablette » en bas de son accueil, avec le mot de passe du gérant.'],
+    astuce: 'Les autres applis (planning, Brigade…) s\'ouvrent sur le téléphone de chacun, avec son propre compte.' },
   { id: 'gestion-acces-postes', appli: 'gestion', titre: 'Qui a accès à quoi (selon le poste)', mots: 'acces droits role poste cuisine salle serveur cuisinier responsable documents verbatim site tableau',
     etapes: ['Espace gérant › 🔑 Accès équipe : une ligne par salarié, une case par appli.', 'Par défaut : la cuisine a Hygiène, la salle a aussi la Caisse, les responsables ont la gestion, Brigade, Documents, Verbatim et le tableau de bord, les administrateurs ont Mon site.', 'Coche ou décoche pour faire une exception : c\'est immédiat, et la base refuse l\'appli même par un lien direct.'],
     astuce: 'Un cuisinier qui doit aussi encaisser : coche sa case « Caisse ».' },

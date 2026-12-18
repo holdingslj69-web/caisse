@@ -6,7 +6,7 @@ import { sb, rpc, traduire, eur, nb2, arrondi, dateHeure, dateCourte, isoJour, e
 import { imprimer, docTicket, docRapport, versHtml } from './impression.js';
 import { editeurPlan } from './plan-editeur.js';
 import { telechargerDossierControle } from './dossier-controle.js';
-import { menuParLogo, PAGE_LEGALE, APPLIS, applisMasquees, definirMasquees } from './applis.js';
+import { menuParLogo, PAGE_LEGALE, APPLIS, applisMasquees, definirMasquees, activerKiosque, PAGE_KIOSQUE } from './applis.js';
 import { envoyerEmail, ETAT_EMAIL } from './signalement.js';
 menuParLogo('#ecran-app .topbar .brand', 'gestion', [{ label: 'Se déconnecter', icone: '⎋', action: async () => { await sb.auth.signOut(); location.reload(); } }]);
 
@@ -1324,6 +1324,11 @@ async function vueAppareils() {
     <div class="actions gauche"><button class="btn primary grand" data-a="code-appairage">📱 Créer un code</button>
       <button class="btn" data-a="cet-appareil">Utiliser cet ordinateur comme caisse</button></div>
   </section>
+  <section class="bloc"><h2>🔒 Mode tablette (kiosque)</h2>
+    <p>Pour la <b>tablette fixe</b> du Bistrot : elle n'ouvre plus que la <b>Pointeuse</b>, la <b>Caisse</b> et l'<b>Écran cuisine</b>. Chacun s'y identifie avec son code ; ta session de gérant est fermée sur cet appareil et aucune autre appli ne s'ouvre.</p>
+    <p class="muted small">Pour en sortir : bouton « Quitter le mode tablette » en bas de son accueil, avec ton mot de passe. Pense d'abord à autoriser la tablette comme caisse (ci-dessus) si elle doit encaisser.</p>
+    <div class="actions gauche"><button class="btn primary" data-a="kiosque">🔒 Faire de cet appareil la tablette du Bistrot</button></div>
+  </section>
   <section class="bloc"><h2>Appareils autorisés</h2>
     <p class="muted small">Chaque serveur s'identifie ensuite avec son code personnel (celui de la pointeuse Schedule).</p>
     ${appareils.length ? html`<table class="tableau compact"><thead><tr><th>Appareil</th><th>Autorisé le</th><th>Dernière utilisation</th><th></th></tr></thead><tbody>
@@ -1552,6 +1557,14 @@ vue.addEventListener('click', async e => {
   if (a === 'dossier-controle') dossierControle(b);
   if (a === 'cet-appareil') cetAppareil();
   if (a === 'code-appairage') codeAppairage();
+  if (a === 'kiosque') {
+    const nom = await demander('Nom de la tablette', { valeur: 'Tablette du Bistrot', obligatoire: true, ok: 'Activer le mode tablette' });
+    if (!nom) return;
+    if (!await confirmer('Ta session de gérant va être fermée sur cet appareil, qui n\'ouvrira plus que Pointeuse, Caisse et Écran cuisine. Continuer ?')) return;
+    try { await sb.auth.signOut(); } catch { /* déjà déconnecté */ }
+    activerKiosque(nom);
+    location.replace(PAGE_KIOSQUE);
+  }
   if (a === 'deconnexion') { await sb.auth.signOut(); location.reload(); }
 });
 

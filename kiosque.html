@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Tablette du Bistrot</title>
+  <meta name="theme-color" content="#1f2a24">
+  <meta name="robots" content="noindex">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="stylesheet" href="css/commun.css">
+  <link rel="stylesheet" href="css/bistrot.css">
+  <link rel="stylesheet" href="css/kiosque.css">
+</head>
+<body class="kiosque-accueil">
+  <main class="kq">
+    <div class="kq-tete"><span class="logo">B</span><div><h1 id="kq-nom">Tablette du Bistrot</h1><p id="kq-heure">—</p></div></div>
+    <nav class="kq-tuiles" aria-label="Applis de la tablette">
+      <a class="kq-tuile" href="/schedule/pointeuse.html"><span class="kq-ic">⏱️</span><b>Pointeuse</b><small>Arrivée, pause, départ — avec ton code</small></a>
+      <a class="kq-tuile" href="caisse.html"><span class="kq-ic">🧾</span><b>Caisse</b><small>Commandes et encaissement — avec ton code</small></a>
+      <a class="kq-tuile" href="cuisine.html"><span class="kq-ic">👨‍🍳</span><b>Écran cuisine</b><small>Bons à préparer</small></a>
+    </nav>
+    <p class="kq-note">Tablette partagée : chacun s'identifie avec son code personnel. Les autres applis s'ouvrent sur son propre téléphone.</p>
+    <button class="kq-sortir" id="kq-sortir" type="button">🔒 Quitter le mode tablette (gérant)</button>
+  </main>
+  <footer class="pied-bistrot" data-appli="kiosque"></footer>
+  <script type="module" src="js/kiosque.js"></script>
+</body>
+</html>

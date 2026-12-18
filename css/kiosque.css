@@ -1,0 +1,22 @@
+/* Accueil de la tablette fixe (mode kiosque) : très grandes tuiles, utilisables avec des mains pressées */
+body.kiosque-accueil { margin: 0; min-height: 100vh; background: var(--f-vert, #1f2a24); color: var(--f-creme, #f5efe4); }
+.kq { max-width: 1100px; margin: 0 auto; padding: clamp(20px, 4vw, 48px) 20px 30px; }
+.kq-tete { display: flex; align-items: center; gap: 16px; margin-bottom: clamp(20px, 4vh, 40px); }
+.kq-tete .logo { width: 64px; height: 64px; font-size: 2rem; }
+.kq-tete h1 { font-family: Georgia, serif; font-weight: 400; margin: 0; font-size: clamp(1.6rem, 4vw, 2.4rem); }
+.kq-tete p { margin: 2px 0 0; opacity: .75; font-size: 1.1rem; text-transform: capitalize; }
+.kq-tuiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
+.kq-tuile { display: grid; gap: 8px; align-content: center; justify-items: center; text-align: center; min-height: clamp(180px, 34vh, 300px); padding: 24px;
+  background: var(--f-creme, #f5efe4); color: var(--f-vert, #1f2a24); border-radius: 26px; text-decoration: none; box-shadow: 0 12px 34px rgba(0,0,0,.28);
+  transition: transform .12s; -webkit-tap-highlight-color: transparent; }
+.kq-tuile:active { transform: scale(.97); }
+.kq-ic { font-size: clamp(3rem, 8vw, 4.6rem); line-height: 1; }
+.kq-tuile b { font-family: Georgia, serif; font-size: clamp(1.6rem, 3.4vw, 2.2rem); font-weight: 400; }
+.kq-tuile small { font-size: 1rem; opacity: .7; }
+.kq-note { text-align: center; opacity: .7; margin: 28px 0 10px; }
+.kq-sortir { display: block; margin: 0 auto; background: none; border: 1px solid rgba(245,239,228,.35); color: inherit; border-radius: 999px; padding: 12px 20px; font: inherit; opacity: .7; min-height: 44px; }
+body.kiosque-accueil .pied-bistrot { color: rgba(245,239,228,.6); }
+body.kiosque-accueil .pied-bistrot a { color: inherit; }
+.kq-tete { justify-content: flex-start; background: none; padding: 0; position: static; }
+body.kiosque-accueil .modale { color: var(--f-vert, #1f2a24); }
+.kq-tete .logo { margin: 0; flex: none; }
