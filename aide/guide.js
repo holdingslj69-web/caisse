@@ -15,6 +15,7 @@ export const APPLIS_AIDE = {
   verbatim: { nom: 'Verbatim', lettre: 'V' },
   documents: { nom: 'Documents', lettre: 'D' },
   schedule: { nom: 'Schedule et pointeuse', lettre: 'S' },
+  primes: { nom: 'Primes', lettre: '€' },
   fideles: { nom: 'Les Fidèles du Bistrot', lettre: 'F' },
   souci: { nom: 'En cas de souci', lettre: '!' },
 };
@@ -462,6 +463,17 @@ export const FICHES = [
       'Tout y est : températures, nettoyage, réceptions, étiquettes, non-conformités et actions correctives.',
       '« Imprimer » pour le donner sur papier. Rien ne peut être modifié après coup.'] },
 
+  // ------------------------------------------------------------------ Primes
+  { id: 'primes-demarrer', appli: 'primes', titre: 'Régler les primes de l\'équipe', mots: 'prime primes cagnotte reglage regler objectif trimestre bonus equipe commencer',
+    etapes: ['Accueil › Primes (compte gérant ou administrateur).', 'Crée le trimestre : premier mois et ventes visées, hors taxes.', 'Onglet Règles : la part pour l\'équipe, le maximum, les retards acceptés.', 'Onglet Équipe : remets le règlement à chacun, puis touche « Montrer à l\'équipe ».'],
+    astuce: 'Si les ventes ne dépassent pas l\'objectif du trimestre, aucune prime n\'est due.' },
+  { id: 'primes-objectifs', appli: 'primes', titre: 'Choisir les objectifs : général, cuisine, salle, par employé', mots: 'objectif objectifs defi cuisine salle employe salarie personnel general prime',
+    etapes: ['Primes › Objectifs.', 'En haut, l\'objectif général : les ventes de chaque mois.', 'Dessous, « Ajouter un objectif » pour toute l\'équipe, la cuisine, la salle ou un employé.', 'Choisis quoi, combien, la durée et la prime, coche « Actif », puis « Enregistrer ».'],
+    astuce: 'Un objectif personnel n\'est vu que par l\'employé concerné et le gérant.' },
+  { id: 'primes-soir', appli: 'primes', titre: 'Saisir les ventes du soir pour la cagnotte', mots: 'prime cagnotte saisie soir ventes ticket fermeture jour oublie',
+    etapes: ['Primes › Aujourd\'hui › « Saisie du soir ».', 'Recopie les ventes hors taxes du ticket de fermeture et les chiffres de tes objectifs.', 'Touche « Enregistrer la journée ». Un jour oublié s\'affiche en haut de la carte.'] },
+  { id: 'primes-moi', appli: 'primes', titre: 'Suivre ma prime (salarié)', mots: 'ma prime combien part cagnotte salarie suivre',
+    etapes: ['Schedule › Ma prime, ou Accueil › Primes.', 'Tu vois ta part, l\'avance de l\'équipe et tes objectifs.', 'Le montant est brut et provisoire jusqu\'à la fin du trimestre.'] },
   // ------------------------------------------------------------------ Schedule
   { id: 'schedule-planning', appli: 'schedule', titre: 'Faire et publier le planning', mots: 'planning semaine horaires publier copier creneau coupure',
     etapes: ['Schedule › Planning : remplis la semaine (créneaux rapides, coupures).',
