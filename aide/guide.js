@@ -471,6 +471,12 @@ export const FICHES = [
   { id: 'copilote-prevision', appli: 'copilote', titre: 'Voir les ventes prévues et la météo', mots: 'prevision previsions prevoir meteo pluie soleil beau temps ventes prochains jours planning',
     etapes: ['Copilote › Prévisions.', 'Touche « Activer la météo » la première fois et accepte les conditions du service.', 'Chaque jour montre les ventes prévues, l\'effet de la météo et le poids de l\'équipe.'],
     astuce: 'La prévision s\'améliore à chaque journée de ventes saisie.' },
+  { id: 'copilote-planning', appli: 'copilote', titre: 'Faire mon planning avec les conseils du Copilote', mots: 'planning conseil heures conseillees trop de monde equipe effectif semaine copilote',
+    etapes: ['Schedule › Planning : regarde la ligne « ◎ Copilote » en bas de la grille.', 'Elle donne les ventes prévues et les heures conseillées pour chaque jour.', 'Le cadre au-dessus propose quoi déplacer. Il se met à jour à chaque créneau ajouté.'],
+    astuce: 'Règle le minimum d\'heures par jour et le pourcentage d\'équipe dans Copilote › Réglages.' },
+  { id: 'copilote-primes', appli: 'copilote', titre: 'Trouver des objectifs de prime réalisables', mots: 'objectif prime realisable atteignable proposer avis copilote realiste',
+    etapes: ['Primes › Objectifs › « Demander son avis ».', 'Le Copilote juge ton objectif de ventes, puis propose des objectifs pour la cuisine et la salle.', 'Touche « Ajouter » pour garder une proposition. Tu peux la modifier ensuite.'],
+    astuce: 'Il lui faut au moins 6 semaines de ventes par produit dans Brigade.' },
   { id: 'copilote-annee', appli: 'copilote', titre: 'Comparer avec l\'année précédente', mots: 'comparer comparaison annee precedente derniere an dernier importer csv historique anciennes ventes',
     etapes: ['Copilote › Comparer.', 'Pour ajouter d\'anciennes ventes : Copilote › Réglages › « Ventes de l\'année précédente ».', 'Choisis le fichier de ta caisse ou colle la date et le montant, puis « Importer ».'] },
   // ------------------------------------------------------------------ Primes
