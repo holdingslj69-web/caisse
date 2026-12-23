@@ -32,4 +32,4 @@ jobs:
       - name: Lancer les tests fiscaux
         run: GARDER=1 bash tests/fiscal/lancer.sh
       - name: Scellement ECDSA de bout en bout (service de signature)
-        run: node tests/fiscal/scellement.mjs
+        run: node tests/fiscal/scellement.mjs && node tests/calculs.mjs

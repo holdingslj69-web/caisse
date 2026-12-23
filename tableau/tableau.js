@@ -142,8 +142,10 @@ function calculer(id) {
       if (!J.length) return { vide: raisonResume() };
       const ds = id === 'prime_jour' ? [J[J.length - 1]] : J;
       let ca = 0, mat = 0, pers = 0, persOk = true, matOk = true;
+      const T = id === 'prime_mois' && R.total ? R.total : null;   // total du mois calculé par Brigade : même chiffre que le point du soir
       ds.forEach(d => { const x = R.jours[d]; ca += Number(x.ca) || 0; if (x.mat == null) matOk = false; else mat += Number(x.mat) || 0; const p = persJour(d); if (p == null) persOk = false; else pers += p; });
       if (!D.personnel?.ok) return { vide: raisonPerso() };
+      if (T) { ca = Number(T.ca) || 0; mat = Number(T.mat) || 0; matOk = T.mat != null; }
       if (!matOk) return { vide: 'Crée les fiches techniques de tes plats' };
       if (!persOk || !ca) return { vide: 'Il manque des heures ou des ventes pour ce calcul' };
       const prime = (mat + pers) / ca;
@@ -158,9 +160,10 @@ function calculer(id) {
     }
     case 'matiere_mois': {
       if (!J.length) return { vide: raisonResume() };
-      let ca = 0, mat = 0; J.forEach(d => { ca += Number(R.jours[d].ca) || 0; mat += Number(R.jours[d].mat) || 0; });
+      let ca = 0, mat = 0; if (R.total) { ca = Number(R.total.ca) || 0; mat = Number(R.total.mat) || 0; }
+      else J.filter(d => R.jours[d].mat != null).forEach(d => { ca += Number(R.jours[d].ca) || 0; mat += Number(R.jours[d].mat) || 0; });   // un jour sans coût connu ne compte ni en ventes ni en coût
       if (!ca || !mat) return { vide: 'Crée les fiches techniques de tes plats' };
-      return { val: pc(mat / ca), sous: `${eur(mat)} · fiches sur ${pc(R.couverture)} du CA` };
+      return { val: pc(mat / ca), sous: `${eur(mat)} HT · fiches sur ${pc(R.couverture)} du CA${R.couverture < .5 ? ', estimation fragile' : ''}`, etat: R.couverture < .5 ? 'att' : '' };
     }
     case 'personnel_semaine': {
       if (!D.personnel?.ok) return { vide: raisonPerso() };
