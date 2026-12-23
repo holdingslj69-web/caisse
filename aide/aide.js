@@ -5,7 +5,10 @@ import { CONFIG } from '../js/config.js';
 import { sb, rpc, traduire, esc, toast } from '../js/outils.js';
 import { brancherMenuApplis } from '../js/applis.js';
 import { envoyerEmail, erreursRecentes, appareil, ETAT_EMAIL } from '../js/signalement.js';
-import { FICHES, APPLIS_AIDE } from './guide.js';
+import { FICHES as TOUTES_FICHES, APPLIS_AIDE } from './guide.js';
+
+// Une fiche rangée dans une appli inconnue ne doit jamais bloquer la recherche : on la range dans « Pour bien démarrer »
+const FICHES = TOUTES_FICHES.map(f => APPLIS_AIDE[f.appli] ? f : { ...f, appli: 'debuter' });
 
 brancherMenuApplis('#logo-applis', 'aide');
 const $ = s => document.querySelector(s);
