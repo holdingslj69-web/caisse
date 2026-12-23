@@ -32,6 +32,7 @@ const APPS = [
   ['hygiene', 'Hygiène (HACCP) : températures, nettoyage, traçabilité des produits, registre sanitaire'],
   ['aide', 'Mode d\'emploi, questions, signalement d\'un problème'],
   ['schedule', 'Planning, demandes, heures, registre du personnel ; pointeuse sur la tablette du Bistrot'],
+  ['copilote', 'Pilotage du gérant : résultat du jour, prévisions (météo : MET Norway, licence CC BY 4.0), comparaison avec l\'année précédente'],
   ['primes', 'Primes sur objectifs de l\'équipe : cagnotte du trimestre, part de chaque salarié'],
   ['fideles', 'Programme de fidélité des clients (site séparé)'],
   ['documents', 'Classement des factures fournisseurs et autres documents de l\'entreprise (GED)'],
