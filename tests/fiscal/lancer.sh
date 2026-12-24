@@ -33,7 +33,7 @@ psql -X -v ON_ERROR_STOP=1 -d "$BASE" -f "$ICI/28_cloture_notes.sql" 2>&1 | sed 
 test "${PIPESTATUS[0]}" -eq 0
 # Hygiène (appli à part, même base) : accès des applis puis registre HACCP
 psql -X -q -v ON_ERROR_STOP=1 -d "$BASE" -c "create or replace function public.mon_niveau() returns text language sql stable as \$\$ select coalesce(nullif(current_setting('test.niveau', true), ''), 'proprietaire') \$\$;" > /dev/null
-for f in acces_v1 hygiene_v1 hygiene_v2 hygiene_v3 hygiene_v4 hygiene_v5 prenoms_v1; do echo "→ $f.sql"; $P -f "$RACINE/supabase/$f.sql" > /dev/null; done
+for f in acces_v1 hygiene_v1 hygiene_v2 hygiene_v3 hygiene_v4 hygiene_v5 hygiene_v6 prenoms_v1; do echo "→ $f.sql"; $P -f "$RACINE/supabase/$f.sql" > /dev/null; done
 psql -X -v ON_ERROR_STOP=1 -d "$BASE" -f "$ICI/30_hygiene.sql" 2>&1 | sed -n 's/^.*NOTICE:  //p; /ÉCHEC\|ERROR/p'
 test "${PIPESTATUS[0]}" -eq 0
 psql -X -v ON_ERROR_STOP=1 -d "$BASE" -f "$ICI/31_hygiene_sondes.sql" 2>&1 | sed -n 's/^.*NOTICE:  //p; /ÉCHEC\|ERROR/p'
@@ -64,5 +64,7 @@ test "${PIPESTATUS[0]}" -eq 0
 psql -X -v ON_ERROR_STOP=1 -d "$BASE" -f "$ICI/41_ged_factures.sql" 2>&1 | sed -n 's/^.*NOTICE:  //p; /ÉCHEC\|ERROR\|TOUS LES TESTS/p'
 test "${PIPESTATUS[0]}" -eq 0
 psql -X -v ON_ERROR_STOP=1 -d "$BASE" -f "$ICI/42_carte_fiches.sql" 2>&1 | sed -n 's/^.*NOTICE:  //p; /ÉCHEC\|ERROR\|TOUS LES TESTS/p'
+test "${PIPESTATUS[0]}" -eq 0
+psql -X -v ON_ERROR_STOP=1 -d "$BASE" -f "$ICI/45_livraison.sql" 2>&1 | sed -n 's/^.*NOTICE:  //p; /ÉCHEC\|ERROR/p'
 test "${PIPESTATUS[0]}" -eq 0
 [ -n "${GARDER:-}" ] || dropdb "$BASE"

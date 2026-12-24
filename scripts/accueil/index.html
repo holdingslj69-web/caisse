@@ -18,49 +18,33 @@
     main { max-width: 920px; margin: 0 auto; padding: 22px 16px 40px; }
     h2 { font-family: Georgia, serif; font-weight: 400; font-size: 20px; margin: 18px 4px 10px; }
     .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-    a.appli { display: flex; gap: 14px; align-items: center; background: var(--carte); border: 1px solid var(--ligne); border-radius: 14px; padding: 14px 16px; color: inherit; text-decoration: none; min-height: 76px; }
-    a.appli:hover, a.appli:focus-visible { border-color: var(--vert); outline: none; }
-    a.appli i { font-style: normal; width: 48px; height: 48px; flex: none; border-radius: 12px; background: var(--vert); color: var(--creme); box-shadow: inset 0 0 0 2px var(--or);
+    .appli { display: flex; gap: 14px; align-items: center; background: var(--carte); border: 1px solid var(--ligne); border-radius: 14px; padding: 14px 16px; color: inherit; text-decoration: none; min-height: 76px; }
+    .appli:hover, .appli:focus-visible { border-color: var(--vert); outline: none; }
+    .appli i { font-style: normal; width: 48px; height: 48px; flex: none; border-radius: 12px; background: var(--vert); color: var(--creme); box-shadow: inset 0 0 0 2px var(--or);
       display: grid; place-items: center; font-family: Georgia, serif; font-size: 26px; }
-    a.appli b { display: block; font-size: 17px; }
-    a.appli span { color: var(--gris); font-size: 14px; }
-    a.aide { display: flex; gap: 14px; align-items: center; background: var(--vert); color: var(--creme); border-radius: 16px; padding: 16px 18px; text-decoration: none; box-shadow: inset 0 0 0 2px var(--or); margin-bottom: 6px; }
-    a.aide i { font-style: normal; width: 52px; height: 52px; flex: none; border-radius: 14px; background: var(--or); color: var(--vert); display: grid; place-items: center; font-family: Georgia, serif; font-size: 30px; font-weight: 700; }
-    a.aide b { display: block; font-size: 19px; font-family: Georgia, serif; font-weight: 400; }
-    a.aide span { color: #e4dccb; font-size: 14px; }
-    a.aide em { margin-left: auto; font-style: normal; font-size: 24px; color: var(--or); }
+    .appli b { display: block; font-size: 17px; }
+    .appli span { color: var(--gris); font-size: 14px; }
+    header { position: relative; }
+    header a.aide { position: absolute; right: 16px; top: 50%; margin-top: -24px; width: 48px; height: 48px; border-radius: 50%; border: 2px solid var(--or); color: var(--or); display: grid; place-items: center; font: 700 24px Georgia, serif; text-decoration: none; }
+    button.porte { width: 100%; font: inherit; text-align: left; cursor: pointer; } button.porte::after { content: '⌄'; margin-left: auto; color: var(--gris); font-size: 22px; } button.porte[aria-expanded="true"] { border-color: var(--or); }
+    .grille { grid-auto-flow: dense; } @media (min-width: 900px) { #service { grid-template-columns: repeat(4, 1fr); } } .sous-portes[hidden] { display: none; }
+    .sous-portes { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; padding: 12px; border-radius: 14px; background: #ece4d6; }
+    a.appli.petite { min-height: 60px; padding: 10px 12px; } a.appli.petite i { width: 38px; height: 38px; font-size: 20px; }
     footer { text-align: center; color: var(--gris); font-size: 12px; padding: 0 16px 30px; }
   </style>
 </head>
 <body>
-  <header><small>Le Bistrot</small><h1>Toutes les applis</h1></header>
+  <header><small>Le Bistrot</small><h1 id="bonjour">Bonjour</h1><a class="aide" href="/caisse/aide/" aria-label="Mode d'emploi" title="Mode d'emploi">?</a></header>
   <main>
-    <a class="aide" data-appli="tableau" href="/caisse/tableau/"><i>T</i><div><b>Tableau de bord</b><span>Tes chiffres du jour : prime cost, équipe, demandes, ventes. Puis toutes tes applis.</span></div><em>›</em></a>
-    <a class="aide" href="/caisse/aide/"><i>?</i><div><b>Mode d'emploi</b><span>Pose ta question, l'assistant t'explique comment faire. Un problème ? Il prévient l'administrateur.</span></div><em>›</em></a>
     <h2>Le service</h2>
-    <div class="grille">
-      <a class="appli" data-appli="caisse" href="/caisse/caisse.html"><i>C</i><div><b>Caisse</b><span>Prise de commande et encaissement</span></div></a>
-      <a class="appli" data-appli="cuisine" href="/caisse/cuisine.html"><i>K</i><div><b>Écran cuisine</b><span>Bons à préparer en cuisine et au bar</span></div></a>
-      <a class="appli" data-appli="documents" href="/caisse/documents/"><i>D</i><div><b>Documents</b><span>Factures fournisseurs et documents, classés par fournisseur et par date</span></div></a>
-      <a class="appli" data-appli="verbatim" href="/caisse/verbatim/"><i>V</i><div><b>Verbatim</b><span>Rendez-vous pro transcrits, résumés et rangés</span></div></a>
-      <a class="appli" data-appli="site" href="/caisse/site/admin.html"><i>W</i><div><b>Mon site</b><span>Site internet, réservations en ligne, boutique (vins, traiteur)</span></div></a>
-      <a class="appli" data-appli="hygiene" href="/caisse/hygiene/"><i>H</i><div><b>Hygiène</b><span>Températures, nettoyage, traçabilité, registre HACCP</span></div></a>
-      <a class="appli" data-appli="fideles" href="https://fideles-du-seze.pages.dev/"><i>F</i><div><b>Les Fidèles du Bistrot</b><span>Fidélité, abonnement café, comptoir</span></div></a>
+    <div class="grille" id="service">
+      <a class="appli" data-appli="caisse" href="/caisse/caisse.html"><i>C</i><div><b>Caisse</b><span>Commandes et encaissement</span></div></a>
+      <a class="appli" data-appli="cuisine" href="/caisse/cuisine.html"><i>K</i><div><b>Écran cuisine</b><span>Bons à préparer</span></div></a>
+      <a class="appli" data-appli="pointeuse" href="/schedule/pointeuse.html"><i>P</i><div><b>Pointeuse</b><span>Arrivée et départ, sur la tablette</span></div></a>
+      <a class="appli" data-appli="hygiene" href="/caisse/hygiene/"><i>✓</i><div><b>À faire</b><span>Livraison, températures, nettoyage</span></div></a>
     </div>
-    <h2>La gestion</h2>
-    <div class="grille">
-      <a class="appli" data-appli="copilote" href="/schedule/copilote.html"><i>◎</i><div><b>Copilote</b><span>Ce qu'il te reste chaque jour, prévisions avec la météo, année précédente</span></div></a>
-      <a class="appli" data-appli="gestion" href="/caisse/"><i>C</i><div><b>Espace gérant</b><span>Carte, plan de salle, ventes, réglages</span></div></a>
-      <a class="appli" data-appli="brigade" href="/caisse/brigade/"><i>B</i><div><b>Brigade</b><span>Factures, prix fournisseurs, inventaire, marge</span></div></a>
-      <a class="appli" data-appli="carte" href="/caisse/carte/"><i>L</i><div><b>La Carte</b><span>Carte des clients : QR code des tables et version papier</span></div></a>
-      <a class="appli" data-appli="macom" href="/caisse/macom/"><i>M</i><div><b>Ma Com'</b><span>Réseaux sociaux, avis clients, idées de publications</span></div></a>
-    </div>
-    <h2>L'équipe</h2>
-    <div class="grille">
-      <a class="appli" data-appli="schedule" href="/schedule/"><i>S</i><div><b>Schedule</b><span>Planning, demandes, heures</span></div></a>
-      <a class="appli" data-appli="primes" href="/schedule/primes.html"><i>€</i><div><b>Primes</b><span>Cagnotte, objectifs de l'équipe, de la cuisine et par employé</span></div></a>
-      <a class="appli" data-appli="pointeuse" href="/schedule/pointeuse.html"><i>S</i><div><b>Pointeuse</b><span>Sur la tablette fixe du Bistrot</span></div></a>
-    </div>
+    <h2>Le restaurant</h2>
+    <div class="grille" id="portes"></div>
   </main>
   <footer>Le Bistrot · 10 rue de Sèze, 69006 Lyon</footer>
   <footer class="pied-bistrot" data-appli="accueil"></footer>

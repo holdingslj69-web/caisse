@@ -3,7 +3,7 @@
 -- accueil_moi() : niveau, poste, accès appli par appli et nombre de choses à faire (pastilles rouges de l'accueil et du menu).
 -- Lecture seule, que des nombres (aucun nom de client ni de salarié). Chaque source est facultative :
 -- une appli pas encore installée donne simplement 0.
---   hygiene   : frigos sans relevé aujourd'hui + non-conformités à traiter
+--   hygiene   : frigos sans relevé aujourd'hui + non-conformités à traiter + livraisons à vérifier (responsables)
 --   schedule  : demandes des salariés en attente (responsables)
 --   site      : demandes de réservation du site à confirmer + commandes de la boutique payées à préparer
 --   caisse    : commandes de la boutique prêtes à remettre
@@ -28,6 +28,10 @@ begin
              and not exists (select 1 from hyg_releves r where r.equipement_id = q.id and r.cree_le >= $2)' into k using o, debut;
     execute 'select count(*) from hyg_non_conformites where owner_id = $1 and statut = ''ouverte''' into k2 using o;
     b := b || jsonb_build_object('hygiene', k + k2);
+    if public.peut_gerer() and to_regclass('public.hyg_livraisons') is not null then
+      execute 'select count(*) from hyg_livraisons where owner_id = $1 and statut = ''a_verifier''' into k using o;
+      b := b || jsonb_build_object('hygiene', (b->>'hygiene')::int + k);
+    end if;
   end if;
   if public.peut_gerer() and to_regclass('public.requests') is not null then
     execute 'select count(*) from requests where owner_id = $1 and status = ''attente''' into k using o;

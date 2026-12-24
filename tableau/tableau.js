@@ -7,7 +7,7 @@
 // Le choix des chiffres est gardé sur l'appareil (pratique, sans donnée sensible).
 import { CONFIG } from '../js/config.js';
 import { sb, rpc, traduire, eur, esc, isoJour } from '../js/outils.js';
-import { APPLIS, brancherMenuApplis, proposerPrenom } from '../js/applis.js';
+import { brancherMenuApplis, proposerPrenom } from '../js/applis.js';
 
 const $ = s => document.querySelector(s);
 const pc = x => (x == null || !isFinite(x) ? '—' : (x * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' %');
@@ -82,13 +82,14 @@ async function demarrer() {
   // Case « Tableau de bord » (Espace gérant › Accès équipe) : un responsable peut en être privé
   try { if (await rpc('acces_appli', { p_appli: 'tableau' }) === false) { montrerLogin('Le gérant t\'a retiré l\'accès au tableau de bord.'); $('#tb-form').hidden = true; return; } }
   catch { /* base sans la case (acces_v1.sql ancien) : comme avant */ }
+  // Gérant et administrateurs : un seul endroit pour les chiffres, le Copilote
+  if (niveau !== 'manager' && !new URLSearchParams(location.search).has('ici')) { location.replace('/schedule/copilote.html'); return; }
   moi = { uid: s.user.id, etab, niveau, admin: niveau === 'proprietaire' || niveau === 'admin' };
   $('#tb-login').hidden = true; $('#tb-tableau').hidden = false; $('#tb-choisir').hidden = false;
   const h = new Date().getHours();
   $('#tb-bonjour').textContent = h >= 18 ? 'Bonsoir' : 'Bonjour';
   rpc('prenom_moi').then(p => { if (p) $('#tb-bonjour').textContent += ' ' + p; else proposerPrenom(null, x => rpc('prenom_definir', { p_prenom: x })); }).catch(() => {});
   $('#tb-date').textContent = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  dessinerApplis();
   dessiner(true);
   await charger();
 }
@@ -221,11 +222,6 @@ function dessiner(chargement) {
       <span class="tb-val">${esc(r.vide || r.val)}</span>
       ${r.sous ? `<span class="tb-sous">${esc(r.sous)}</span>` : ''}</a>`;
   }).join('');
-}
-
-function dessinerApplis() {
-  $('#tb-applis').innerHTML = APPLIS.filter(a => !['accueil', 'tableau'].includes(a.id))
-    .map(a => `<a href="${a.href}"><i aria-hidden="true">${esc(a.lettre)}</i><span><b>${esc(a.nom)}</b><span>${esc(a.sous)}</span></span></a>`).join('');
 }
 
 // ------------------------------------------------------------------ Choisir ses chiffres

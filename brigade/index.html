@@ -1836,6 +1836,9 @@ function syncDocType(){const bl=isBL(),nd=$('#mType').value==='ndf';$('#ndfRow')
  $('#mPublish').dataset.bl=bl?'1':'';if(draft)updateCtrl()}
 $('#mType').addEventListener('change',syncDocType);
 $('#mNdf').onclick=publishNdf;
+// Livraisons vérifiées dans Hygiène : le stock monte à la première ouverture de Brigade (une seule fois par bon, la base refuse le double)
+const livStock=new Set();
+function livraisonsStock(){let vus=[];try{vus=JSON.parse(localStorage.getItem('brigade.livraisons')||'[]')}catch{}const n=(bls||[]).filter(b=>b.src==='livraison'&&Date.now()-b.at<15*864e5&&!vus.includes(b.id)&&!livStock.has(b.id));if(!n.length||!window.brigadeCaisse)return;n.forEach(b=>{livStock.add(b.id);blStock(b)});try{localStorage.setItem('brigade.livraisons',JSON.stringify([...vus,...n.map(b=>b.id)].slice(-200)))}catch{}}
 const blStock=bl=>{try{window.brigadeCaisse&&window.brigadeCaisse.entreeStock({id:'bl-'+bl.id,fn:bl.fn,num:bl.num,livraison:{lignes:(bl.lignes||[]).map(l=>({p:l.p,u:l.u,recu:l.qb}))}})}catch(e){}};
 async function publishBL(){
  const nom=$('#mFour').value.trim(),ville=$('#mVille').value.trim();
@@ -2267,7 +2270,7 @@ async function saveMods(v){mods=v;try{localStorage.setItem('brigade.mods',JSON.s
  if(db&&uid)try{await db.doc('data/users/'+uid+'/profil').set({mods:v,maj:Date.now()})}catch{}applyMods()}
 function applyMods(){
  let m=(mods||MODS.map(x=>x.k)).filter(k=>MODS.some(x=>x.k===k));if(!m.length)m=MODS.map(x=>x.k);
- $('#nav').innerHTML='<a href="#accueil">Accueil</a><a href="#factures">Factures</a><a href="#fiches"><span class="gd">Fiches techniques</span><span class="pt">Fiches</span></a><a href="#inventaire">Inventaire</a>';
+ $('#nav').innerHTML='<a href="#accueil">Accueil</a><a href="#factures">Factures</a><a href="#fiches"><span class="gd">Fiches techniques</span><span class="pt">Fiches</span></a><a href="#inventaire">Inventaire</a><a href="../documents/">Documents</a>';
  document.querySelectorAll('#v-accueil [data-mod]').forEach(e=>e.hidden=!e.dataset.mod.split(' ').some(k=>m.includes(k)));
  let q=0;document.querySelectorAll('.quick [data-mod]').forEach(e=>{if(!e.hidden&&q++>=3)e.hidden=true});
  $('#regList').innerHTML=chooserHTML(m);route();renderMoney();if(typeof renderHz==='function')renderHz();
@@ -2307,7 +2310,7 @@ setFiche(EX);renderSaisons();renderFiches();renderCommu();renderMerc();renderFac
   altCol().onSnapshot(s=>{ast={};s.docs.forEach(d=>{const v=d.data();if(v&&v.st)ast[d.id]=v});keepFocus($('#'+hzHost().id),renderHz);claimLinks();renderHome()},()=>{});
   facCol().onSnapshot(s=>{facs=s.docs.map(d=>d.data()).filter(f=>f&&f.id).sort((a,b)=>(Date.parse(b.d)||b.at)-(Date.parse(a.d)||a.at));renderFacs();renderHome();renderDash();renderFs();renderMois();keepFocus($('#cmView'),renderCmd)},()=>{facs=facs||[];renderFacs()});
   litCol().onSnapshot(s=>{lits=s.docs.map(d=>d.data()).filter(l=>l&&l.id).sort((a,b)=>(b.at||0)-(a.at||0));renderLits();renderHome();renderDash();renderFs();renderMois()},()=>{lits=lits||[];renderLits()});
-  blCol().onSnapshot(s=>{bls=s.docs.map(d=>d.data()).filter(b=>b&&b.id).sort((a,b)=>(b.d||'').localeCompare(a.d||'')||b.at-a.at);renderFacs();keepFocus($('#moBody'),renderMois);keepFocus($('#cmView'),renderCmd)},()=>{bls=[]});
+  blCol().onSnapshot(s=>{bls=s.docs.map(d=>d.data()).filter(b=>b&&b.id).sort((a,b)=>(b.d||'').localeCompare(a.d||'')||b.at-a.at);livraisonsStock();renderFacs();keepFocus($('#moBody'),renderMois);keepFocus($('#cmView'),renderCmd)},()=>{bls=[]});
   ofCol().onSnapshot(s=>{offres=s.docs.map(d=>d.data()).filter(o=>o&&o.id).sort((a,b)=>b.at-a.at);if(ofOpen)keepFocus($('#fsView'),renderFs)},()=>{offres=[]});
   ndfCol().onSnapshot(s=>{ndfs=s.docs.map(d=>d.data()).filter(n=>n&&n.id).sort((a,b)=>(b.d||'').localeCompare(a.d||''));renderFacs();keepFocus($('#moBody'),renderMois)},()=>{ndfs=[]});
   cmdCol().onSnapshot(s=>{cmds=s.docs.map(d=>d.data()).filter(o=>o&&o.id).sort((a,b)=>b.at-a.at);keepFocus($('#cmView'),renderCmd)},()=>{cmds=[]});
