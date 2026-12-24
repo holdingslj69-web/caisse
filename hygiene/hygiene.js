@@ -7,6 +7,7 @@ import { sb, rpc, traduire, esc, toast, modale } from '../js/outils.js';
 import { brancherMenuApplis, proposerPrenom } from '../js/applis.js';
 import { vueEtiquettes, imprimerEtiquette, preparerDepuisLot, aSurveiller, ligneSurveiller, sortir, GENRES } from './etiquettes.js';
 import { vueNuisibles, vueFormations, passageEnRetard, prochainPassage } from './suivis.js';
+import { memo } from '../js/memo.js';
 import { vuePms, CONTACTS } from './pms.js';
 import { deposer, remplirPhotos } from './fichiers.js';
 import { vueLivraison, ouvrirLivraison, rangerBons } from './livraison.js';
@@ -175,7 +176,7 @@ function vueAFaire(el) {
   el.innerHTML = `<h2>${rien ? 'Tout est fait' : 'À faire'}</h2><p class="muted">Bonjour ${esc(moi.nom.split(' ')[0])} · ${esc(dateLongue(aujourdhui()))}${rien ? ' · rien à faire pour l\'instant.' : ''}</p>
     ${lignes.length ? `<div class="af-liste">${lignes.join('')}</div>` : ''}
     ${jeter.length ? `<h3>À utiliser ou à jeter</h3><div class="liste">${jeter.slice(0, 12).map(ligneSurveiller).join('')}</div>` : ''}
-    ${dlc.length ? `<h3>Dates limites proches</h3><div class="af-liste">${dlc.slice(0, 8).map(l => `<div class="af-ligne ${l.dlc < aujourdhui() ? 'urgent' : ''}"><div><b>${esc(l.produit)}</b><small>${l.dlc < aujourdhui() ? 'dépassée : à jeter' : l.dlc === aujourdhui() ? 'aujourd\'hui' : 'le ' + dateFr(l.dlc)}${l.numero_lot ? ' · lot ' + esc(l.numero_lot) : ''}</small></div></div>`).join('')}</div>` : ''}
+    ${dlc.length ? `<h3>Dates limites proches${memo('dlc')}</h3><div class="af-liste">${dlc.slice(0, 8).map(l => `<div class="af-ligne ${l.dlc < aujourdhui() ? 'urgent' : ''}"><div><b>${esc(l.produit)}</b><small>${l.dlc < aujourdhui() ? 'dépassée : à jeter' : l.dlc === aujourdhui() ? 'aujourd\'hui' : 'le ' + dateFr(l.dlc)}${l.numero_lot ? ' · lot ' + esc(l.numero_lot) : ''}</small></div></div>`).join('')}</div>` : ''}
     ${duJour.length ? `<h3>Nettoyage du jour</h3><div class="carte liste-net">${duJour.map(coche).join('')}</div>` : ''}
     ${autres.length ? `<details class="carte"><summary>Nettoyage de la semaine et du mois : ${autres.length} à faire</summary><div class="liste-net">${autres.map(coche).join('')}</div></details>` : ''}
     <h3>Il se passe quelque chose ?</h3>
@@ -505,7 +506,7 @@ function vueIntoxication(el) {
 function vueNC(el) {
   const N = D.nc.filter(n => filtreNC === 'toutes' || n.statut === filtreNC);
   el.innerHTML = `
-    <div class="titre-ligne"><h2>Écarts</h2><button class="btn primary" id="nouvelle-nc">＋ Nouvelle</button></div>
+    <div class="titre-ligne"><h2>Écarts${memo('ecart')}</h2><button class="btn primary" id="nouvelle-nc">＋ Nouvelle</button></div>
     <p class="muted">Tout écart (température, produit abîmé, nuisible, panne…) et ce qu'on a fait pour le corriger.</p>
     <div class="puces">${[['ouverte', 'À traiter'], ['traitee', 'Traitées'], ['toutes', 'Toutes']].map(([k, l]) => `<button class="puce ${filtreNC === k ? 'actif' : ''}" data-filtre="${k}">${l}</button>`).join('')}</div>
     <div class="liste">${N.map(n => `<div class="element ${n.statut === 'ouverte' ? 'ko' : ''}"><div><b>${esc(n.constat)}</b>

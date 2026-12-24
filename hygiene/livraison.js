@@ -4,6 +4,7 @@ import { CONFIG } from '../js/config.js';
 import { sb, rpc, traduire, esc, toast } from '../js/outils.js';
 import { deposer, adresses, remplirPhotos } from './fichiers.js';
 import { FAMILLES } from './photos.js';
+import { memo } from '../js/memo.js';
 
 const TEMPS = { poisson: ['Poisson, viande hachée', 2, 2], viande: ['Viande, crème, frais', 4, 4], congele: ['Surgelés', -18, -15] };
 const nombre = v => { const x = parseFloat(String(v ?? '').replace(',', '.').replace(/[−–]/, '-')); return Number.isFinite(x) ? x : null; };
@@ -37,7 +38,7 @@ function recevoir(el, { D, moi, recharger, allerA }) {
         <section class="carte liv-etape" id="liv-etiq"><h3><i>2</i>Les étiquettes, à la suite</h3>
           <div class="ph-prises">${minis(saisie.photos, 'photos')}${saisie.photos.length < 60 ? prendre('photos', 'Photo des étiquettes', 'Lot et date bien lisibles. Plusieurs produits par photo si c\'est net') : ''}</div>
           <label class="lien liv-choisir">Choisir dans mes photos<input type="file" accept="image/*" multiple data-photo="photos" hidden></label></section>
-        <section class="carte liv-etape" id="liv-temps"><h3><i>3</i>La température</h3>
+        <section class="carte liv-etape" id="liv-temps"><h3><i>3</i>La température${memo('temp_reception')}</h3>
           ${saisie.rienFrais ? '' : `<div class="liv-temps">${Object.entries(TEMPS).map(([k, [n, m]]) => `<label><span>${n}<small>${String(m).replace('-', '−')} °C au plus</small></span><input name="t-${k}" inputmode="text" autocomplete="off" placeholder="°C" value="${esc(saisie.t[k] ?? '')}"></label>`).join('')}</div><p class="small muted">Un produit de chaque suffit. Laisse vide ce qui n'a pas été livré.</p><p class="erreur" id="liv-chaud" role="alert" hidden></p>`}
           <label class="check"><input type="checkbox" name="rien" ${saisie.rienFrais ? 'checked' : ''}> Rien de frais ni de surgelé</label></section>
         <button class="btn primary grand" id="liv-ok">C'est reçu</button></form>
