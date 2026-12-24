@@ -7,6 +7,7 @@
 // Le choix des chiffres est gardé sur l'appareil (pratique, sans donnée sensible).
 import { CONFIG } from '../js/config.js';
 import { sb, rpc, traduire, eur, esc, isoJour } from '../js/outils.js';
+import { memo } from '../js/memo.js';
 import { brancherMenuApplis, proposerPrenom } from '../js/applis.js';
 
 const $ = s => document.querySelector(s);
@@ -218,7 +219,7 @@ function dessiner(chargement) {
     const appli = r.appli || def.appli;
     const cls = ['tb-ind', r.vide ? 'vide' : '', r.etat || '', r.charge ? 'charge' : ''].filter(Boolean).join(' ');
     return `<a class="${cls}" href="${LIEN[appli]}"><span class="tb-appli">${esc(NOM[appli])}</span>
-      <span class="tb-etiq">${esc(def.titre)}</span>
+      <span class="tb-etiq">${esc(def.titre)}${memo({ prime_jour: 'prime_cost', prime_mois: 'prime_cost', ca_jour: 'ca_ht', matiere_mois: 'food_cost', personnel_semaine: 'masse_salariale' }[id])}</span>
       <span class="tb-val">${esc(r.vide || r.val)}</span>
       ${r.sous ? `<span class="tb-sous">${esc(r.sous)}</span>` : ''}</a>`;
   }).join('');

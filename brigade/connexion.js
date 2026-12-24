@@ -3,6 +3,7 @@
 import { CONFIG } from '../js/config.js';
 import { sb, rpc, traduire } from '../js/outils.js';
 import { brancherMenuApplis, proposerPrenom } from '../js/applis.js';
+import '../js/memo.js';
 import { gedClasser, gedDeLaFacture, gedUrl } from '../js/ged.js';
 
 // Documents (GED) : chaque facture importée dans Brigade est rangée avec son fichier d'origine (classée par fournisseur, date, numéro).

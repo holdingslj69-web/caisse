@@ -1,5 +1,6 @@
 // Documents › À payer et Fournisseurs. Calculs dans la base (supabase/ged_v2.sql) ; fiches partagées avec Brigade.
 // Aucun paiement n'est fait ici et aucun RIB n'est gardé.
+import { memo } from '../js/memo.js';
 import { rpc, esc, toast, confirmer, modale } from '../js/outils.js';
 
 const JOURS = ['Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.', 'Dim.'];
@@ -35,7 +36,7 @@ export async function vueAPayer(el, { ouvrirDoc, fournisseur }) {
     <span class="acts">${f.doc_id ? `<button class="btn petit" data-voir="${f.doc_id}">Voir</button>` : ''}${f.paye_le ? `<button class="btn petit" data-non="${esc(f.ref)}">Annuler</button>` : `<button class="btn petit" data-date="${esc(f.ref)}">Date</button><button class="btn primary petit" data-oui="${esc(f.ref)}">Payée ✓</button>`}</span></div>`;
   const bloc = (t, l, cls = '') => l.length ? `<h3 class="ged-mois">${t} <span class="ged-somme ${cls}">${eur(somme(l))}</span></h3><div class="ged-liste">${l.map(ligne).join('')}</div>` : '';
   el.innerHTML = `
-    ${suivies.length ? `<div class="ged-kpis"><div class="${retard.length ? 'ko' : ''}"><small>En retard</small><b>${eur(somme(retard))}</b></div><div><small>Dans les 7 jours</small><b>${eur(somme(sem))}</b></div><div><small>Total à payer</small><b>${eur(somme(suivies))}</b></div></div>` : '<div class="ged-vide"><h2>Rien à payer</h2><p>Scanne tes factures dans <b>Brigade</b> : elles arrivent ici avec leur date limite, et la cloche te prévient avant.</p></div>'}
+    ${suivies.length ? `<div class="ged-kpis"><div class="${retard.length ? 'ko' : ''}"><small>En retard${memo('echeance')}</small><b>${eur(somme(retard))}</b></div><div><small>Dans les 7 jours</small><b>${eur(somme(sem))}</b></div><div><small>Total à payer</small><b>${eur(somme(suivies))}</b></div></div>` : '<div class="ged-vide"><h2>Rien à payer</h2><p>Scanne tes factures dans <b>Brigade</b> : elles arrivent ici avec leur date limite, et la cloche te prévient avant.</p></div>'}
     ${sansDelai.length ? `<button class="ged-alerte" id="b-delais">⏱️ Délai de paiement à régler : ${esc(sansDelai.slice(0, 3).join(', '))}${sansDelai.length > 3 ? '…' : ''}. En attendant, je compte 30 jours.</button>` : ''}
     ${avoirs.length ? `<details class="ged-plus"><summary>↩︎ ${avoirs.length} avoir${avoirs.length > 1 ? 's' : ''} à déduire : ${eur(somme(avoirs))}</summary><div class="ged-liste">${avoirs.map(f => `<div class="ged-ligne fac"><span class="nm"><b>${esc(f.fournisseur)}</b><small>${f.numero ? `n° ${esc(f.numero)} · ` : ''}${dateFr(f.date_doc)}</small></span><span class="dr">${montant(f)}</span><span class="acts">${f.doc_id ? `<button class="btn petit" data-voir="${f.doc_id}">Voir</button>` : ''}<button class="btn petit" data-oui="${esc(f.ref)}">Déduit ✓</button></span></div>`).join('')}</div></details>` : ''}
     ${bloc('En retard', retard, 'ko')}${bloc('Dans les 7 jours', sem)}${bloc('Plus tard', tard)}

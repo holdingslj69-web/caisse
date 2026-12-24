@@ -330,10 +330,10 @@ td input,td select{min-height:40px;padding:6px 8px}
    </div>
    <div class="ft-et"><h3><i>3</i> Le prix</h3>
     <div class="ft-prix">
-     <div><small>Coût d'une portion</small><b id="rPortion">–</b></div>
-     <div><small id="rPVL">Prix proposé TTC</small><b id="rPV">–</b><button class="btn sm" id="prendrePV" type="button">Prendre ce prix</button></div>
+     <div><small>Coût d'une portion<span class="memo" role="button" tabindex="0" data-memo="cout_portion" aria-label="C'est quoi ?">?</span></small><b id="rPortion">–</b></div>
+     <div><small><span id="rPVL">Prix proposé TTC</span><span class="memo" role="button" tabindex="0" data-memo="prix_propose" aria-label="C'est quoi ?">?</span></small><b id="rPV">–</b><button class="btn sm" id="prendrePV" type="button">Prendre ce prix</button></div>
      <div><label for="fCarte">Mon prix de vente TTC</label><input id="fCarte" type="number" min="0" step="any" inputmode="decimal" placeholder="à fixer"></div>
-     <div class="ft-marge"><small id="rRatioL">Marge brute</small><b id="rRatio">–</b><span class="meta" id="rMarge"></span></div>
+     <div class="ft-marge"><small><span id="rRatioL">Marge brute</span><span class="memo" role="button" tabindex="0" data-memo="marge_brute" aria-label="C'est quoi ?">?</span></small><b id="rRatio">–</b><span class="meta" id="rMarge"></span></div>
     </div>
     <div class="ft-carte" id="ftCarte" hidden><span></span><button class="btn env" id="envCarte" type="button">Mettre sur la carte</button></div>
    </div>
@@ -823,7 +823,7 @@ function renderFiches_(){
  if(!db||!uid){K.innerHTML='';el.innerHTML='<div class="empty">Connecte-toi pour retrouver tes fiches ici.</div>';return}
  if(fiches==null){el.innerHTML='<div class="empty">Chargement de tes fiches…</div>';return}
  const tout=fcRows(true).filter(r=>catDe(r.f)===fcat),rows=tout.filter(r=>estRecette(r.f)),fc=foodCost(tout),over=tout.filter(r=>r.b.ratio!=null&&r.b.ratio>r.b.obj+.05),up=tout.filter(r=>r.b.p>r.a.p*1.005);
- K.className='ft-bilan';K.innerHTML=!tout.length?'':(fc!=null?`<span>Marge brute moyenne <b class="${clM(fc,100-MARGES[fcat])}">${pctM(fc)}</b> (visée ${MARGES[fcat]} %)</span>`:'')+(over.length?`<span class="tg warn">${pl(over.length,'prix trop bas','prix trop bas')}</span>`:'')+(up.length?`<span class="tg warn">${pl(up.length,'fiche touchée','fiches touchées')} par une hausse</span>`:'')+(prets().length?`<button class="btn sm env" data-envtout>Envoyer ${pl(prets().length,'prix','prix')} sur la carte</button>`:'');
+ K.className='ft-bilan';K.innerHTML=!tout.length?'':(fc!=null?`<span>Marge brute moyenne${mm('marge_brute')} <b class="${clM(fc,100-MARGES[fcat])}">${pctM(fc)}</b> (visée ${MARGES[fcat]} %)</span>`:'')+(over.length?`<span class="tg warn">${pl(over.length,'prix trop bas','prix trop bas')}</span>`:'')+(up.length?`<span class="tg warn">${pl(up.length,'fiche touchée','fiches touchées')} par une hausse</span>`:'')+(prets().length?`<button class="btn sm env" data-envtout>Envoyer ${pl(prets().length,'prix','prix')} sur la carte</button>`:'');
  rows.sort((x,y)=>((y.b.p/y.a.p)||1)-((x.b.p/x.a.p)||1)||(y.b.ratio??0)-(x.b.ratio??0));
  const liste=rows.length?'<div class="panel">'+rows.map(ligneFiche).join('')+'</div>':'';
  el.innerHTML=fcat==='cuisine'?(liste||'<div class="empty">Aucun plat pour l\'instant. Touche « ＋ Nouveau plat » : tu choisis les ingrédients dans ta mercuriale, Brigade calcule le coût, te propose un prix et montre ta marge.</div>')
@@ -1831,6 +1831,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-rnok
 /* ---------- Bons de livraison ---------- */
 const blCol=()=>comp().collection('bls');
 let bls=null;
+// Petits « ? » (js/memo.js, chargé par connexion.js)
+function mm(id){return`<span class="memo" role="button" tabindex="0" data-memo="${id}" aria-label="C'est quoi ?">?</span>`}
 const isBL=()=>$('#mType').value==='bl';
 function syncDocType(){const bl=isBL(),nd=$('#mType').value==='ndf';$('#ndfRow').hidden=!nd;$('#ndfGo').hidden=!nd;$('#mTotL').textContent=nd?'Montant TTC du ticket':'Total HT de la facture';$('#mFour').placeholder=nd?'Commerçant':'Nom du fournisseur';if(nd){draft=null;renderDraft()}$('#docTitle').textContent=bl?'Contrôle du bon de livraison':'Contrôle de la facture';$('#mTotWrap').hidden=bl;if(nd){$('#mTotWrap').hidden=false;return}
  $('#mPublish').dataset.bl=bl?'1':'';if(draft)updateCtrl()}
@@ -3042,12 +3044,12 @@ function soirHTML(m){
   const pr=x=>x==null?'—':`<b class="${x>.65?'up':'down'}">${pc(x)}</b>`;
   const persTxt=x=>x.persOk?eur(x.pers):'—';
   const sous=t=>t?`<small style="display:block;margin-top:2px">${t}</small>`:'';
-  const figs=x=>`<div class="figs"><div><small>CA HT</small><b>${eur(x.ca)}</b></div><div><small>Coût matière</small><b>${x.matEst!=null?eur(x.matEst):'—'}</b>${sous(x.matEst!=null?pc(x.cm)+' du CA':'')}</div><div><small>Coût du personnel</small><b>${persTxt(x)}</b>${sous(x.persOk&&x.ca?pc(x.pers/x.ca)+' du CA':'')}</div><div><small>Prime cost</small>${pr(x.prime)}${sous(x.prime!=null?'matière + personnel':'')}</div></div>`;
+  const figs=x=>`<div class="figs"><div><small>CA HT${mm('ca_ht')}</small><b>${eur(x.ca)}</b></div><div><small>Coût matière${mm('food_cost')}</small><b>${x.matEst!=null?eur(x.matEst):'—'}</b>${sous(x.matEst!=null?pc(x.cm)+' du CA':'')}</div><div><small>Coût du personnel${mm('masse_salariale')}</small><b>${persTxt(x)}</b>${sous(x.persOk&&x.ca?pc(x.pers/x.ca)+' du CA':'')}</div><div><small>Prime cost${mm('prime_cost')}</small>${pr(x.prime)}${sous(x.prime!=null?'matière + personnel':'')}</div></div>`;
   const msgP={admin:'Coût du personnel : réservé au gérant et aux administrateurs (il contient les salaires).',install:'Coût du personnel : exécuter supabase/v23.sql (dépôt Schedule) dans Supabase.',indispo:'Coût du personnel : disponible quand Brigade est reliée à Schedule (connexion avec ton compte).',erreur:'Coût du personnel : indisponible pour le moment, réessaie plus tard.'}[perso.err]||(perso.jours?'':'Coût du personnel : calcul en cours…');
   const couv=couvDe(b,m),peu=couv<.5&&b.matEst!=null;
   return`<div class="sync"><h3>Le point du soir · ${esc(dl)}</h3>${figs(a)}
     <h3 style="margin-top:14px">Depuis le 1<sup>er</sup> ${esc(lab(m).split(' ')[0])} · ${jours.length} jour${jours.length>1?'s':''} importé${jours.length>1?'s':''}</h3>${figs(b)}
-    ${peu?`<p class="note" style="margin:10px 0 0">⚠️ Tes fiches complètes couvrent seulement ${pc(couv)} des ventes : le coût matière et le prime cost sont des estimations fragiles.</p>`:''}
+    ${peu?`<p class="note" style="margin:10px 0 0">⚠️ Tes fiches complètes couvrent seulement ${pc(couv)} des ventes : le coût matière et le prime cost sont des estimations fragiles.${mm('couverture')}</p>`:''}
     ${msgP?`<p class="note" style="margin:10px 0 0">${esc(msgP)}</p>`:''}
     <p class="hint" style="margin:10px 0 0">Tes fiches techniques couvrent ${pc(couv)} du chiffre d’affaires${b.sans.length?` : ${b.sans.length} produit${b.sans.length>1?'s':''} vendu${b.sans.length>1?'s':''} sans fiche (${b.sans.slice(0,5).map(x=>esc(x.p)).join(', ')}${b.sans.length>5?'…':''}). Le coût matière du reste est estimé au même ratio.`:'.'}</p>
     <p class="ex">Prime cost = coût matière + coût du personnel, divisé par le CA HT. Repère courant : moins de 60 à 65 %. Coût matière théorique = quantités vendues × coût par portion des fiches (prix des dernières factures). Coût du personnel = heures pointées (sinon prévues) dans Schedule, charges comprises. Estimations à faire valider par ton comptable.</p></div>`}
@@ -3074,7 +3076,7 @@ function renderMarge(){
    </div>
    ${soirHTML(m)}
    <ul class="list" style="border-top:0;margin-bottom:16px">${steps.map(([y,t])=>`<li style="grid-template-columns:auto minmax(0,1fr)"><span class="${y?'down':'up'}" aria-hidden="true">${y?'✓':'○'}</span><span>${esc(t)}</span></li>`).join('')}</ul>
-   <div class="figs"><div><small>CA HT</small><b>${eur(v.t)}</b></div><div><small>Consommation</small><b>${h0&&h1?eur(cons.t):'—'}</b></div><div><small>Marge brute</small><b>${ok?eur(v.t-cons.t):'—'}</b></div><div><small>Ratio matière</small><b>${ok?pc(R('t')):'—'}</b></div></div>
+   <div class="figs"><div><small>CA HT</small><b>${eur(v.t)}</b></div><div><small>Consommation</small><b>${h0&&h1?eur(cons.t):'—'}</b></div><div><small>Marge brute${mm('marge_brute')}</small><b>${ok?eur(v.t-cons.t):'—'}</b></div><div><small>Ratio matière${mm('food_cost')}</small><b>${ok?pc(R('t')):'—'}</b></div></div>
    <div class="scroll"><table><thead><tr><th></th><th>Cuisine</th><th>Boissons</th><th>Total</th></tr></thead><tbody>
     ${row('CA HT',k=>k==='t'||vs?eur(VK(k)):'—')}${row('Stock début',k=>h0?eur(s0[k]):'—')}${row('+ Achats',k=>eur(k==='t'?a.c+a.b:a[k]))}${a.av?row('− Avoirs reçus',k=>k==='t'?eur(a.av):'—'):''}${row('− Stock fin',k=>h1?eur(s1[k]):'—')}
     ${row('<b>= Consommation</b>',k=>h0&&h1?'<b>'+eur(cons[k])+'</b>':'—')}${row('Ratio matière',k=>h0&&h1?rc(k):'—')}${row('Marge brute',k=>h0&&h1&&VK(k)?eur(VK(k)-cons[k]):'—')}

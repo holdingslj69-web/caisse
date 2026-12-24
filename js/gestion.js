@@ -6,6 +6,7 @@ import { sb, rpc, traduire, eur, nb2, arrondi, dateHeure, dateCourte, isoJour, e
 import { imprimer, docTicket, docRapport, versHtml } from './impression.js';
 import { editeurPlan } from './plan-editeur.js';
 import { telechargerDossierControle } from './dossier-controle.js';
+import { memo } from './memo.js';
 import { menuParLogo, PAGE_LEGALE, APPLIS, applisMasquees, definirMasquees, activerKiosque, PAGE_KIOSQUE } from './applis.js';
 import { envoyerEmail, ETAT_EMAIL } from './signalement.js';
 menuParLogo('#ecran-app .topbar .brand', 'gestion', [{ label: 'Se déconnecter', icone: '⎋', action: async () => { await sb.auth.signOut(); location.reload(); } }]);
@@ -357,11 +358,11 @@ async function vueChiffres() {
       <div class="actions gauche"><button class="btn" data-a="voir-ventes">‹ Toutes les ventes</button><button class="btn" data-a="rafraichir-chiffres">Actualiser</button></div></div>
     ${G.problemesOuverts ? brut(`<button class="bandeau-pb" data-seul="problemes">🛟 <b>${G.problemesOuverts} problème${G.problemesOuverts > 1 ? 's' : ''} signalé${G.problemesOuverts > 1 ? 's' : ''}</b> dans le mode d'emploi · voir et régler ›</button>`) : ''}
     <div class="chiffres grands">
-      <div><small>CA TTC du jour</small><strong>${eur(a.total_ttc)}</strong>${evol(a.total_ttc, s.total_ttc)}</div>
-      <div><small>En cours (non encaissé)</small><strong>${eur(c.en_cours.montant)}</strong><span class="muted small">${c.en_cours.tables} commande(s) · ${c.en_cours.couverts} cvt</span></div>
-      <div><small>Couverts</small><strong>${a.couverts}</strong>${evol(a.couverts, s.couverts)}</div>
-      <div><small>Ticket moyen</small><strong>${eur(tm(a))}</strong>${evol(tm(a), tm(s))}</div>
-      <div><small>CA HT du jour</small><strong>${eur(a.total_ht)}</strong></div>
+      <div><small>CA TTC du jour${brut(memo('ca_ttc'))}</small><strong>${eur(a.total_ttc)}</strong>${evol(a.total_ttc, s.total_ttc)}</div>
+      <div><small>En cours (non encaissé)${brut(memo('en_cours'))}</small><strong>${eur(c.en_cours.montant)}</strong><span class="muted small">${c.en_cours.tables} commande(s) · ${c.en_cours.couverts} cvt</span></div>
+      <div><small>Couverts${brut(memo('couverts'))}</small><strong>${a.couverts}</strong>${evol(a.couverts, s.couverts)}</div>
+      <div><small>Ticket moyen${brut(memo('ticket_moyen'))}</small><strong>${eur(tm(a))}</strong>${evol(tm(a), tm(s))}</div>
+      <div><small>CA HT du jour${brut(memo('ca_ht'))}</small><strong>${eur(a.total_ht)}</strong></div>
       <div><small>Mois en cours TTC</small><strong>${eur(c.mois.total_ttc)}</strong>${evol(c.mois.total_ttc, c.mois_dernier.total_ttc)}</div>
     </div>
     <div class="deux-col">
@@ -415,14 +416,14 @@ async function vueVentes() {
     <div class="periodes"><button class="puce" data-a="retour-chiffres">● En direct</button>${[['jour', 'Aujourd\'hui'], ['hier', 'Hier'], ['semaine', 'Cette semaine'], ['mois', 'Ce mois'], ['mois-1', 'Mois dernier'], ['libre', 'Dates…']].map(([k, l]) =>
       html`<button class="puce ${G.periode === k ? 'actif' : ''}" data-periode="${k}">${l}</button>`)}
       ${G.periode === 'libre' ? html`<input type="date" id="d1" value="${debut}"><input type="date" id="d2" value="${fin}"><button class="btn" data-a="periode-libre">OK</button>` : ''}</div>
-    <p class="muted">${debut === fin ? dateCourte(debut) : `Du ${dateCourte(debut)} au ${dateCourte(fin)}`} · journée comptable de ${G.params.heure_bascule ?? 5} h à ${G.params.heure_bascule ?? 5} h</p>
+    <p class="muted">${debut === fin ? dateCourte(debut) : `Du ${dateCourte(debut)} au ${dateCourte(fin)}`} · journée comptable${brut(memo('journee_comptable'))} de ${G.params.heure_bascule ?? 5} h à ${G.params.heure_bascule ?? 5} h</p>
     <div class="chiffres">
-      <div><small>Chiffre d'affaires TTC</small><strong>${eur(t.total_ttc)}</strong></div>
-      <div><small>HT</small><strong>${eur(t.total_ht)}</strong></div>
+      <div><small>Chiffre d'affaires TTC${brut(memo('ca_ttc'))}</small><strong>${eur(t.total_ttc)}</strong></div>
+      <div><small>HT${brut(memo('ca_ht'))}</small><strong>${eur(t.total_ht)}</strong></div>
       <div><small>Tickets payés</small><strong>${ventesValides}</strong>${annules.size ? html`<small>+ ${annules.size} annulé${annules.size > 1 ? 's' : ''}</small>` : ''}</div>
-      <div><small>Couverts</small><strong>${t.couverts}</strong></div>
-      <div><small>Ticket moyen</small><strong>${eur(panierMoyen)}</strong></div>
-      <div><small>Avoirs</small><strong>${eur(t.avoirs_ttc)}</strong></div>
+      <div><small>Couverts${brut(memo('couverts'))}</small><strong>${t.couverts}</strong></div>
+      <div><small>Ticket moyen${brut(memo('ticket_moyen'))}</small><strong>${eur(panierMoyen)}</strong></div>
+      <div><small>Avoirs${brut(memo('avoirs'))}</small><strong>${eur(t.avoirs_ttc)}</strong></div>
     </div>
     <div class="deux-col">
       <div><h3>TVA</h3><table class="tableau compact"><thead><tr><th>Taux</th><th>HT</th><th>TVA</th><th>TTC</th></tr></thead><tbody>
