@@ -50,7 +50,7 @@ language plpgsql stable security definer set search_path = public as $$
 declare n text := public.mon_niveau();
 begin
   if public.mon_etablissement() is null or not (public.acces_appli('brigade') or public.acces_appli('carte')
-      or public.acces_appli('macom') or public.acces_appli('aide_ia')) then raise exception 'Accès refusé.'; end if;
+      or public.acces_appli('macom') or public.acces_appli('aide_ia') or public.acces_appli('verbatim')) then raise exception 'Accès refusé.'; end if;
   return json_build_object('etablissement', public.mon_etablissement(), 'niveau', n, 'brigade', public.acces_appli('brigade'),
     'nom', coalesce(nullif(public.nom_affiche_moi(), 'Gérant'), 'Chef'), 'prenom', public.prenom_moi());
 end $$;
