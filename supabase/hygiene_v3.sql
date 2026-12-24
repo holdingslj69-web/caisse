@@ -10,7 +10,7 @@
 
 alter table public.hyg_non_conformites drop constraint if exists hyg_non_conformites_origine_check;
 alter table public.hyg_non_conformites add constraint hyg_non_conformites_origine_check
-  check (origine in ('manuel', 'temperature', 'reception', 'rappel', 'refroidissement', 'remise', 'huile', 'intoxication'));
+  check (origine in ('manuel', 'temperature', 'reception', 'rappel', 'refroidissement', 'remise', 'huile', 'intoxication', 'nuisibles'));
 
 -- ------------------------------------------------------------------ Refroidissement rapide (début puis fin)
 create table if not exists public.hyg_refroidissements (

@@ -6,6 +6,10 @@ import { CONFIG } from '../js/config.js';
 import { sb, rpc, traduire, esc, toast, modale } from '../js/outils.js';
 import { brancherMenuApplis, proposerPrenom } from '../js/applis.js';
 import { vueEtiquettes, imprimerEtiquette, preparerDepuisLot, aSurveiller, ligneSurveiller, sortir, GENRES } from './etiquettes.js';
+import { vueNuisibles, vueFormations, passageEnRetard, prochainPassage } from './suivis.js';
+import { vuePms, CONTACTS } from './pms.js';
+import { deposer, remplirPhotos } from './fichiers.js';
+import { vuePhotos, voirLot, zonePhotos, photosPrises, oublierPhotos, FAMILLES } from './photos.js';
 
 const $ = s => document.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -21,7 +25,7 @@ const heure = d => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', mi
 const dateHeure = d => `${dateFr(d)} ${heure(d)}`;
 
 let moi = null, vue = 'accueil';
-let D = { equipements: [], taches: [], releves: [], nettoyages: [], lots: [], etiquettes: [], nc: [], mesures: [], sondes: [], refroid: [], remises: [], huiles: [], v3: false, v4: false, sorties: new Map() };
+let D = { equipements: [], taches: [], releves: [], nettoyages: [], lots: [], etiquettes: [], nc: [], mesures: [], sondes: [], refroid: [], remises: [], huiles: [], v3: false, v4: false, sorties: new Map(), v5: false, nuisibles: [], formations: [], pms: null, versions: [], equipe: [] };
 let filtreNC = 'ouverte', rechercheLot = '', periodeRegistre = 30;
 
 // ====================================================================== Connexion (même logique que Ma Com' et l'espace gérant)
@@ -99,6 +103,10 @@ async function toutCharger() {
   // Étiquettes de date limite (hygiene_v4.sql) : facultatif
   const c4 = await sb.from('hyg_sorties').select('etiquette_id,motif').order('sorti_le', { ascending: false }).limit(1000);
   D.v4 = !c4.error; D.sorties = new Map((c4.data || []).map(x => [x.etiquette_id, x.motif]));
+  // Plan sanitaire, nuisibles, attestations (hygiene_v5.sql) : facultatif
+  const c5 = await Promise.all([sb.from('hyg_nuisibles').select('*').order('fait_le', { ascending: false }).order('cree_le', { ascending: false }).limit(500), sb.from('hyg_formations').select('*').order('personne').limit(300),
+    sb.from('hyg_pms').select('contenu,maj_le,maj_par').maybeSingle(), sb.from('hyg_pms_versions').select('*').order('numero', { ascending: false }).limit(30), moi.regler ? sb.from('employees').select('first_name,last_name').limit(200) : { data: [] }]);
+  D.v5 = !c5[0].error; D.nuisibles = c5[0].data || []; D.formations = c5[1].data || []; D.pms = c5[2].data || null; D.versions = c5[3].data || []; D.equipe = [...new Set([moi.nom, ...(c5[4].data || []).map(x => `${x.first_name || ''} ${x.last_name || ''}`.trim())].filter(Boolean))];
   // Sondes connectées (hygiene_v2.sql) : facultatif, rien ne casse si ce n'est pas installé
   D.v2 = true; D.sondes = await rpc('hyg_sondes_actives').catch(() => { D.v2 = false; return []; }) || [];
   D.mesures = [];
@@ -112,7 +120,8 @@ async function toutCharger() {
 
 // ====================================================================== Navigation
 const VUES = { accueil: vueAccueil, temperatures: vueTemperatures, nettoyage: vueNettoyage, reception: vueReception, cuisson: vueCuisson, intoxication: vueIntoxication,
-  etiquettes: el => vueEtiquettes(el, { D, moi, recharger }), nc: vueNC, registre: vueRegistre, reglages: vueReglages };
+  etiquettes: el => vueEtiquettes(el, { D, moi, recharger }), nc: vueNC, nuisibles: el => vueNuisibles(el, { D, moi, recharger }), formations: el => vueFormations(el, { D, moi, recharger }),
+  pms: el => vuePms(el, { D, moi, recharger, rpc, etab: $('#etab').textContent }), photos: el => vuePhotos(el, { D, actions: actionsLot }), registre: vueRegistre, reglages: vueReglages };
 function allerA(v) {
   if (!VUES[v]) v = 'accueil';
   vue = v;
@@ -157,7 +166,8 @@ function vueAccueil(el) {
       <button data-aller="nc" class="${ouvertes.length ? 'alerte' : 'ok'}"><small>Non-conformités ouvertes</small><b>${ouvertes.length}</b></button>
       <button data-aller="reception" class="${dlc.length ? 'alerte' : 'ok'}"><small>DLC dans les 48 h</small><b>${dlc.length}</b></button>
     </div>
-    ${muettes.length ? `<div class="bandeau-alerte"><b>Sonde muette</b><ul>${muettes.map(e => `<li>${esc(e.nom)} : ${e.sonde_derniere_le ? 'dernière mesure ' + ilYa(e.sonde_derniere_le) : 'aucune mesure reçue'} · vérifier la pile ou le Wi-Fi, et relever à la main en attendant</li>`).join('')}</ul></div>` : ''}
+    ${muettes.length ? `<div class="bandeau-alerte"><b>Sonde muette</b><ul>${muettes.map(e => `<li>${esc(e.nom)} : ${e.sonde_derniere_le ? 'dernière mesure ' + ilYa(e.sonde_derniere_le) : ''} · vérifier la pile ou le Wi-Fi, et relever à la main en attendant</li>`).join('')}</ul></div>` : ''}
+    ${passageEnRetard(D) ? `<div class="bandeau-alerte doux"><b>Nuisibles</b><p>Le passage prévu le ${dateFr(prochainPassage(D))} n'est pas noté. <a href="#nuisibles" data-aller="nuisibles">Le noter</a></p></div>` : ''}
     ${enCours().length ? `<div class="bandeau-alerte doux"><b>Refroidissement en cours</b><ul>${enCours().map(r => `<li>${esc(r.produit)} · commencé à ${heure(r.debut_le)} (${num(r.temp_debut)} °C) · à finir avant ${heure(new Date(new Date(r.debut_le).getTime() + 2 * 3600e3))} <a href="#cuisson" data-aller="cuisson">noter la fin</a></li>`).join('')}</ul></div>` : ''}
     ${dlc.length ? `<div class="bandeau-alerte"><b>À surveiller</b><ul>${dlc.map(l => `<li>${esc(l.produit)}${l.numero_lot ? ' · lot ' + esc(l.numero_lot) : ''} · DLC ${dateFr(l.dlc)}</li>`).join('')}</ul></div>` : ''}
     ${aSurveiller(D).length ? `<h3>Étiquettes : à utiliser ou à jeter</h3><div class="liste">${aSurveiller(D).slice(0, 12).map(ligneSurveiller).join('')}</div>` : ''}
@@ -165,9 +175,13 @@ function vueAccueil(el) {
     <div class="tuiles">
       <button class="tuile principale" data-aller="temperatures"><i>°</i><b>Relever les températures</b><span>Frigos, chambre froide, congélateur</span></button>
       <button class="tuile" data-aller="nettoyage"><i>✓</i><b>Nettoyage</b><span>Cocher ce qui est fait</span></button>
-      <button class="tuile" data-aller="reception"><i>▤</i><b>Réception</b><span>Produit reçu : lot, DLC, température</span></button>
+      <button class="tuile" data-aller="reception"><i>▤</i><b>Réception</b><span>Produit reçu : photo, lot, DLC, température</span></button>
+      <button class="tuile" data-aller="photos"><i>◫</i><b>Photos</b><span>Retrouver un produit reçu</span></button>
       <button class="tuile" data-aller="etiquettes"><i>✎</i><b>Étiquettes</b><span>Date limite : maison, entamé, décongelé</span></button>
       ${D.v3 ? '<button class="tuile" data-aller="cuisson"><i>❄</i><b>Cuisson</b><span>Refroidissement, remise en température, huiles</span></button>' : ''}
+      <button class="tuile" data-aller="pms"><i>☰</i><b>Plan sanitaire</b><span>Le document à montrer en cas de contrôle</span></button>
+      <button class="tuile" data-aller="nuisibles"><i>⊘</i><b>Nuisibles</b><span>Passages, rapports, traces</span></button>
+      ${moi.regler ? '<button class="tuile" data-aller="formations"><i>✪</i><b>Attestations</b><span>Formations hygiène de l\'équipe</span></button>' : ''}
       <button class="tuile" data-aller="registre"><i>▦</i><b>Registre</b><span>Pour le contrôle sanitaire</span></button>
     </div>
     <button class="lien-urgence" data-aller="intoxication">Des clients malades après un repas ? Que faire</button>`;
@@ -178,7 +192,7 @@ function vueAccueil(el) {
 const BT = typeof navigator !== 'undefined' && !!navigator.bluetooth;
 const aSonde = e => D.sondes.includes(e.id);
 const ilYa = d => { const m = Math.round((Date.now() - new Date(d)) / 60000); return m < 1 ? 'à l\'instant' : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.floor(m / 60)} h` : `le ${dateFr(d)}`; };
-const sondeMuette = e => aSonde(e) && (!e.sonde_derniere_le || Date.now() - new Date(e.sonde_derniere_le) > 3600e3);
+const sondeMuette = e => aSonde(e) && !!e.sonde_derniere_le && (Date.now() - new Date(e.sonde_derniere_le) > 3600e3);
 function courbe(e, pts) {
   if (pts.length < 2) return '';
   const W = 220, H = 34, vals = pts.map(p => Number(p.valeur));
@@ -308,47 +322,52 @@ function vueNettoyage(el) {
 
 // ====================================================================== Réception des produits (traçabilité)
 function vueReception(el) {
-  const q = rechercheLot.toLowerCase();
-  const L = D.lots.filter(l => !q || `${l.produit} ${l.numero_lot} ${l.fournisseur}`.toLowerCase().includes(q));
   el.innerHTML = `
     <h2>Réception des produits</h2>
     <form id="form-lot" class="carte">
       <h3>Produit reçu</h3>
+      ${D.v5 ? '<div id="photos-lot"></div>' : ''}
       <div class="deux"><label>Produit<input name="produit" maxlength="120" required placeholder="Ex. : Saumon frais"></label>
         <label>Fournisseur<input name="fournisseur" maxlength="120" list="fournisseurs" placeholder="Ex. : Pomona"></label></div>
       <datalist id="fournisseurs">${[...new Set(D.lots.map(l => l.fournisseur).filter(Boolean))].map(f => `<option value="${esc(f)}">`).join('')}</datalist>
       <div class="trois"><label>N° de lot<input name="numero_lot" maxlength="60" autocapitalize="characters"></label>
         <label>DLC / DDM<input name="dlc" type="date"></label>
+        ${D.v5 ? `<label>Type de produit<select name="famille"><option value="">Épicerie, boisson, autre</option>${Object.entries(FAMILLES).map(([k, v]) => `<option value="${k}">${v[0]} (${v[1]} max)</option>`).join('')}</select></label>` : ''}
         <label>Température à réception (°C)<input name="temperature" inputmode="decimal" placeholder="Produits frais"></label></div>
       <label class="check"><input type="checkbox" name="non_conforme"> Non conforme (emballage abîmé, température trop haute, DLC dépassée…)</label>
       <label>Remarque<textarea name="remarque" rows="2" maxlength="500" placeholder="Ex. : refusé, renvoyé au livreur"></textarea></label>
-      <p class="small muted">Astuce : garde aussi l'étiquette (photo ou original) jusqu'à la fin du produit.</p>
       <div class="actions"><button class="btn primary">Enregistrer la réception</button></div>
     </form>
-    <div class="titre-ligne"><h3>Traçabilité</h3><input type="search" id="recherche-lot" placeholder="Chercher un produit, un lot, un fournisseur" value="${esc(rechercheLot)}"></div>
-    <div class="liste">${L.slice(0, 200).map(l => `
-      <div class="element ${l.conforme ? '' : 'ko'}"><div><b>${esc(l.produit)}${l.numero_lot ? ' · lot ' + esc(l.numero_lot) : ''}</b>
+    <div class="titre-ligne"><h3>Traçabilité</h3>${D.v5 ? '<button class="btn petit" data-aller="photos">Toutes les photos</button>' : ''}<input type="search" id="recherche-lot" placeholder="Chercher un produit, un lot, un fournisseur" value="${esc(rechercheLot)}"></div>
+    <div class="liste" id="liste-lots"></div>`;
+  const lister = () => { const q = rechercheLot.toLowerCase(), L = D.lots.filter(l => !q || `${l.produit} ${l.numero_lot} ${l.fournisseur}`.toLowerCase().includes(q)); $('#liste-lots').innerHTML = L.slice(0, 200).map(l => `
+      <div class="element ${l.conforme ? '' : 'ko'}">${l.photos?.length ? `<button type="button" class="ph-mini ph-img" data-voirlot="${l.id}" aria-label="Voir la photo de ${esc(l.produit)}"><img data-chemin="${esc(l.photos[0])}" alt="" loading="lazy"></button>` : ''}<div class="ph-texte"><b>${esc(l.produit)}${l.numero_lot ? ' · lot ' + esc(l.numero_lot) : ''}</b>
         <small>reçu le ${dateHeure(l.recu_le)}${l.fournisseur ? ' · ' + esc(l.fournisseur) : ''} · DLC ${l.dlc ? dateFr(l.dlc) : '—'}${l.temperature != null ? ' · ' + num(l.temperature) + ' °C' : ''} · ${esc(l.par_nom || '')}${l.conforme ? '' : ' · NON CONFORME'}</small></div>
-        <span class="et-deux"><button class="btn petit" data-etiq="${l.id}">Étiquette</button><button class="btn danger petit" data-rappel="${l.id}">Rappel de lot</button></span></div>`).join('') || '<p class="vide">Aucune réception enregistrée.</p>'}</div>`;
+        <span class="et-deux"><button class="btn petit" data-etiq="${l.id}">Étiquette</button><button class="btn danger petit" data-rappel="${l.id}">Rappel de lot</button></span></div>`).join('') || '<p class="vide">Aucune réception enregistrée.</p>'; remplirPhotos($('#liste-lots')).catch(() => {}); };
+  lister(); if (D.v5) zonePhotos($('#photos-lot'));
   const f = $('#form-lot');
   f.onsubmit = async e => {
     e.preventDefault();
     const t = f.temperature.value.trim(), temp = t ? lireNombre(t) : null;
     if (t && temp == null) return toast('Température illisible.', 'err');
     const ligne = { produit: f.produit.value.trim(), fournisseur: f.fournisseur.value.trim(), numero_lot: f.numero_lot.value.trim(),
-      dlc: f.dlc.value || null, temperature: temp, conforme: !f.non_conforme.checked, remarque: f.remarque.value.trim() };
-    f.querySelector('button.primary').disabled = true;
-    const { error } = await sb.from('hyg_lots').insert(ligne);
-    if (error) { f.querySelector('button.primary').disabled = false; return toast(traduire(error.message), 'err'); }
-    toast(ligne.conforme ? 'Réception enregistrée' : 'Réception enregistrée · non-conformité ouverte', ligne.conforme ? '' : 'err');
+      dlc: f.dlc.value || null, temperature: temp, conforme: !f.non_conforme.checked, remarque: f.remarque.value.trim(), ...(f.famille ? { famille: f.famille.value } : {}) };
+    const ok = f.querySelector('button.primary'), ph = photosPrises();
+    if (D.v5 && !ph.length) { const z = $('#photos-lot'); z.classList.add('manque'); z.scrollIntoView({ behavior: 'smooth', block: 'center' }); return toast('Prends d\'abord le produit et son étiquette en photo.', 'err'); }
+    ok.disabled = true;
+    if (D.v5) { try { ligne.photos = []; for (const [i, p] of ph.entries()) { ok.textContent = `Envoi de la photo ${i + 1} sur ${ph.length}…`; ligne.photos.push(await deposer(moi.etablissement, 'lots', p)); } } catch (x) { ok.disabled = false; ok.textContent = 'Enregistrer la réception'; return toast(x.message, 'err'); } }
+    const { data: recu, error } = await sb.from('hyg_lots').insert(ligne).select('conforme,remarque').single();
+    if (error) { ok.disabled = false; ok.textContent = 'Enregistrer la réception'; return toast(traduire(error.message), 'err'); }
+    oublierPhotos();
+    toast(recu.conforme ? 'Réception enregistrée' : `Non conforme${recu.remarque ? ' : ' + recu.remarque : ''}. Refuse le produit ou note ce que tu fais.`, recu.conforme ? '' : 'err');
     await recharger();
   };
   const r = $('#recherche-lot');
-  r.oninput = () => { rechercheLot = r.value; clearTimeout(r._t); r._t = setTimeout(() => { allerA('reception'); const x = $('#recherche-lot'); x.focus(); x.setSelectionRange(x.value.length, x.value.length); }, 300); };
-  $$('[data-etiq]', el).forEach(b => b.onclick = () => { preparerDepuisLot(D.lots.find(l => l.id === b.dataset.etiq)); allerA('etiquettes'); });
-  $$('[data-rappel]', el).forEach(b => b.onclick = () => rappel(D.lots.find(l => l.id === b.dataset.rappel)));
+  r.oninput = () => { rechercheLot = r.value; clearTimeout(r._t); r._t = setTimeout(lister, 200); };
+  $('#liste-lots').onclick = e => { const b = e.target.closest('button'), l = b && D.lots.find(x => x.id === (b.dataset.etiq || b.dataset.rappel || b.dataset.voirlot)); if (!l) return; if (b.dataset.etiq) actionsLot.etiquette(l); else if (b.dataset.rappel) rappel(l); else voirLot(l, actionsLot); };
 }
 
+const actionsLot = { rappel: l => rappel(l), etiquette: l => { if (!D.lots.some(x => x.id === l.id)) D.lots.push(l); preparerDepuisLot(l); allerA('etiquettes'); } };
 function rappel(l) {
   const etiq = D.etiquettes.filter(e => e.lot_id === l.id);
   const m = modale(`<h2>Rappel du lot ${esc(l.numero_lot || '(sans n°)')}</h2>
@@ -456,11 +475,11 @@ function vueIntoxication(el) {
     <div class="carte urgence"><h3>Tout de suite</h3><ol>
       <li><b>Urgence médicale :</b> appeler le 15 (SAMU) ou le 112.</li>
       <li><b>Ne rien jeter :</b> garder les restes des plats servis, les produits entamés, leurs emballages et étiquettes, au froid, isolés et marqués « NE PAS UTILISER ».</li>
-      <li><b>Déclarer :</b> prévenir l'Agence régionale de santé (ARS) ou la direction départementale de la protection des populations (DDPP du Rhône).</li>
+      <li><b>Déclarer :</b> prévenir l'Agence régionale de santé (ARS) ou la direction départementale de la protection des populations. DDPP du Rhône : <a href="tel:${(D.pms?.contenu?.ddpp || CONTACTS.ddpp).replace(/[^\d+]/g, '')}">${esc(D.pms?.contenu?.ddpp || CONTACTS.ddpp)}</a>, <a href="mailto:${CONTACTS.ddpp_mail}">${CONTACTS.ddpp_mail}</a>. Alerte ARS, 24 h/24 (ligne des professionnels de santé) : <a href="tel:${(D.pms?.contenu?.ars || CONTACTS.ars).replace(/[^\d+]/g, '')}">${esc(D.pms?.contenu?.ars || CONTACTS.ars)}</a>.</li>
       <li><b>Noter :</b> la date et l'heure du repas, le menu servi, le nombre de clients, ce que les clients ont mangé, les symptômes rapportés.</li>
       <li><b>Garder les preuves :</b> registre de températures, réceptions et lots, nettoyage (onglet Registre, à imprimer pour les enquêteurs).</li>
       <li><b>Prévenir</b> ton assurance et, si besoin, les fournisseurs des produits suspects.</li></ol>
-      <p class="small muted">Repères à vérifier et à compléter dans ton plan de maîtrise sanitaire (numéros de l'ARS et de la DDPP du Rhône).</p></div>
+      <p class="small muted">Numéros vérifiés le 24/12/2026, modifiables dans le plan sanitaire.</p></div>
     <form id="form-tiac" class="carte"><h3>Ouvrir le dossier</h3>
       <label>Ce qui s'est passé<textarea name="c" rows="4" maxlength="1000" required placeholder="Ex. : 3 clients du dîner du 12/03 (table 7) malades dans la nuit ; plat commun : tartare de saumon"></textarea></label>
       <label>Déjà fait<textarea name="a" rows="3" maxlength="1000" placeholder="Ex. : restes gardés en chambre froide, DDPP prévenue à 9 h"></textarea></label>
@@ -584,10 +603,11 @@ function vueRegistre(el) {
       <div class="tableau"><table><thead><tr><th>Date</th><th>Friteuse</th><th>Opération</th><th>Composés polaires</th><th>Conforme</th><th>Action</th><th>Par</th></tr></thead><tbody>
         ${HU.map(h => ligne([dateHeure(h.cree_le), esc(h.friteuse), h.type === 'changement' ? 'huile changée' : 'contrôle', h.polaires_pct != null ? num(h.polaires_pct) + ' %' : '—', h.conforme ? 'oui' : '<b class="ko">non</b>', esc(h.action), esc(h.par_nom || '')])).join('') || '<tr><td colspan="7">—</td></tr>'}</tbody></table></div>`;
       })() : ''}
+      ${D.v5 ? (() => { const NU = D.nuisibles.filter(x => x.fait_le >= depuis); return `<h3>Nuisibles (${NU.length})</h3><div class="tableau"><table><thead><tr><th>Date</th><th>Quoi</th><th>Prestataire</th><th>Constat</th><th>Action</th><th>Par</th></tr></thead><tbody>${NU.map(x => ligne([dateFr(x.fait_le), { passage: 'passage', controle: 'contrôle', traces: '<b class="ko">traces</b>' }[x.type], esc(x.prestataire), esc([x.especes, x.constat].filter(Boolean).join(' · ')), esc(x.action), esc(x.par_nom || '')])).join('') || '<tr><td colspan="6">—</td></tr>'}</tbody></table></div>`; })() : ''}
       <h3>Non-conformités et actions correctives (${C.length})</h3>
       <div class="tableau"><table><thead><tr><th>Date</th><th>Constat</th><th>Action corrective</th><th>État</th><th>Par</th></tr></thead><tbody>
         ${C.map(n => ligne([dateHeure(n.cree_le), esc(n.constat), esc(n.action_corrective || ''), n.statut === 'traitee' ? `traitée le ${dateFr(n.traitee_le)}` : '<b class="ko">en cours</b>', esc(n.par_nom || '')])).join('') || '<tr><td colspan="5">—</td></tr>'}</tbody></table></div>
-      <p class="small muted">Le plan de maîtrise sanitaire (PMS) de l'établissement est un document à part, à faire rédiger ou relire par un professionnel de l'hygiène. Ce registre en est une partie (enregistrements).</p>
+      <p class="small muted">Ce registre va avec ton <a href="#pms" data-aller="pms">plan de maîtrise sanitaire</a>, à faire relire par un professionnel de l'hygiène.</p>
     </div>`;
   $$('[data-periode]', el).forEach(b => b.onclick = () => { periodeRegistre = Number(b.dataset.periode); allerA('registre'); });
   $('#dossier-pdf').onclick = () => dossierPdf(depuis);
@@ -606,7 +626,7 @@ function vueReglages(el) {
     <h2>Réglages</h2>
     <div class="carte"><div class="titre-ligne"><h3>Frigos, chambre froide, congélateurs</h3><button class="btn petit" id="ajout-eq">＋ Ajouter</button></div>
       <p class="small muted">Limites habituelles : selon ce que tu y ranges : préparations maison +3 °C au plus ; poisson frais et viande hachée +2 °C au plus ; viande, volaille, crème +4 °C au plus ; congelés −18 °C ou moins. Pour un frigo mélangé, prends la limite la plus basse. Un équipement retiré reste dans le registre.</p>
-      <div class="liste">${D.equipements.map(e => `<div class="element ${e.actif ? '' : 'passe'}"><div><b>${esc(e.nom)}</b><small>entre ${num(e.min_c)} et ${num(e.max_c)} °C${aSonde(e) ? ' · sonde Wi-Fi' + (e.sonde_derniere_le ? ' (' + num(e.sonde_derniere_valeur) + ' °C ' + ilYa(e.sonde_derniere_le) + ')' : ' (en attente de mesure)') : ''}${e.actif ? '' : ' · retiré'}</small></div>
+      <div class="liste">${D.equipements.map(e => `<div class="element ${e.actif ? '' : 'passe'}"><div><b>${esc(e.nom)}</b><small>entre ${num(e.min_c)} et ${num(e.max_c)} °C${aSonde(e) ? ' · sonde Wi-Fi' + (e.sonde_derniere_le ? ' (' + num(e.sonde_derniere_valeur) + ' °C ' + ilYa(e.sonde_derniere_le) + ')' : ' pas encore branchée : relevé à la main') : ''}${e.actif ? '' : ' · retiré'}</small></div>
         <button class="btn petit" data-eq="${e.id}">Modifier</button></div>`).join('')}</div></div>
     <div class="carte"><div class="titre-ligne"><h3>Plan de nettoyage</h3><button class="btn petit" id="ajout-tache">＋ Ajouter</button></div>
       <div class="liste">${D.taches.map(t => `<div class="element ${t.actif ? '' : 'passe'}"><div><b>${esc(t.libelle)}</b><small>${esc(t.zone)} · ${FREQ[t.frequence]}${t.actif ? '' : ' · retirée'}</small></div>
@@ -623,12 +643,15 @@ function vueReglages(el) {
 function editerEquipement(e) {
   const m = modale(`<form><h2>${e ? 'Modifier' : 'Nouvel équipement'}</h2>
     <label>Nom<input name="nom" maxlength="80" required value="${esc(e?.nom || '')}" placeholder="Ex. : Frigo à desserts"></label>
+    <p class="et-l">Qu'y ranges-tu ?</p><div class="puces">${[['Poisson, viande hachée', 0, 2], ['Préparations maison, mélange', 0, 3], ['Viande, crème', 0, 4], ['Boissons, légumes', 0, 8], ['Congélateur', -25, -18]].map(([n, a, b]) => `<button type="button" class="puce" data-lim="${a}|${b}">${n}</button>`).join('')}</div>
+    <p class="small muted">Ce sont les limites d'alerte, pas la température mesurée.</p>
     <div class="deux"><label>Minimum (°C)<input name="min" inputmode="decimal" required value="${e ? num(e.min_c) : '0'}"></label>
       <label>Maximum (°C)<input name="max" inputmode="decimal" required value="${e ? num(e.max_c) : '4'}"></label></div>
     ${e ? `<label class="check"><input type="checkbox" name="actif" ${e.actif ? 'checked' : ''}> En service (décocher pour le retirer)</label>` : ''}
     <div class="actions"><button type="button" class="btn" data-fermer>Annuler</button><button class="btn primary">Enregistrer</button></div></form>
     ${e && D.v2 ? `<div class="bloc-sonde"><h3>Sonde connectée</h3><div id="zone-sonde"></div></div>` : ''}`);
   const f = m.querySelector('form');
+  m.querySelectorAll('[data-lim]').forEach(b => b.onclick = () => { [f.min.value, f.max.value] = b.dataset.lim.split('|'); m.querySelectorAll('[data-lim]').forEach(x => x.classList.toggle('actif', x === b)); });
   if (e && D.v2) afficherSonde(m.querySelector('#zone-sonde'), e);
   f.onsubmit = async ev => {
     ev.preventDefault();

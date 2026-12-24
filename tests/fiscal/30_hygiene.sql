@@ -21,9 +21,9 @@ begin
 
   -- Relevé conforme
   select id into eq from hyg_equipements where nom = 'Frigo du passe';
-  insert into hyg_releves (equipement_id, valeur) values (eq, 3.2);
+  insert into hyg_releves (equipement_id, valeur) values (eq, 2.8);
   select conforme into ok from hyg_releves order by cree_le desc limit 1;
-  if not ok then raise exception 'ÉCHEC : 3,2 °C devrait être conforme'; end if;
+  if not ok then raise exception 'ÉCHEC : 2,8 °C devrait être conforme'; end if;
   if (select count(*) from hyg_non_conformites) <> 0 then raise exception 'ÉCHEC : non-conformité en trop'; end if;
   if (select par_nom from hyg_releves limit 1) <> 'Gérant' then raise exception 'ÉCHEC : nom du gérant'; end if;
   raise notice 'OK relevé conforme, nom noté';
@@ -51,8 +51,8 @@ begin
   raise notice 'OK nettoyage';
 
   -- Réception non conforme → non-conformité ; étiquette DLC reliée au lot
-  insert into hyg_lots (produit, fournisseur, numero_lot, dlc, temperature, conforme, remarque)
-    values ('Saumon frais', 'Pomona', 'SAU-118', current_date + 3, 9, false, 'Arrivé à 9 °C') returning id into l;
+  insert into hyg_lots (produit, fournisseur, numero_lot, dlc, temperature, conforme, remarque, photos)
+    values ('Saumon frais', 'Pomona', 'SAU-118', current_date + 3, 9, false, 'Arrivé à 9 °C', array[public.mon_etablissement()::text || '/lots/a.jpg']) returning id into l;
   if (select count(*) from hyg_non_conformites where origine = 'reception') <> 1 then raise exception 'ÉCHEC : NC de réception'; end if;
   insert into hyg_etiquettes (produit, dlc, lot_id) values ('Rillettes de saumon', now() + interval '3 days', l);
   raise notice 'OK réception et étiquette';

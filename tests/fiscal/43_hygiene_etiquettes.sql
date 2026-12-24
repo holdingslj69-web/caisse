@@ -7,7 +7,7 @@ declare l uuid; e uuid; j date := (now() at time zone 'Europe/Paris')::date;
 begin
   insert into hyg_etiquettes (produit, dlc) values ('Sauce ancienne version', now() + interval '2 days') returning id into e;
   if (select genre from hyg_etiquettes where id = e) <> 'preparation' then raise exception 'ÉCHEC : ancienne façon d''ajouter'; end if;
-  insert into hyg_lots (produit, numero_lot, dlc) values ('Crème 35 %', 'C12', j + 2) returning id into l;
+  insert into hyg_lots (produit, numero_lot, dlc, photos) values ('Crème 35 %', 'C12', j + 2, array['11111111-1111-1111-1111-111111111111/lots/a.jpg']) returning id into l;
   insert into hyg_etiquettes (produit, genre, conservation, dlc, lot_id) values ('Crème entamée', 'entame', '0 à +4 °C', (j + 2 + time '23:59') at time zone 'Europe/Paris', l) returning id into e;
   if (select dlc_origine from hyg_etiquettes where id = e) <> j + 2 then raise exception 'ÉCHEC : date d''origine non reprise du lot'; end if;
   begin insert into hyg_etiquettes (produit, genre, dlc, lot_id) values ('Crème entamée', 'entame', (j + 3 + time '12:00') at time zone 'Europe/Paris', l); raise exception 'ÉCHEC : date au-delà de l''emballage acceptée';
