@@ -11,7 +11,7 @@ import { envoyerEmail, ETAT_EMAIL } from './signalement.js';
 menuParLogo('#ecran-app .topbar .brand', 'gestion', [{ label: 'Se déconnecter', icone: '⎋', action: async () => { await sb.auth.signOut(); location.reload(); } }]);
 
 const vue = document.getElementById('vue');
-const G = { onglet: 'chiffres', cats: [], arts: [], tables: [], params: null, catSel: null, periode: 'jour', debut: null, fin: null };
+const G = { onglet: 'ventes', cats: [], arts: [], tables: [], params: null, catSel: null, periode: 'jour', debut: null, fin: null };
 
 function check({ data, error }) { if (error) throw new Error(traduire(error.message)); return data; }
 
@@ -82,13 +82,13 @@ async function charger() {
 }
 
 // ------------------------------------------------------------------ Navigation
-const ONGLETS = [['chiffres', 'Chiffres clés', '📈'], ['carte', 'Carte', '🍽'], ['offres', 'Formules et happy hour', '🍹'], ['plan', 'Plan de salle', '🪑'], ['ventes', 'Ventes', '📊'], ['journal', 'Journal', '🗒'], ['appareils', 'Appareils', '📱'], ['pourboires', 'Pourboires', '💶'], ['reglages', 'Réglages', '⚙️'], ['acces', 'Accès équipe', '🔑'], ['applis', 'Applis affichées', '🧩'], ['problemes', 'Problèmes', '🛟'], ['controle', 'Contrôle fiscal', '🛡'], ['attestation', 'Attestation', '📜']];
+const ONGLETS = [['ventes', 'Ventes', '📊'], ['carte', 'Carte', '🍽'], ['offres', 'Formules et happy hour', '🍹'], ['plan', 'Plan de salle', '🪑'], ['journal', 'Journal', '🗒'], ['appareils', 'Appareils', '📱'], ['pourboires', 'Pourboires', '💶'], ['reglages', 'Réglages', '⚙️'], ['acces', 'Accès équipe', '🔑'], ['applis', 'Applis affichées', '🧩'], ['problemes', 'Problèmes', '🛟'], ['controle', 'Contrôle fiscal', '🛡'], ['attestation', 'Attestation', '📜']];
 // Onglet « Contrôle fiscal » : gérant et administrateurs, ou manager qui a le droit « Contrôle fiscal » (caisse › Profils et droits)
 const voitControle = () => G.admin || !!G.dossier?.acces;
 async function chargerDossier() { try { G.dossier = await rpc('caisse_dossier_infos'); } catch { G.dossier = null; } }
 function afficher() {
-  document.getElementById('tabs').innerHTML = ONGLETS.filter(([k]) => (k !== 'attestation' || G.admin) && (k !== 'acces' || G.admin) && (k !== 'problemes' || G.voitProblemes) && (k !== 'controle' || voitControle()))
-    .map(([k, l, i]) => `<button class="${k === G.onglet ? 'actif' : ''}" data-onglet="${k}"><span>${i}</span>${l}${k === 'problemes' && G.problemesOuverts ? ` <b class="badge-pb">${G.problemesOuverts}</b>` : ''}</button>`).join('');
+  document.getElementById('tabs').innerHTML = ONGLETS.filter(([k]) => (k !== 'offres' || !applisMasquees().includes('offres') || G.onglet === 'offres') && (k !== 'attestation' || G.admin) && (k !== 'acces' || G.admin) && (k !== 'problemes' || G.voitProblemes) && (k !== 'controle' || voitControle()))
+    .map(([k, l, i]) => `<button class="${k === (G.onglet === 'chiffres' ? 'ventes' : G.onglet) ? 'actif' : ''}" data-onglet="${k}"><span>${i}</span>${l}${k === 'problemes' && G.problemesOuverts ? ` <b class="badge-pb">${G.problemesOuverts}</b>` : ''}</button>`).join('');
   // l'éditeur de plan pose ses propres gestionnaires : on les retire en changeant d'onglet
   vue.onclick = vue.onchange = vue.onpointerdown = vue.onpointermove = vue.onpointerup = null;
   ({ chiffres: vueChiffres, carte: vueCarte, plan: () => editeurPlan(vue, G, { recharger: charger }), ventes: vueVentes, journal: vueJournal, appareils: vueAppareils, offres: vueOffres, pourboires: vuePourboires, reglages: vueReglages, acces: vueAcces, applis: vueApplis, problemes: vueProblemes, controle: vueControle, attestation: vueAttestation })[G.onglet]();
@@ -353,8 +353,8 @@ async function vueChiffres() {
   const tm = x => { const n = x.nb_ventes - (x.nb_avoirs || 0); return n > 0 ? x.total_ttc / n : 0; };   // une vente annulée par un avoir ne compte pas (comme dans Ventes)
   const maxH = Math.max(1, ...c.par_heure.map(h => Number(h.ttc)));
   vue.innerHTML = html`<div class="chiffres-cles">
-    <div class="tete-section"><div><h2>Chiffres clés</h2><p class="muted small">${dateCourte(c.jour)} · comparé au même jour la semaine dernière</p></div>
-      <div class="actions gauche"><button class="btn" data-a="rafraichir-chiffres">Actualiser</button></div></div>
+    <div class="tete-section"><div><h2>En direct</h2><p class="muted small">${dateCourte(c.jour)} · comparé au même jour la semaine dernière</p></div>
+      <div class="actions gauche"><button class="btn" data-a="voir-ventes">‹ Toutes les ventes</button><button class="btn" data-a="rafraichir-chiffres">Actualiser</button></div></div>
     ${G.problemesOuverts ? brut(`<button class="bandeau-pb" data-seul="problemes">🛟 <b>${G.problemesOuverts} problème${G.problemesOuverts > 1 ? 's' : ''} signalé${G.problemesOuverts > 1 ? 's' : ''}</b> dans le mode d'emploi · voir et régler ›</button>`) : ''}
     <div class="chiffres grands">
       <div><small>CA TTC du jour</small><strong>${eur(a.total_ttc)}</strong>${evol(a.total_ttc, s.total_ttc)}</div>
@@ -412,7 +412,7 @@ async function vueVentes() {
   const ventesValides = tickets.filter(x => x.type === 'vente' && !annules.has(x.id)).length;
   const panierMoyen = ventesValides ? t.total_ttc / ventesValides : 0;
   vue.innerHTML = html`<section class="bloc">
-    <div class="periodes">${[['jour', 'Aujourd\'hui'], ['hier', 'Hier'], ['semaine', 'Cette semaine'], ['mois', 'Ce mois'], ['mois-1', 'Mois dernier'], ['libre', 'Dates…']].map(([k, l]) =>
+    <div class="periodes"><button class="puce" data-a="retour-chiffres">● En direct</button>${[['jour', 'Aujourd\'hui'], ['hier', 'Hier'], ['semaine', 'Cette semaine'], ['mois', 'Ce mois'], ['mois-1', 'Mois dernier'], ['libre', 'Dates…']].map(([k, l]) =>
       html`<button class="puce ${G.periode === k ? 'actif' : ''}" data-periode="${k}">${l}</button>`)}
       ${G.periode === 'libre' ? html`<input type="date" id="d1" value="${debut}"><input type="date" id="d2" value="${fin}"><button class="btn" data-a="periode-libre">OK</button>` : ''}</div>
     <p class="muted">${debut === fin ? dateCourte(debut) : `Du ${dateCourte(debut)} au ${dateCourte(fin)}`} · journée comptable de ${G.params.heure_bascule ?? 5} h à ${G.params.heure_bascule ?? 5} h</p>
@@ -1464,7 +1464,8 @@ const NIV = { admin: 'Administrateur', manager: 'Manager', employe: 'Salarié', 
 // Applis affichées : cases à cocher pour épurer l'accueil et le menu du logo (supabase/applis_v1.sql).
 // Masquer ne retire aucun accès : les applis restent ouvertes par « Applis masquées » et à leur adresse.
 const APPLIS_MASQUABLES = () => [...APPLIS.filter(a => !['accueil', 'gestion'].includes(a.id)),
-  { id: 'pointeuse', lettre: 'S', nom: 'Pointeuse', sous: 'Sur la tablette fixe du Bistrot' }];
+  { id: 'pointeuse', lettre: 'S', nom: 'Pointeuse', sous: 'Sur la tablette fixe du Bistrot' },
+  { id: 'offres', lettre: '%', nom: 'Formules et happy hour', sous: 'Onglet de l\'Espace gérant' }];
 async function vueApplis() {
   if (!G.admin) { vue.innerHTML = `${retourChiffres()}<section class="bloc"><h2>Applis affichées</h2><p>Réservé au gérant et aux administrateurs.</p></section>`; return; }
   let masquees = applisMasquees();
@@ -1523,6 +1524,7 @@ async function vueAcces() {
 // ------------------------------------------------------------------ Événements
 vue.addEventListener('click', async e => {
   const seul = e.target.closest('[data-seul]'); if (seul) return afficherSeul(seul.dataset.seul);
+  if (e.target.closest('[data-a="voir-ventes"]')) { G.onglet = 'ventes'; return afficher(); }
   if (e.target.closest('[data-a="retour-chiffres"]')) { G.onglet = 'chiffres'; return afficher(); }
   const cat = e.target.closest('[data-cat]'); if (cat) { G.catSel = cat.dataset.cat || null; return vueCarte(); }
   const per = e.target.closest('[data-periode]'); if (per) { G.periode = per.dataset.periode; return per.dataset.periode === 'libre' && !G.debut ? vueVentes() : vueVentes(); }
