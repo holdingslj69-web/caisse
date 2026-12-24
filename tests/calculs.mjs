@@ -24,7 +24,12 @@ const ing = (...l) => l.map(([nom, qte, unite, prix]) => ({ nom, qte, unite, pri
 ok('Brigade : coût d\'un plat, 10 % de TVA', () => {
   // 200 g à 18 €/kg = 3,60 ; 5 cl à 4 €/L = 0,20 ; 1 pièce à 0,30 : 4,10 €. Carte 16,50 TTC = 15 HT : 27,33 %
   const s = A.X.stats({ nom: 'Tartare', portions: 1, prixCarte: 16.5, objectif: 28, ingredients: ing(['Bœuf', 200, 'g', 18], ['Crème', 5, 'cl', 4], ['Œuf', 1, 'pièce', .3]) });
-  pres(s.p, 4.1); pres(s.ratio, 27.333, .001); pres(s.pv, 4.1 / .28 * 1.1, .001);
+  pres(s.p, 4.1); pres(s.ratio, 27.333, .001); pres(s.pv, 4.1 / .32 * 1.1, .001);   // cuisine : 68 % de marge visée
+});
+ok('Brigade : marge visée 68 % en cuisine, 75 % au bar et au vin, ou celle de la fiche', () => {
+  const pv = f => A.X.stats({ portions: 1, ingredients: ing(['A', 100, 'g', 32]), tva: 10, ...f });   // coût 3,20 €
+  pres(pv({ cat: 'cuisine' }).pv, 11); pres(pv({ cat: 'cuisine', objectif: 28 }).obj, 32); pres(pv({ cat: 'vin', objectif: 25 }).obj, 25); pres(pv({ cat: 'bar' }).pv, 3.2 / .25 * 1.1); pres(pv({ cat: 'bar', margeVisee: 80 }).obj, 20); pres(pv({ cat: 'cuisine', objectif: 30 }).obj, 30);
+  pres(pv({ cat: 'cuisine', prixCarte: 11 }).ratio, 32);   // au prix proposé, on est exactement à 68 %
 });
 ok('Brigade : un vin est calculé avec 20 % de TVA, un café avec 10 %', () => {
   const v = A.X.stats({ nom: 'Verre de rouge', portions: 1, prixCarte: 6, ingredients: ing(['Vin', 12, 'cl', 10]) });   // 1,20 € pour 5 € HT
