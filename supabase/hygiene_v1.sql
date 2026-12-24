@@ -250,7 +250,7 @@ begin
   if o is null or not public.acces_appli('hygiene') then raise exception 'Hygiène : accès non autorisé pour ce compte.'; end if;
   if not exists (select 1 from hyg_equipements where owner_id = o) then
     insert into hyg_equipements (owner_id, nom, min_c, max_c, ordre) values
-      (o, 'Chambre froide positive', 0, 4, 1), (o, 'Frigo du passe', 0, 4, 2),
+      (o, 'Chambre froide positive', 0, 3, 1), (o, 'Frigo du passe', 0, 3, 2),
       (o, 'Frigo du bar', 0, 6, 3), (o, 'Congélateur', -25, -18, 4);
   end if;
   if not exists (select 1 from hyg_taches where owner_id = o) then

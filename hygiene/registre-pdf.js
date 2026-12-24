@@ -12,14 +12,14 @@ function charger(src) {
     document.head.appendChild(s);
   });
 }
-async function outilsPdf() {
+export async function outilsPdf() {
   if (!window.jspdf?.jsPDF) await charger('jspdf.umd.min.js');
   if (!window.autoTable) await charger('jspdf.autotable.min.js');
   return { jsPDF: window.jspdf.jsPDF, autoTable: window.autoTable };
 }
 
 // Polices standard du PDF (WinAnsi) : on remplace les quelques signes qu'elles n'ont pas
-const propre = v => String(v ?? '').replace(/[−–]/g, '-').replace(/[≤]/g, '<=').replace(/[≥]/g, '>=').replace(/[ \u202f]/g, ' ')
+export const propre = v => String(v ?? '').replace(/[−–]/g, '-').replace(/[≤]/g, '<=').replace(/[≥]/g, '>=').replace(/[ \u202f]/g, ' ')
   .replace(/[^\x20-\x7e\xa0-\xff€—’‘“”…•œŒ]/g, '');
 const deux = n => String(n).padStart(2, '0');
 const PARIS = { timeZone: 'Europe/Paris' };
@@ -56,7 +56,8 @@ async function lire(sb, du, au) {
     facultatif(sb.from('hyg_remises').select('*').gte('cree_le', debut).lt('cree_le', fin).order('cree_le').limit(5000)),
     facultatif(sb.from('hyg_huiles').select('*').gte('cree_le', debut).lt('cree_le', fin).order('cree_le').limit(5000)),
   ]);
-  return { equipements, releves, nettoyages, lots, etiquettes, nc, refroid, remises, huiles };
+  const [nuisibles, formations] = await Promise.all([facultatif(sb.from('hyg_nuisibles').select('*').gte('fait_le', du).lte('fait_le', au).order('fait_le').limit(2000)), facultatif(sb.from('hyg_formations').select('*').order('personne').limit(300))]);
+  return { equipements, releves, nettoyages, lots, etiquettes, nc, refroid, remises, huiles, nuisibles, formations };
 }
 
 // Empreinte des données exportées : mêmes enregistrements (triés par identifiant, clés triées) = même empreinte
@@ -69,7 +70,7 @@ function canonique(v) {
 export async function creerDossierControle({ sb, du, au, etab, infos = {}, auteur = '' }) {
   const [{ jsPDF, autoTable }, D] = await Promise.all([outilsPdf(), lire(sb, du, au)]);
   const registres = { releves: D.releves, nettoyages: D.nettoyages, lots: D.lots, etiquettes: D.etiquettes, non_conformites: D.nc,
-    refroidissements: D.refroid || [], remises: D.remises || [], huiles: D.huiles || [] };
+    refroidissements: D.refroid || [], remises: D.remises || [], huiles: D.huiles || [], ...(D.nuisibles?.length ? { nuisibles: D.nuisibles } : {}) };
   const parId = a => [...a].sort((x, y) => String(x.id).localeCompare(String(y.id)));
   const empreinte = await sha256(canonique(Object.fromEntries(Object.entries(registres).map(([k, v]) => [k, parId(v)]))));
 
@@ -118,7 +119,7 @@ export async function creerDossierControle({ sb, du, au, etab, infos = {}, auteu
     "Les enregistrements du registre ne peuvent être ni modifiés ni supprimés (règle tenue par la base de données) : une erreur se corrige par une non-conformité ou un nouvel enregistrement.",
     `Empreinte SHA-256 des données de ce dossier : ${empreinte}`,
     "Réexporter la même période donne la même empreinte, tant qu'aucune non-conformité de la période n'a été traitée entre-temps.",
-    "Ce registre fait partie du plan de maîtrise sanitaire (PMS) de l'établissement, document distinct à faire rédiger ou relire par un professionnel de l'hygiène.",
+    "Ce registre fait partie du plan de maîtrise sanitaire (PMS) de l'établissement, document distinct disponible dans l'appli.",
   ];
   for (const t of texte) { const l = doc.splitTextToSize(propre(t), L - 2 * M); doc.text(l, M, y); y += l.length * 4.2 + 1.5; }
 
@@ -135,8 +136,8 @@ export async function creerDossierControle({ sb, du, au, etab, infos = {}, auteu
   section(`Températures (${D.releves.length})`, ['Date', 'Équipement', 'Relevé', 'Limites', 'Conforme', 'Action', 'Par'],
     D.releves.map(r => [dh(r.cree_le), r.equipement_nom, num(r.valeur) + ' °C', `${num(r.min_c)} / ${num(r.max_c)} °C`, oui(r.conforme), r.action || '', (r.par_nom || '') + (r.source && r.source !== 'manuel' ? ` (${r.source})` : '')]));
   section(`Nettoyage (${D.nettoyages.length})`, ['Date', 'Tâche', 'Par'], D.nettoyages.map(n => [dh(n.cree_le), n.tache_libelle, n.par_nom || '']));
-  section(`Réceptions et lots (${D.lots.length})`, ['Reçu le', 'Produit', 'Fournisseur', 'Lot', 'DLC', 'T°', 'Conforme', 'Par'],
-    D.lots.map(l => [dh(l.recu_le), l.produit, l.fournisseur || '', l.numero_lot || '', l.dlc ? jourFr(l.dlc) : '—', l.temperature != null ? num(l.temperature) + ' °C' : '—', oui(l.conforme), l.par_nom || '']));
+  section(`Réceptions et lots (${D.lots.length})`, ['Reçu le', 'Produit', 'Fournisseur', 'Lot', 'DLC', 'T°', 'Conforme', 'Photos', 'Par'],
+    D.lots.map(l => [dh(l.recu_le), l.produit, l.fournisseur || '', l.numero_lot || '', l.dlc ? jourFr(l.dlc) : '—', l.temperature != null ? num(l.temperature) + ' °C' : '—', oui(l.conforme), l.photos?.length ? String(l.photos.length) : '—', l.par_nom || '']));
   section(`Étiquettes de date limite (${D.etiquettes.length})`, ['Le', 'Type', 'Produit', 'Jusqu\'au', 'Par'],
     D.etiquettes.map(e => [dh(e.prepare_le), { entame: 'Entamé', decongele: 'Décongelé', congele: 'Congelé' }[e.genre] || 'Préparation', e.produit, jourFr(e.dlc), e.par_nom || '']));
   if (D.refroid) {
@@ -148,6 +149,8 @@ export async function creerDossierControle({ sb, du, au, etab, infos = {}, auteu
     section(`Huiles de friture (${D.huiles.length})`, ['Date', 'Friteuse', 'Opération', 'Composés polaires', 'Conforme', 'Action', 'Par'],
       D.huiles.map(h => [dh(h.cree_le), h.friteuse, h.type === 'changement' ? 'huile changée' : 'contrôle', h.polaires_pct != null ? num(h.polaires_pct) + ' %' : '—', oui(h.conforme), h.action || '', h.par_nom || '']));
   }
+  if (D.nuisibles) section(`Nuisibles (${D.nuisibles.length})`, ['Date', 'Quoi', 'Prestataire', 'Constat', 'Action', 'Rapport', 'Par'], D.nuisibles.map(x => [jourFr(x.fait_le), { passage: 'Passage', controle: 'Contrôle', traces: 'Traces vues' }[x.type], x.prestataire, [x.especes, x.constat].filter(Boolean).join(' · '), x.action, x.fichier ? 'joint' : '—', x.par_nom || '']));
+  if (D.formations?.length) section(`Formation à l'hygiène (${D.formations.length})`, ['Personne', 'Titre', 'Organisme', 'Date', 'Justificatif'], D.formations.map(x => [x.personne, { formation: 'Formation 14 h', diplome: 'Diplôme', experience: 'Expérience', interne: 'Formation sur place' }[x.type] + (x.intitule ? ' : ' + x.intitule : ''), x.organisme, x.obtenu_le ? jourFr(x.obtenu_le) : '—', x.fichier ? 'classé' : '—']));
   section(`Non-conformités et actions correctives (${D.nc.length})`, ['Date', 'Constat', 'Action corrective', 'État', 'Par'],
     D.nc.map(n => [dh(n.cree_le), n.constat, n.action_corrective || '', n.statut === 'traitee' ? `traitée le ${jourFr(n.traitee_le)}` : 'NON traitée', n.par_nom || '']),
     { didParseCell: c => { if (c.section === 'body' && /^NON/.test(c.cell.raw)) { c.cell.styles.textColor = ROUGE; c.cell.styles.fontStyle = 'bold'; } } });
