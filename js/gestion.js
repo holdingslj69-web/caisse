@@ -350,7 +350,7 @@ async function vueChiffres() {
   try { c = await rpc('caisse_chiffres_cles'); } catch (e) { vue.innerHTML = html`<p class="erreur">${e.message}</p>`; return; }
   const a = c.aujourdhui, s = c.semaine_derniere;
   const evol = (x, y) => { if (!Number(y)) return ''; const p = Math.round(((x - y) / Math.abs(y)) * 100); return html`<em class="${p >= 0 ? 'hausse' : 'baisse'}">${p >= 0 ? '▲' : '▼'} ${Math.abs(p)} %</em>`; };
-  const tm = x => (x.nb_ventes ? x.total_ttc / x.nb_ventes : 0);
+  const tm = x => { const n = x.nb_ventes - (x.nb_avoirs || 0); return n > 0 ? x.total_ttc / n : 0; };   // une vente annulée par un avoir ne compte pas (comme dans Ventes)
   const maxH = Math.max(1, ...c.par_heure.map(h => Number(h.ttc)));
   vue.innerHTML = html`<div class="chiffres-cles">
     <div class="tete-section"><div><h2>Chiffres clés</h2><p class="muted small">${dateCourte(c.jour)} · comparé au même jour la semaine dernière</p></div>

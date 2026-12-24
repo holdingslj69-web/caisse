@@ -34,7 +34,8 @@ export async function rpc(nom, params = {}) {
 const fmtEur = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
 export const eur = n => fmtEur.format(Number(n) || 0);
 export const nb2 = n => (Number(n) || 0).toFixed(2).replace('.', ',');
-export const arrondi = n => Math.round((Number(n) || 0) * 100) / 100;
+// Arrondi au centime, demi-centime vers le haut comme dans la base (sans l'erreur de calcul du navigateur : 0,035 → 0,04)
+export const arrondi = n => { const x = (Number(n) || 0) * 100; return Math.sign(x) * Math.round(Math.abs(x) + 1e-6) / 100; };
 export const dateHeure = d => new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 export const heure = d => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 export const dateCourte = d => new Date(d + (String(d).length === 10 ? 'T12:00:00' : '')).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
