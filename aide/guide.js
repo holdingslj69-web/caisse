@@ -297,7 +297,7 @@ export const FICHES = [
       'Imprime la feuille de 4 chevalets QR à découper pour les tables.',
       'La carte papier A4 s\'imprime depuis le même onglet.'] },
   { id: 'carte-avant', appli: 'carte', titre: 'Mettre un plat en avant (encadré)', mots: 'encadre mettre en avant vendre marge plat signature',
-    etapes: ['Ouvre le plat et coche « ★ Mettre en avant ».',
+    etapes: ['Ma carte : touche l\'étoile ☆ à droite du plat. Elle devient jaune : le plat est encadré sur la carte.',
       'Un seul par rubrique, et place-le en haut de la rubrique : c\'est là que le regard arrive.',
       'Les « 💡 Conseils de présentation » de Ma carte t\'aident.'] },
   { id: 'carte-inspiration', appli: 'carte', titre: 'Changer l\'allure de la carte (Inspiration, styles, texte)', mots: 'inspiration style couleur police mise en page design',
