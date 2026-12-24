@@ -340,7 +340,7 @@ function editerPlat(p) {
 
       <div class="deux">
         ${viaCaisse
-          ? `<div class="prix-caisse"><span>Prix TTC</span><b>${prixTexte(prixDe(p))}</b><small>repris de la caisse</small></div>`
+          ? `<label>Prix TTC (€) <small class="muted">change aussi dans la caisse</small><input name="prix" inputmode="decimal" required value="${String(prixDe(p) ?? '').replace('.', ',')}"></label>`
           : `<label>Prix TTC (€)<input name="prix" inputmode="decimal" value="${p.prix ?? ''}" placeholder="Vide = selon arrivage"></label>`}
         <label><span class="lbl-detail">Précision <small class="muted">(facultatif)</small></span><input name="detail" maxlength="40" value="${echap(p.detail || '')}" placeholder="12 cl, pour 2…"></label>
       </div>
@@ -370,7 +370,7 @@ function editerPlat(p) {
       <label>Pour l'équipe <small class="muted">(seulement dans la fiche de la caisse, jamais sur la carte des clients)</small><textarea name="note_equipe" rows="2" maxlength="600" placeholder="Accords, température de service, cuisson, ce qu'il faut dire au client…">${echap(p.note_equipe || '')}</textarea></label>
       ${nouveau ? '' : `<label class="case"><input type="checkbox" name="visible" ${p.visible ? 'checked' : ''}> Visible sur la carte des clients</label>`}
       ${nouveau ? '' : `<div class="ordre-plat"><span>Place dans la rubrique</span><button type="button" class="btn" data-ordre="-1">↑ Monter</button><button type="button" class="btn" data-ordre="1">↓ Descendre</button></div>`}
-      ${p.caisse_article_id ? '<p class="small muted">Venu de la caisse : le prix se change dans la caisse. Pour l\'enlever de la carte, décoche « Visible ».</p>' : ''}
+      ${p.caisse_article_id ? '<p class="small muted">Venu de la caisse : le prix est le même aux deux endroits. Pour l\'enlever de la carte, décoche « Visible ».</p>' : ''}
       <div class="actions">
         ${!nouveau && !p.caisse_article_id ? '<button type="button" class="btn danger" data-suppr>Supprimer</button>' : ''}
         <button type="button" class="btn" data-fermer>Annuler</button><button class="btn primary">Enregistrer</button>
@@ -409,7 +409,7 @@ function editerPlat(p) {
   const lirePrix = t => { t = String(t || '').trim().replace(/\s|€/g, '').replace(',', '.'); if (!t) return null; if (!/^\d+(\.\d{1,2})?$/.test(t)) throw new Error('Prix : écris un nombre, par exemple 12,50'); return Number(t); };
   f.addEventListener('submit', async e => {
     e.preventDefault();
-    const g = f.dataset.genre;
+    const g = f.dataset.genre; let prixCaisse = null;
     // Allergènes : nourriture seulement ; vins : sulfites d'office (rien d'enregistré) ; boissons : ce qui est indiqué, facultatif
     const allergenes = g === 'cuisine' ? [...f.querySelectorAll('[name=allerg]:checked')].map(c => c.value)
       : g === 'boissons' ? [...f.querySelectorAll('[name=boire_allerg]:checked')].map(c => c.value) : [];
@@ -420,7 +420,8 @@ function editerPlat(p) {
       note_equipe: f.note_equipe.value.trim(), vin: {}, formats: [], en_avant: f.en_avant.checked,
     };
     try {
-      if (!viaCaisse) val.prix = lirePrix(f.prix.value);
+      const px = lirePrix(f.prix.value);
+      if (!viaCaisse) val.prix = px; else if (px === null) throw new Error('Indique un prix : la caisse en a besoin.'); else prixCaisse = px;
       if (g === 'vins') {
         // Mentions obligatoires d'un vin sur une carte : dénomination (catégorie + appellation), contenance, prix
         const cat = f.vin_categorie.value, app = f.vin_appellation.value.trim();
@@ -458,7 +459,10 @@ function editerPlat(p) {
       if (nouveau) {
         val.ordre = Math.max(0, ...plats.filter(x => x.rubrique_id === val.rubrique_id).map(x => x.ordre)) + 1;
         await ecrire(sb.from('carte_plats').insert(val));
-      } else await ecrire(sb.from('carte_plats').update(val).eq('id', p.id));
+      } else {
+        if (viaCaisse && prixCaisse !== Number(prixDe(p))) await rpc('carte_prix_changer', { p_plat: p.id, p_detail: '', p_prix: prixCaisse });   // avant le reste : un refus n'enregistre rien
+        await ecrire(sb.from('carte_plats').update(val).eq('id', p.id));
+      }
       for (const x of doublons) await ecrire(sb.from('carte_plats').delete().eq('id', x.id));
       if (retirerAvant) for (const x of autresAvant) await ecrire(sb.from('carte_plats').update({ en_avant: false }).eq('id', x.id));
       m.fermer(); await charger(); rendre(); toast('Enregistré');

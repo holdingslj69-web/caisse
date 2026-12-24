@@ -167,7 +167,9 @@ function services(moi) {
   const caisse = { ventesDepuis: depuis => rpc('brigade_ventes_depuis', { p_depuis: depuis }) };
   // Coût du personnel par jour, depuis Schedule (prime cost ; gérant et administrateurs, voir schedule/supabase/v23.sql)
   const personnel = { jours: (debut, fin) => rpc('cout_personnel_jours', { p_debut: debut, p_fin: fin }) };
-  const table = { user, db, downloads, sample: lecteur(), dictation: null, caisse, personnel };
+  // La Carte : prix reliés aux fiches techniques (supabase/carte_v5.sql) ; absente ou pas installée, Brigade marche sans
+  const carte = { etat: () => rpc('carte_fiches_etat'), creer: (plat, detail, fiche) => rpc('carte_fiche_creer', { p_plat: plat, p_detail: detail, p_fiche: fiche }) };
+  const table = { user, db, downloads, sample: lecteur(), dictation: null, caisse, personnel, carte };
   return { db, use: nom => (nom in table ? table[nom] : null) };
 }
 
