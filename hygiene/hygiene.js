@@ -5,6 +5,7 @@
 import { CONFIG } from '../js/config.js';
 import { sb, rpc, traduire, esc, toast, modale } from '../js/outils.js';
 import { brancherMenuApplis, proposerPrenom } from '../js/applis.js';
+import { vueEtiquettes, imprimerEtiquette, preparerDepuisLot, aSurveiller, ligneSurveiller, sortir, GENRES } from './etiquettes.js';
 
 const $ = s => document.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -20,7 +21,7 @@ const heure = d => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', mi
 const dateHeure = d => `${dateFr(d)} ${heure(d)}`;
 
 let moi = null, vue = 'accueil';
-let D = { equipements: [], taches: [], releves: [], nettoyages: [], lots: [], etiquettes: [], nc: [], mesures: [], sondes: [], refroid: [], remises: [], huiles: [], v3: false };
+let D = { equipements: [], taches: [], releves: [], nettoyages: [], lots: [], etiquettes: [], nc: [], mesures: [], sondes: [], refroid: [], remises: [], huiles: [], v3: false, v4: false, sorties: new Map() };
 let filtreNC = 'ouverte', rechercheLot = '', periodeRegistre = 30;
 
 // ====================================================================== Connexion (même logique que Ma Com' et l'espace gérant)
@@ -95,6 +96,9 @@ async function toutCharger() {
   ]);
   D.v3 = !c3[0].error;
   [D.refroid, D.remises, D.huiles] = c3.map(x => x.data || []);
+  // Étiquettes de date limite (hygiene_v4.sql) : facultatif
+  const c4 = await sb.from('hyg_sorties').select('etiquette_id,motif').order('sorti_le', { ascending: false }).limit(1000);
+  D.v4 = !c4.error; D.sorties = new Map((c4.data || []).map(x => [x.etiquette_id, x.motif]));
   // Sondes connectées (hygiene_v2.sql) : facultatif, rien ne casse si ce n'est pas installé
   D.v2 = true; D.sondes = await rpc('hyg_sondes_actives').catch(() => { D.v2 = false; return []; }) || [];
   D.mesures = [];
@@ -108,13 +112,13 @@ async function toutCharger() {
 
 // ====================================================================== Navigation
 const VUES = { accueil: vueAccueil, temperatures: vueTemperatures, nettoyage: vueNettoyage, reception: vueReception, cuisson: vueCuisson, intoxication: vueIntoxication,
-  etiquettes: vueEtiquettes, nc: vueNC, registre: vueRegistre, reglages: vueReglages };
+  etiquettes: el => vueEtiquettes(el, { D, moi, recharger }), nc: vueNC, registre: vueRegistre, reglages: vueReglages };
 function allerA(v) {
   if (!VUES[v]) v = 'accueil';
   vue = v;
   if (location.hash.slice(1) !== v) history.replaceState(null, '', '#' + v);
   $$('[data-vue]').forEach(b => b.classList.toggle('actif', b.dataset.vue === v));
-  VUES[v]($('#vue'));
+  $('#vue').onclick = null; VUES[v]($('#vue'));
   window.scrollTo(0, 0);
 }
 document.addEventListener('click', e => {
@@ -156,16 +160,18 @@ function vueAccueil(el) {
     ${muettes.length ? `<div class="bandeau-alerte"><b>Sonde muette</b><ul>${muettes.map(e => `<li>${esc(e.nom)} : ${e.sonde_derniere_le ? 'dernière mesure ' + ilYa(e.sonde_derniere_le) : 'aucune mesure reçue'} · vérifier la pile ou le Wi-Fi, et relever à la main en attendant</li>`).join('')}</ul></div>` : ''}
     ${enCours().length ? `<div class="bandeau-alerte doux"><b>Refroidissement en cours</b><ul>${enCours().map(r => `<li>${esc(r.produit)} · commencé à ${heure(r.debut_le)} (${num(r.temp_debut)} °C) · à finir avant ${heure(new Date(new Date(r.debut_le).getTime() + 2 * 3600e3))} <a href="#cuisson" data-aller="cuisson">noter la fin</a></li>`).join('')}</ul></div>` : ''}
     ${dlc.length ? `<div class="bandeau-alerte"><b>À surveiller</b><ul>${dlc.map(l => `<li>${esc(l.produit)}${l.numero_lot ? ' · lot ' + esc(l.numero_lot) : ''} · DLC ${dateFr(l.dlc)}</li>`).join('')}</ul></div>` : ''}
+    ${aSurveiller(D).length ? `<h3>Étiquettes : à utiliser ou à jeter</h3><div class="liste">${aSurveiller(D).slice(0, 12).map(ligneSurveiller).join('')}</div>` : ''}
     ${ouvertes.length ? `<div class="bandeau-alerte"><b>À traiter</b><ul>${ouvertes.slice(0, 5).map(n => `<li>${esc(n.constat)}</li>`).join('')}</ul></div>` : ''}
     <div class="tuiles">
       <button class="tuile principale" data-aller="temperatures"><i>°</i><b>Relever les températures</b><span>Frigos, chambre froide, congélateur</span></button>
       <button class="tuile" data-aller="nettoyage"><i>✓</i><b>Nettoyage</b><span>Cocher ce qui est fait</span></button>
       <button class="tuile" data-aller="reception"><i>▤</i><b>Réception</b><span>Produit reçu : lot, DLC, température</span></button>
-      <button class="tuile" data-aller="etiquettes"><i>✎</i><b>Étiquette DLC</b><span>Préparation maison</span></button>
+      <button class="tuile" data-aller="etiquettes"><i>✎</i><b>Étiquettes</b><span>Date limite : maison, entamé, décongelé</span></button>
       ${D.v3 ? '<button class="tuile" data-aller="cuisson"><i>❄</i><b>Cuisson</b><span>Refroidissement, remise en température, huiles</span></button>' : ''}
       <button class="tuile" data-aller="registre"><i>▦</i><b>Registre</b><span>Pour le contrôle sanitaire</span></button>
     </div>
     <button class="lien-urgence" data-aller="intoxication">Des clients malades après un repas ? Que faire</button>`;
+  $$('[data-sorti]', el).forEach(b => b.onclick = () => { b.disabled = true; sortir(b.dataset.id, b.dataset.sorti, recharger); });
 }
 
 // ====================================================================== Sondes connectées
@@ -323,7 +329,7 @@ function vueReception(el) {
     <div class="liste">${L.slice(0, 200).map(l => `
       <div class="element ${l.conforme ? '' : 'ko'}"><div><b>${esc(l.produit)}${l.numero_lot ? ' · lot ' + esc(l.numero_lot) : ''}</b>
         <small>reçu le ${dateHeure(l.recu_le)}${l.fournisseur ? ' · ' + esc(l.fournisseur) : ''} · DLC ${l.dlc ? dateFr(l.dlc) : '—'}${l.temperature != null ? ' · ' + num(l.temperature) + ' °C' : ''} · ${esc(l.par_nom || '')}${l.conforme ? '' : ' · NON CONFORME'}</small></div>
-        <button class="btn danger petit" data-rappel="${l.id}">Rappel de lot</button></div>`).join('') || '<p class="vide">Aucune réception enregistrée.</p>'}</div>`;
+        <span class="et-deux"><button class="btn petit" data-etiq="${l.id}">Étiquette</button><button class="btn danger petit" data-rappel="${l.id}">Rappel de lot</button></span></div>`).join('') || '<p class="vide">Aucune réception enregistrée.</p>'}</div>`;
   const f = $('#form-lot');
   f.onsubmit = async e => {
     e.preventDefault();
@@ -339,6 +345,7 @@ function vueReception(el) {
   };
   const r = $('#recherche-lot');
   r.oninput = () => { rechercheLot = r.value; clearTimeout(r._t); r._t = setTimeout(() => { allerA('reception'); const x = $('#recherche-lot'); x.focus(); x.setSelectionRange(x.value.length, x.value.length); }, 300); };
+  $$('[data-etiq]', el).forEach(b => b.onclick = () => { preparerDepuisLot(D.lots.find(l => l.id === b.dataset.etiq)); allerA('etiquettes'); });
   $$('[data-rappel]', el).forEach(b => b.onclick = () => rappel(D.lots.find(l => l.id === b.dataset.rappel)));
 }
 
@@ -351,52 +358,13 @@ function rappel(l) {
       <li>Retirer le produit et les préparations qui le contiennent, les isoler avec une étiquette « RAPPEL – NE PAS UTILISER ».</li>
       <li>Prévenir le fournisseur et garder les preuves (étiquettes, factures, bons de livraison).</li>
       <li>En cas de risque pour des clients : prévenir la DDPP (direction départementale de la protection des populations).</li></ol></div>
-    <div class="actions"><button class="btn" data-fermer>Fermer</button><button class="btn primary" id="ouvrir-nc">Ouvrir une non-conformité</button></div>`);
+    <div class="actions"><button class="btn" data-fermer>Fermer</button><button class="btn" id="etiq-rappel">Étiquette « Ne pas utiliser »</button><button class="btn primary" id="ouvrir-nc">Ouvrir une non-conformité</button></div>`);
+  m.querySelector('#etiq-rappel').onclick = () => imprimerEtiquette({ genre: 'rappel', produit: l.produit, lot: l.numero_lot });
   m.querySelector('#ouvrir-nc').onclick = async () => {
     const { error } = await sb.from('hyg_non_conformites').insert({ constat: `Rappel du lot ${l.numero_lot || '(sans n°)'} : ${l.produit}${l.fournisseur ? ' (' + l.fournisseur + ')' : ''}`, origine: 'rappel' });
     if (error) return toast(traduire(error.message), 'err');
     m.fermer(); toast('Non-conformité ouverte'); await recharger();
   };
-}
-
-// ====================================================================== Étiquettes DLC (préparations maison)
-function vueEtiquettes(el) {
-  const lotsRecents = D.lots.filter(l => !l.dlc || l.dlc >= ajoutJours(aujourdhui(), -3)).slice(0, 80);
-  el.innerHTML = `
-    <h2>Étiquettes DLC</h2>
-    <p class="muted">Pour chaque préparation maison mise au frais : nom, date de fabrication et date limite. La DLC reste ta responsabilité (en général 3 jours maximum au froid pour une préparation maison, moins pour les produits sensibles).</p>
-    <form id="form-etiq" class="carte">
-      <label>Préparation<input name="produit" maxlength="120" required placeholder="Ex. : Sauce Nantua"></label>
-      <div class="deux"><label>Se garde (jours)<input name="jours" type="number" min="0" max="30" value="3" required></label>
-        <label>Et heures en plus<input name="heures" type="number" min="0" max="23" value="0"></label></div>
-      <label>Produit de base (lot, facultatif)<select name="lot"><option value="">—</option>${lotsRecents.map(l => `<option value="${l.id}">${esc(l.produit)}${l.numero_lot ? ' · lot ' + esc(l.numero_lot) : ''} · reçu ${dateFr(l.recu_le)}</option>`).join('')}</select></label>
-      <div class="actions"><button class="btn primary">Créer et imprimer l'étiquette</button></div>
-    </form>
-    <h3>Dernières étiquettes</h3>
-    <div class="liste">${D.etiquettes.slice(0, 60).map(e => `<div class="element ${new Date(e.dlc) < new Date() ? 'passe' : ''}"><div><b>${esc(e.produit)}</b>
-      <small>fait le ${dateHeure(e.prepare_le)} · à consommer avant le ${dateHeure(e.dlc)} · ${esc(e.par_nom || '')}</small></div>
-      <button class="btn petit" data-imprimer="${e.id}">Réimprimer</button></div>`).join('') || '<p class="vide">Aucune étiquette.</p>'}</div>`;
-  const f = $('#form-etiq');
-  f.onsubmit = async e => {
-    e.preventDefault();
-    const h = (Number(f.jours.value) || 0) * 24 + (Number(f.heures.value) || 0);
-    if (h <= 0) return toast('Indique combien de temps la préparation se garde.', 'err');
-    f.querySelector('button.primary').disabled = true;
-    const { data, error } = await sb.from('hyg_etiquettes')
-      .insert({ produit: f.produit.value.trim(), dlc: new Date(Date.now() + h * 3600e3).toISOString(), lot_id: f.lot.value || null }).select().single();
-    if (error) { f.querySelector('button.primary').disabled = false; return toast(traduire(error.message), 'err'); }
-    imprimerEtiquette(data); await recharger();
-  };
-  $$('[data-imprimer]', el).forEach(b => b.onclick = () => imprimerEtiquette(D.etiquettes.find(x => x.id === b.dataset.imprimer)));
-}
-function imprimerEtiquette(e) {
-  const lot = e.lot_id && D.lots.find(l => l.id === e.lot_id);
-  $('#print').innerHTML = `<div class="etiquette-dlc"><b class="p">${esc(e.produit)}</b>
-    <div>Fabriqué le ${dateHeure(e.prepare_le)}</div>
-    <div class="dlc">À consommer avant le<br>${dateHeure(e.dlc)}</div>
-    ${lot ? `<div class="s">Lot : ${esc(lot.produit)}${lot.numero_lot ? ' · ' + esc(lot.numero_lot) : ''}</div>` : ''}
-    <div class="s">${esc(e.par_nom || '')} · ${esc($('#etab').textContent)}</div></div>`;
-  setTimeout(() => window.print(), 50);
 }
 
 // ====================================================================== Cuisson : refroidissement, remise en température, huiles
@@ -601,9 +569,9 @@ function vueRegistre(el) {
       <h3>Réceptions et lots (${L.length})</h3>
       <div class="tableau"><table><thead><tr><th>Reçu le</th><th>Produit</th><th>Fournisseur</th><th>Lot</th><th>DLC</th><th>T°</th><th>Conforme</th><th>Par</th></tr></thead><tbody>
         ${L.map(l => ligne([dateHeure(l.recu_le), esc(l.produit), esc(l.fournisseur), esc(l.numero_lot), l.dlc ? dateFr(l.dlc) : '—', l.temperature != null ? num(l.temperature) + ' °C' : '—', l.conforme ? 'oui' : '<b class="ko">non</b>', esc(l.par_nom || '')])).join('') || '<tr><td colspan="8">—</td></tr>'}</tbody></table></div>
-      <h3>Étiquettes DLC (${E.length})</h3>
-      <div class="tableau"><table><thead><tr><th>Fabriqué le</th><th>Préparation</th><th>À consommer avant</th><th>Lot</th><th>Par</th></tr></thead><tbody>
-        ${E.map(e => { const l = e.lot_id && D.lots.find(x => x.id === e.lot_id); return ligne([dateHeure(e.prepare_le), esc(e.produit), dateHeure(e.dlc), l ? esc(l.produit + (l.numero_lot ? ' · ' + l.numero_lot : '')) : '—', esc(e.par_nom || '')]); }).join('') || '<tr><td colspan="5">—</td></tr>'}</tbody></table></div>
+      <h3>Étiquettes de date limite (${E.length})</h3>
+      <div class="tableau"><table><thead><tr><th>Le</th><th>Type</th><th>Produit</th><th>Jusqu'au</th><th>Lot</th><th>Devenu</th><th>Par</th></tr></thead><tbody>
+        ${E.map(e => { const l = e.lot_id && D.lots.find(x => x.id === e.lot_id); return ligne([dateHeure(e.prepare_le), (GENRES[e.genre] || GENRES.preparation).nom, esc(e.produit), dateFr(e.dlc), l ? esc(l.produit + (l.numero_lot ? ' · ' + l.numero_lot : '')) : '—', { jete: 'jeté', utilise: 'utilisé' }[D.sorties.get(e.id)] || '—', esc(e.par_nom || '')]); }).join('') || '<tr><td colspan="7">—</td></tr>'}</tbody></table></div>
       ${D.v3 ? (() => {
         const RF = D.refroid.filter(r => jourParis(r.debut_le) >= depuis), RM = D.remises.filter(r => jourParis(r.cree_le) >= depuis), HU = D.huiles.filter(h => jourParis(h.cree_le) >= depuis);
         return `<h3>Refroidissement rapide (${RF.length})</h3>
@@ -637,7 +605,7 @@ function vueReglages(el) {
   el.innerHTML = `
     <h2>Réglages</h2>
     <div class="carte"><div class="titre-ligne"><h3>Frigos, chambre froide, congélateurs</h3><button class="btn petit" id="ajout-eq">＋ Ajouter</button></div>
-      <p class="small muted">Limites habituelles : froid positif 0 à 4 °C ; produits de la mer frais 0 à 2 °C ; surgelés −18 °C ou moins. Un équipement retiré reste dans le registre.</p>
+      <p class="small muted">Limites habituelles : selon ce que tu y ranges : préparations maison +3 °C au plus ; poisson frais et viande hachée +2 °C au plus ; viande, volaille, crème +4 °C au plus ; congelés −18 °C ou moins. Pour un frigo mélangé, prends la limite la plus basse. Un équipement retiré reste dans le registre.</p>
       <div class="liste">${D.equipements.map(e => `<div class="element ${e.actif ? '' : 'passe'}"><div><b>${esc(e.nom)}</b><small>entre ${num(e.min_c)} et ${num(e.max_c)} °C${aSonde(e) ? ' · sonde Wi-Fi' + (e.sonde_derniere_le ? ' (' + num(e.sonde_derniere_valeur) + ' °C ' + ilYa(e.sonde_derniere_le) + ')' : ' (en attente de mesure)') : ''}${e.actif ? '' : ' · retiré'}</small></div>
         <button class="btn petit" data-eq="${e.id}">Modifier</button></div>`).join('')}</div></div>
     <div class="carte"><div class="titre-ligne"><h3>Plan de nettoyage</h3><button class="btn petit" id="ajout-tache">＋ Ajouter</button></div>

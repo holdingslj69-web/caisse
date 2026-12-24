@@ -96,7 +96,7 @@ export async function creerDossierControle({ sb, du, au, etab, infos = {}, auteu
     ['Relevés de température', String(D.releves.length), D.releves.length ? `${Math.round(rc * 100 / D.releves.length)} % conformes · ${D.releves.length - rc} hors limites` : '—'],
     ['Nettoyages enregistrés', String(D.nettoyages.length), ''],
     ['Réceptions et lots', String(D.lots.length), `${D.lots.filter(l => l.conforme === false).length} non conformes`],
-    ['Étiquettes DLC', String(D.etiquettes.length), ''],
+    ['Étiquettes de date limite', String(D.etiquettes.length), ''],
     ...(D.refroid ? [['Refroidissements rapides', String(D.refroid.length), `${D.refroid.filter(r => r.conforme === false).length} non conformes`],
       ['Remises en température', String(D.remises.length), `${D.remises.filter(r => r.conforme === false).length} non conformes`],
       ['Huiles de friture', String(D.huiles.length), `${D.huiles.filter(h => h.conforme === false).length} non conformes`]] : []),
@@ -137,8 +137,8 @@ export async function creerDossierControle({ sb, du, au, etab, infos = {}, auteu
   section(`Nettoyage (${D.nettoyages.length})`, ['Date', 'Tâche', 'Par'], D.nettoyages.map(n => [dh(n.cree_le), n.tache_libelle, n.par_nom || '']));
   section(`Réceptions et lots (${D.lots.length})`, ['Reçu le', 'Produit', 'Fournisseur', 'Lot', 'DLC', 'T°', 'Conforme', 'Par'],
     D.lots.map(l => [dh(l.recu_le), l.produit, l.fournisseur || '', l.numero_lot || '', l.dlc ? jourFr(l.dlc) : '—', l.temperature != null ? num(l.temperature) + ' °C' : '—', oui(l.conforme), l.par_nom || '']));
-  section(`Étiquettes DLC (${D.etiquettes.length})`, ['Fabriqué le', 'Préparation', 'À consommer avant', 'Par'],
-    D.etiquettes.map(e => [dh(e.prepare_le), e.produit, dh(e.dlc), e.par_nom || '']));
+  section(`Étiquettes de date limite (${D.etiquettes.length})`, ['Le', 'Type', 'Produit', 'Jusqu\'au', 'Par'],
+    D.etiquettes.map(e => [dh(e.prepare_le), { entame: 'Entamé', decongele: 'Décongelé', congele: 'Congelé' }[e.genre] || 'Préparation', e.produit, jourFr(e.dlc), e.par_nom || '']));
   if (D.refroid) {
     section(`Refroidissement rapide (${D.refroid.length})`, ['Début', 'Plat', 'Départ', 'Fin', 'Arrivée', 'Durée', 'Conforme', 'Action', 'Par'],
       D.refroid.map(r => [dh(r.debut_le), r.produit, num(r.temp_debut) + ' °C', r.fin_le ? dh(r.fin_le) : 'en cours', r.temp_fin != null ? num(r.temp_fin) + ' °C' : '—',
