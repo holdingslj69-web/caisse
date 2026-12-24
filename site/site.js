@@ -1,7 +1,7 @@
 // Site public du Bistrot : lit la version publiée (site_public) et la dessine avec rendu.js.
 // ?apercu=1 : mode aperçu de l'espace réservé (contenu reçu par message, clic sur une section = la modifier).
 import { CONFIG } from '../js/config.js';
-import { dessinerPage, dessinerPause, styleTheme, policesCss, jsonLd, esc } from './rendu.js';
+import { dessinerPage, dessinerPause, styleTheme, policesCss, jsonLd, esc, pageDe, pagesDe, etatOuverture } from './rendu.js';
 import { brancherBoutique } from './boutique.js';
 
 const params = new URLSearchParams(location.search);
@@ -26,6 +26,10 @@ export async function rpc(fn, corps) {
   return j;
 }
 
+// Pages du site : ?p=la-carte (l'accueil n'a pas de ?p)
+let page = params.get('p') || '';
+const lienPage = p => { const q = new URLSearchParams(); if (params.get('s')) q.set('s', params.get('s')); if (p) q.set('p', p); const t = q.toString(); return location.pathname + (t ? '?' + t : ''); };
+
 let donnees = null;
 function afficher(d) {
   donnees = d;
@@ -37,9 +41,11 @@ function afficher(d) {
     document.title = (id.nom ? id.nom + ' · ' : '') + 'Site en maintenance';
     return;
   }
-  racine.innerHTML = dessinerPage(d, OPTIONS);
+  page = pageDe(s, page);
+  racine.innerHTML = dessinerPage(d, { ...OPTIONS, page, lienPage });
   if (!APERCU) {
-    document.title = [id.nom, id.slogan].filter(Boolean).join(' · ') || document.title;
+    const pg = page && pagesDe(s).find(x => x.id === page);
+    document.title = [pg?.nom, id.nom, pg ? '' : id.slogan].filter(Boolean).join(' · ') || document.title;
     if (id.description) document.querySelector('meta[name=description]').content = id.description;
     let ld = document.getElementById('ld'); if (!ld) { ld = document.createElement('script'); ld.type = 'application/ld+json'; ld.id = 'ld'; document.head.append(ld); }
     ld.textContent = jsonLd(d, location.origin + location.pathname);
@@ -47,17 +53,46 @@ function afficher(d) {
   brancher();
 }
 
+let fini = [];   // ce qu'il faut arrêter avant de redessiner
 function brancher() {
-  const entete = racine.querySelector('.entete');
-  const burger = racine.querySelector('.burger'), menu = racine.querySelector('.menu');
-  burger?.addEventListener('click', () => { const o = menu.classList.toggle('ouvert'); burger.setAttribute('aria-expanded', o); });
-  menu?.addEventListener('click', e => { if (e.target.closest('a')) { menu.classList.remove('ouvert'); burger?.setAttribute('aria-expanded', 'false'); } });
-  if (entete?.classList.contains('sur-photo')) {
-    const maj = () => entete.classList.toggle('defile', scrollY > 60);
-    addEventListener('scroll', maj, { passive: true }); maj();
-  }
+  fini.forEach(f => f()); fini = [];
+  const ecoute = (c, e, f, o) => { c.addEventListener(e, f, o); fini.push(() => c.removeEventListener(e, f, o)); };
+  const entete = racine.querySelector('.entete'), burger = racine.querySelector('.burger'), menu = racine.querySelector('.menu');
+  const ouvrir = o => { menu.classList.toggle('ouvert', o); burger.setAttribute('aria-expanded', o); document.body.classList.toggle('menu-ouvert', o); };
+  document.body.classList.remove('menu-ouvert');
+  burger?.addEventListener('click', () => ouvrir(!menu.classList.contains('ouvert')));
+  menu?.addEventListener('click', e => { if (e.target.closest('a')) ouvrir(false); });
+  ecoute(document, 'keydown', e => { if (e.key === 'Escape' && menu?.classList.contains('ouvert')) { ouvrir(false); burger.focus(); } });
+  const calme = matchMedia('(prefers-reduced-motion: reduce)').matches, para = [...racine.querySelectorAll('[data-parallaxe]')];
+  let attente = false;
+  const defile = () => { attente = false; entete?.classList.toggle('defile', scrollY > 40);
+    if (!calme) for (const im of para) { const r = im.parentElement.getBoundingClientRect(); if (r.bottom > 0 && r.top < innerHeight) im.style.transform = `translateY(${((r.top + r.height / 2 - innerHeight / 2) / innerHeight * -9).toFixed(2)}%)`; } };
+  ecoute(window, 'scroll', () => { if (!attente) { attente = true; requestAnimationFrame(defile); } }, { passive: true }); defile();
+  // Apparition au défilement (tout est montré d'office dans l'aperçu)
+  const rev = racine.querySelectorAll('.rev');
+  if (APERCU || calme || !('IntersectionObserver' in window)) rev.forEach(x => x.classList.add('vu'));
+  else { const ob = new IntersectionObserver(l => l.forEach(x => { if (x.isIntersecting) { x.target.classList.add('vu'); ob.unobserve(x.target); } }), { rootMargin: '0px 0px -8% 0px', threshold: .05 }); rev.forEach(x => ob.observe(x)); fini.push(() => ob.disconnect()); }
+  // Diaporama de l'ouverture
+  racine.querySelectorAll('.diapos').forEach(z => { const l = [...z.children]; if (l.length < 2 || calme) return; let i = 0; const t = setInterval(() => { l[i].classList.remove('la'); i = (i + 1) % l.length; l[i].classList.add('la'); }, 5500); fini.push(() => clearInterval(t)); });
+  // Onglets de la carte (souris, doigt, flèches du clavier)
+  racine.querySelectorAll('.onglets').forEach(z => { const b = [...z.children]; const va = i => b.forEach((x, k) => { x.setAttribute('aria-selected', k === i); x.tabIndex = k === i ? 0 : -1; document.getElementById(x.getAttribute('aria-controls')).hidden = k !== i; });
+    z.addEventListener('click', e => { const i = b.indexOf(e.target.closest('button')); if (i >= 0) va(i); });
+    z.addEventListener('keydown', e => { const i = b.indexOf(document.activeElement), n = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : null; if (n == null || i < 0) return; const k = (n + b.length) % b.length; va(k); b[k].focus(); }); });
+  // Photos en grand
+  if (!APERCU) racine.querySelectorAll('.sec-galerie').forEach(z => { const l = [...z.querySelectorAll('[data-vue]')]; l.forEach((x, i) => x.addEventListener('click', () => loupe(l, i))); });
+  const maj = setInterval(() => { const e = etatOuverture(donnees.site || {}); if (e) racine.querySelectorAll('[data-etat]').forEach(x => { x.textContent = e.texte; x.className = `etat-o ${e.ouvert ? 'oui' : 'non'}`; }); }, 60000); fini.push(() => clearInterval(maj));
   racine.querySelectorAll('.form-resa').forEach(brancherResa);
   brancherBoutique(racine, donnees, { apercu: APERCU, lien: LIEN, rpc });
+}
+
+function loupe(l, i) {
+  const z = document.createElement('dialog'); z.className = 'loupe';
+  z.innerHTML = `<img alt=""><p></p><button class="f" aria-label="Fermer">×</button>${l.length > 1 ? '<button class="g" aria-label="Photo précédente">‹</button><button class="d" aria-label="Photo suivante">›</button>' : ''}`;
+  document.body.append(z); const va = n => { i = (n + l.length) % l.length; const im = z.querySelector('img'); im.src = l[i].dataset.vue; im.alt = l[i].dataset.legende; z.querySelector('p').textContent = l[i].dataset.legende; };
+  va(i); z.showModal(); z.addEventListener('close', () => z.remove());
+  z.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) { if (e.target === z) z.close(); return; } if (b.className === 'f') z.close(); else va(i + (b.className === 'd' ? 1 : -1)); });
+  z.addEventListener('keydown', e => { if (e.key === 'ArrowRight') va(i + 1); if (e.key === 'ArrowLeft') va(i - 1); });
+  let x0 = null; z.addEventListener('pointerdown', e => { x0 = e.clientX; }); z.addEventListener('pointerup', e => { if (x0 != null && Math.abs(e.clientX - x0) > 50) va(i + (e.clientX < x0 ? 1 : -1)); x0 = null; });
 }
 
 function brancherResa(f) {
@@ -92,23 +127,42 @@ if (APERCU) {
   document.body.classList.add('apercu');
   addEventListener('message', e => {
     if (e.origin !== location.origin || e.data?.type !== 'site') return;
-    const y = scrollY;
+    const y = scrollY, autre = (e.data.page || '') !== page;
+    page = e.data.page || '';
     afficher(e.data.donnees);
-    if (e.data.choisie) racine.querySelector(`[data-section="${CSS.escape(e.data.choisie)}"]`)?.classList.add('choisie');
-    if (e.data.allerA) racine.querySelector(`[data-section="${CSS.escape(e.data.allerA)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    else scrollTo(0, y);
+    const s = q => q && racine.querySelector(`[data-section="${CSS.escape(q)}"]`);
+    s(e.data.choisie)?.classList.add('choisie');
+    if (e.data.allerA) s(e.data.allerA)?.scrollIntoView({ block: 'start' }); else scrollTo({ top: autre ? 0 : y, behavior: 'instant' });
   });
+  // Écrire directement sur la page : on touche un texte, on le modifie
+  const texteDe = el => { const lire = n => [...n.childNodes].map(c => c.nodeType === 3 ? c.data : c.nodeName === 'BR' ? '\n' : c.nodeName === 'EM' || c.nodeName === 'I' ? `*${lire(c)}*` : c.nodeName === 'STRONG' || c.nodeName === 'B' ? `**${lire(c)}**` : c.nodeName === 'P' || c.nodeName === 'DIV' ? lire(c) + '\n\n' : lire(c)).join(''); return lire(el).replace(/\u00a0/g, ' ').replace(/\n{3,}/g, '\n\n').trim(); };
   racine.addEventListener('click', e => {
-    const s = e.target.closest('[data-section]');
-    if (e.target.closest('a, button, input, select, label, summary')) { if (e.target.closest('a')) e.preventDefault(); }
+    if (e.target.closest('a')) e.preventDefault();
+    if (e.target.closest('.onglets, .burger, summary')) return;
+    const s = e.target.closest('[data-section]'), t = e.target.closest('[data-e]');
+    if (t) { if (t.contentEditable !== 'true') { t.contentEditable = 'true'; t.focus(); } parent.postMessage({ type: 'choisir', id: s.dataset.section, texte: true }, location.origin); return; }
     if (s) parent.postMessage({ type: 'choisir', id: s.dataset.section }, location.origin);
-  }, true);
+    const a = e.target.closest('a[href]'), p = a && new URL(a.href, location.href); if (p && a.closest('.menu, .marque, .pied') && p.origin === location.origin) parent.postMessage({ type: 'page', id: p.searchParams.get('p') || '' }, location.origin);
+  });
+  const envoyer = t => parent.postMessage({ type: 'champ', id: t.closest('[data-section]').dataset.section, k: t.dataset.e, v: texteDe(t) }, location.origin);
+  racine.addEventListener('input', e => { const t = e.target.closest?.('[data-e]'); if (t) envoyer(t); });
+  racine.addEventListener('keydown', e => { const t = e.target.closest?.('[data-e]'); if (!t) return; if (e.key === 'Escape' || (e.key === 'Enter' && !t.matches('.txt, .chapo'))) { e.preventDefault(); t.blur(); } });
+  racine.addEventListener('paste', e => { if (!e.target.closest?.('[data-e]')) return; e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); });
+  racine.addEventListener('focusout', e => { const t = e.target.closest?.('[data-e]'); if (t) { t.contentEditable = 'false'; parent.postMessage({ type: 'fini' }, location.origin); } });
   parent.postMessage({ type: 'pret' }, location.origin);
 } else {
   try {
     const d = await rpc('site_public', { p_lien: LIEN });
     if (!d) racine.innerHTML = `<div class="attente"><div><h1>Bientôt en ligne</h1><p>Notre site se prépare. À très vite !</p></div></div>`;
-    else afficher(d);
+    else {
+      afficher(d);
+      if (location.hash.length > 1) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
+      // Changer de page sans recharger
+      const aller = (u, pousser) => { page = u.searchParams.get('p') || ''; if (pousser) history.pushState(null, '', u); afficher(donnees); const c = u.hash.length > 1 && document.getElementById(u.hash.slice(1)); if (c) c.scrollIntoView(); else scrollTo({ top: 0, behavior: 'instant' }); };
+      document.addEventListener('click', e => { const a = e.target.closest('a[href]'); if (!a || a.target || e.ctrlKey || e.metaKey || e.shiftKey) return; const u = new URL(a.href);
+        if (u.origin !== location.origin || u.pathname !== location.pathname || donnees?.pause || (u.search === location.search && u.hash)) return; e.preventDefault(); aller(u, true); });
+      addEventListener('popstate', () => { if ((new URL(location.href).searchParams.get('p') || '') !== page) aller(new URL(location.href), false); });
+    }
   } catch (e) {
     racine.innerHTML = /site_public|function/i.test(e.message)
       ? `<div class="attente"><div><h1>Bientôt en ligne</h1><p>Notre site se prépare. À très vite !</p></div></div>`

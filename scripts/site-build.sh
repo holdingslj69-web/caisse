@@ -8,6 +8,7 @@ set -euo pipefail
 R="$(cd "$(dirname "$0")/.." && pwd)"; D="$R/dist-site"
 rm -rf "$D"; mkdir -p "$D/js/vendor" "$D/css" "$D/polices"
 cp "$R"/site/*.html "$R"/site/*.js "$R"/site/*.css "$R"/site/*.svg "$D/"
+cp -r "$R/site/apercus" "$D/apercus"
 cp "$R/js/outils.js" "$D/js/"; cp "$R/js/vendor/supabase.js" "$D/js/vendor/"
 cp "$R/css/commun.css" "$R/css/bistrot.css" "$R/css/applis.css" "$D/css/"
 cp "$R"/carte/polices/*.woff2 "$R"/carte/polices/LICENCE* "$D/polices/"
