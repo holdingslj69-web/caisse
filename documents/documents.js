@@ -5,6 +5,7 @@ import { CONFIG } from '../js/config.js';
 import { sb, rpc, traduire, esc, toast, confirmer, modale } from '../js/outils.js';
 import { brancherMenuApplis } from '../js/applis.js';
 import { gedMoi, gedClasser, gedUrl, formatDe } from '../js/ged.js';
+import { vueAPayer, vueFournisseurs } from './fournisseurs.js';
 
 const $ = s => document.querySelector(s);
 const TYPES = { facture: '🧾 Facture', avoir: '↩︎ Avoir', bl: '📦 Bon de livraison', ndf: '🎫 Note de frais', devis: '📝 Devis', contrat: '📑 Contrat', releve: '📊 Relevé', administratif: '🏛️ Administratif', autre: '📄 Autre' };
@@ -14,7 +15,7 @@ const dateFr = d => d ? new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { 
 const jourDe = x => x.date_doc || x.cree_le.slice(0, 10);
 const lireNombre = v => { const x = parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.')); return Number.isFinite(x) ? Math.round(x * 100) / 100 : null; };
 
-let moi = null, resume = null, docs = [], filtre = { texte: '', type: '', fournisseur: '', annee: '', aClasser: false }, vue = 'liste';
+let moi = null, resume = null, docs = [], filtre = { texte: '', type: '', fournisseur: '', annee: '', aClasser: false }, vue = 'liste', aOuvrir = null;
 
 // ====================================================================== Connexion (même logique que les autres applis)
 async function connexion(identifiant, motdepasse) {
@@ -57,6 +58,7 @@ async function demarrer() {
   brancherMenuApplis('#logo-applis', 'documents');
   const p = new URLSearchParams(location.search);
   if (p.get('fournisseur')) filtre.fournisseur = p.get('fournisseur');
+  if (['payer', 'fournisseurs'].includes(p.get('vue'))) vue = p.get('vue');
   await charger();
   if (p.get('doc')) { const d = docs.find(x => x.id === p.get('doc')); if (d) fiche(d); }
 }
@@ -67,20 +69,32 @@ async function charger() {
 }
 
 // ====================================================================== Liste, filtres, classement par fournisseur
+const onglets = () => `<div class="choix ged-onglets" role="tablist">${[['liste', 'Documents'], ['payer', 'À payer'], ['fournisseurs', 'Fournisseurs']].map(([k, t]) => `<button role="tab" aria-selected="${vue === k}" data-vue="${k}" class="${vue === k ? 'actif' : ''}">${t}</button>`).join('')}</div>`;
+async function ouvrirDoc(id) {
+  let d = docs.find(x => x.id === id);
+  if (!d) d = (await sb.from('ged_documents').select('*').eq('id', id).maybeSingle()).data;
+  d ? fiche(d) : toast('Document introuvable.', 'err');
+}
+function voirDocs(nom) { filtre = { texte: '', type: '', fournisseur: nom, annee: '', aClasser: false }; vue = 'liste'; charger(); }
 function dessiner() {
+  if (vue !== 'liste') {
+    $('#vue').innerHTML = `${onglets()}<div id="sous-vue"><div class="spinner"></div></div>`;
+    $('#vue').onclick = e => { const b = e.target.closest('[data-vue]'); if (b) { vue = b.dataset.vue; charger(); } };
+    const o = aOuvrir; aOuvrir = null;
+    return vue === 'payer' ? vueAPayer($('#sous-vue'), { ouvrirDoc, fournisseur: x => { aOuvrir = x; vue = 'fournisseurs'; dessiner(); } }) : vueFournisseurs($('#sous-vue'), { voirDocs, ouvrir: o });
+  }
   const liste = filtre.aClasser ? docs.filter(d => !d.fournisseur && ['facture', 'avoir', 'bl'].includes(d.type)) : docs;
   const mo = Math.round((resume.octets || 0) / 1048576);
-  $('#vue').innerHTML = `
+  $('#vue').innerHTML = `${onglets()}
     <div class="ged-recherche"><input id="q" type="search" placeholder="Rechercher : fournisseur, n° de facture, produit, mot…" value="${esc(filtre.texte)}" aria-label="Rechercher"></div>
     <div class="ged-filtres">
       <select id="f-type" aria-label="Type"><option value="">Tous les types</option>${Object.entries(TYPES).map(([k, v]) => `<option value="${k}" ${filtre.type === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
       <select id="f-four" aria-label="Fournisseur"><option value="">Tous les fournisseurs</option>${(resume.fournisseurs || []).map(f => `<option ${filtre.fournisseur === f.nom ? 'selected' : ''}>${esc(f.nom)}</option>`).join('')}</select>
       <select id="f-annee" aria-label="Année"><option value="">Toutes les années</option>${(resume.annees || []).map(a => `<option ${String(filtre.annee) === String(a) ? 'selected' : ''}>${a}</option>`).join('')}</select>
-      <div class="choix"><button data-vue="liste" class="${vue === 'liste' ? 'actif' : ''}">Liste</button><button data-vue="fournisseurs" class="${vue === 'fournisseurs' ? 'actif' : ''}">Par fournisseur</button></div>
     </div>
     ${moi.a_classer ? `<button class="ged-alerte ${filtre.aClasser ? 'actif' : ''}" id="b-a-classer">📥 ${moi.a_classer} document${moi.a_classer > 1 ? 's' : ''} à classer (fournisseur manquant)${filtre.aClasser ? ' · voir tout' : ''}</button>` : ''}
     <p class="ged-total">${resume.total} document${resume.total > 1 ? 's' : ''} · ${mo} Mo utilisés (1 Go gratuit)${liste.length !== resume.total ? ` · ${liste.length} affiché${liste.length > 1 ? 's' : ''}` : ''}</p>
-    ${vue === 'fournisseurs' ? parFournisseur(liste) : listeHtml(liste)}
+    ${listeHtml(liste)}
     ${!resume.total ? `<div class="ged-vide"><h2>Rien encore</h2><p>Les factures importées dans <b>Brigade</b> arrivent ici toutes seules, rangées par fournisseur et par date.</p><p>Pour un autre document (contrat, devis, courrier, relevé…), touchez <b>＋ Ajouter</b>.</p></div>` : ''}`;
   let minuterie;
   $('#q').oninput = e => { clearTimeout(minuterie); minuterie = setTimeout(async () => { filtre.texte = e.target.value; const p = e.target.selectionStart; await charger(); const q = $('#q'); q.focus(); q.setSelectionRange(p, p); }, 300); };
@@ -88,11 +102,10 @@ function dessiner() {
   $('#f-four').onchange = e => { filtre.fournisseur = e.target.value; charger(); };
   $('#f-annee').onchange = e => { filtre.annee = e.target.value; charger(); };
   $('#b-a-classer')?.addEventListener('click', () => { filtre.aClasser = !filtre.aClasser; dessiner(); });
-  $('#vue').querySelector('.choix').onclick = e => { const b = e.target.closest('[data-vue]'); if (b) { vue = b.dataset.vue; dessiner(); } };
-  $('#vue').addEventListener('click', e => {
+  $('#vue').onclick = e => {   // une seule écoute : sinon une fiche s'ouvrait plusieurs fois
+    const b = e.target.closest('[data-vue]'); if (b) { vue = b.dataset.vue; return dessiner(); }
     const l = e.target.closest('[data-doc]'); if (l) return fiche(docs.find(d => d.id === l.dataset.doc));
-    const f = e.target.closest('[data-four]'); if (f) { filtre.fournisseur = f.dataset.four; vue = 'liste'; charger(); }
-  });
+  };
 }
 function ligneDoc(d) {
   return `<button class="ged-ligne" data-doc="${d.id}"><span class="ic">${(TYPES[d.type] || '📄').split(' ')[0]}</span>
@@ -110,16 +123,6 @@ function listeHtml(liste) {
   }
   return `<div class="ged-liste">${html}</div>`;
 }
-function parFournisseur(liste) {
-  const g = new Map();
-  liste.forEach(d => { const k = d.fournisseur || '— À classer —'; if (!g.has(k)) g.set(k, []); g.get(k).push(d); });
-  return `<div class="ged-fours">${[...g.entries()].sort((a, b) => a[0].localeCompare(b[0], 'fr')).map(([k, l]) => {
-    const ht = l.reduce((s, d) => s + (Number(d.montant_ht) || 0), 0);
-    const annees = [...new Set(l.map(d => jourDe(d).slice(0, 4)))].sort().reverse();
-    return `<button class="ged-four" data-four="${esc(k.startsWith('—') ? '' : k)}"><b>${esc(k)}</b><small>${l.length} document${l.length > 1 ? 's' : ''} · ${annees.join(', ')}${ht ? ' · ' + eur(ht) + ' HT' : ''}</small><span>›</span></button>`;
-  }).join('')}</div>`;
-}
-
 // ====================================================================== Fiche d'un document : aperçu + classement
 async function fiche(d) {
   if (!d) return;
@@ -186,7 +189,7 @@ function lireXml(texte) {
       const sup = x.getElementsByTagNameNS('*', 'AccountingSupplierParty')[0];
       const nom = sup ? (sup.getElementsByTagNameNS('*', 'RegistrationName')[0] || sup.getElementsByTagNameNS('*', 'Name')[0])?.textContent.trim() : '';
       return { type: racine === 'CreditNote' ? 'avoir' : 'facture', fournisseur: nom || '', numero: [...x.documentElement.children].find(c => c.localName === 'ID')?.textContent.trim() || '',
-        date_doc: t('IssueDate').slice(0, 10) || null, montant_ht: lireNombre(t('TaxExclusiveAmount')), montant_ttc: lireNombre(t('TaxInclusiveAmount', 'PayableAmount')), format: 'UBL' };
+        date_doc: t('IssueDate').slice(0, 10) || null, echeance: /^\d{4}-\d{2}-\d{2}/.test(t('DueDate')) ? t('DueDate').slice(0, 10) : null, montant_ht: lireNombre(t('TaxExclusiveAmount')), montant_ttc: lireNombre(t('TaxInclusiveAmount', 'PayableAmount')), format: 'UBL' };
     }
   } catch { /* pas une facture électronique */ }
   return null;

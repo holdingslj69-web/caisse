@@ -272,7 +272,7 @@ td input,td select{min-height:40px;padding:6px 8px}
  </form>
 </section>
 <main>
-<div class="seg" id="segFiches" hidden><a href="#fiches">Food cost de mes plats</a><a href="#atelier">Créer une fiche</a></div>
+<div class="seg" id="segFiches" hidden><a href="#fiches" data-fcat="cuisine">Cuisine</a><a href="#fiches" data-fcat="bar">Bar</a><a href="#fiches" data-fcat="vin">Vin</a></div>
 <div class="seg" id="segSaison" hidden><a href="#saisons">Calendrier des saisons</a><a href="#communaute">Recettes partagées</a></div>
 <section id="v-inventaire" class="view"><div id="invHost"></div></section>
 <section id="v-atelier" class="view">
@@ -301,25 +301,30 @@ td input,td select{min-height:40px;padding:6px 8px}
    </div>
    <div class="res">
     <div><small>Coût matière / portion</small><b id="rPortion">–</b></div>
+    <div><small>Marge brute / portion HT</small><b id="rMarge">–</b></div>
     <div><small>Prix conseillé TTC</small><b id="rPV">–</b></div>
     <div><small id="rRatioL">Ratio visé</small><b id="rRatio">–</b></div>
    </div>
    <div class="params">
+    <div><label class="f" for="fRub">Catégorie</label><select id="fRub"></select></div>
     <div><label class="f" for="fPortions">Portions</label><input id="fPortions" type="number" min="1" step="1" inputmode="numeric"></div>
     <div><label class="f" for="fObj">Ratio visé (%)</label><input id="fObj" type="number" min="5" max="80" step="1"></div>
     <div><label class="f" for="fCarte">Prix carte TTC (€)</label><input id="fCarte" type="number" min="0" step="0.5" inputmode="decimal" placeholder="à définir"></div>
     <div><label class="f" for="fTva">TVA</label><select id="fTva"><option value="">Auto</option><option value="10">10 % (sur place, sans alcool)</option><option value="20">20 % (alcool)</option><option value="5.5">5,5 % (à emporter, à conserver)</option></select></div>
     <div><label class="f" for="fMois">Mois</label><select id="fMois"></select></div>
+    <div><label class="f" for="fPrep">Préparation (min)</label><input id="fPrep" type="number" min="0" step="1" inputmode="numeric"></div>
+    <div><label class="f" for="fCuis">Cuisson (min)</label><input id="fCuis" type="number" min="0" step="1" inputmode="numeric"></div>
    </div>
    <div class="sec">
     <h3>Ingrédients</h3>
     <div class="scroll"><table class="ing"><thead><tr><th>Ingrédient</th><th class="num">Qté</th><th>Unité</th><th class="num">Prix HT</th><th class="num">Coût</th><th><span class="sr">Retirer</span></th></tr></thead><tbody id="ingBody"></tbody>
      <tfoot><tr><td colspan="4"><b>Total recette</b></td><td class="num"><b id="rTotal"></b></td><td></td></tr></tfoot></table></div>
-    <div class="row" style="margin-top:10px"><button class="btn sm" id="addIng">+ Ingrédient</button><button class="btn sm herb" id="chiffrer">Chiffrer avec la mercuriale</button></div>
+    <div class="row" style="margin-top:10px"><button class="btn herb" id="choisirIng">＋ Choisir dans la mercuriale</button><button class="btn sm" id="addIng">Écrire à la main</button><button class="btn sm herb" id="chiffrer">Chiffrer avec la mercuriale</button></div>
     <p class="note warn" id="prixNote" hidden></p>
     <p class="note" id="conseil" hidden></p>
    </div>
    <div class="sec"><h3>Déroulé</h3><label class="sr" for="fEtapes">Étapes, une par ligne</label><textarea id="fEtapes" placeholder="Une étape par ligne"></textarea></div>
+   <div class="sec"><h3>Dressage et conservation</h3><label class="sr" for="fDress">Dressage et conservation</label><textarea id="fDress" style="min-height:80px" placeholder="Assiette ou verre, finition, durée de conservation"></textarea></div>
    <div class="sec"><h3>Allergènes</h3><div class="chips" id="allerg"></div></div>
    <div class="actions">
     <button class="btn herb" id="save">Enregistrer</button>
@@ -534,8 +539,8 @@ td input,td select{min-height:40px;padding:6px 8px}
 </section>
 
 <section id="v-fiches" class="view">
- <h2 class="vh">Food cost de mes plats</h2>
- <p class="hint">Le coût de chaque plat recalculé avec tes derniers prix d'achat. Quand un fournisseur augmente, tu vois tout de suite ce que ça coûte à ta marge.</p>
+ <div class="row" style="justify-content:space-between"><h2 class="vh" id="fiTitre">Fiches techniques</h2><button class="btn herb" id="fiNeuf">＋ Nouveau plat</button></div>
+ <p class="hint" id="fiAide"></p>
  <div class="kpis sm" id="fcKpis"></div>
  <div id="fichesList"></div>
 </section>
@@ -550,7 +555,7 @@ td input,td select{min-height:40px;padding:6px 8px}
  </div>
  <div class="cards" id="cards"></div>
 </section>
- <datalist id="dlFour"></datalist><datalist id="dlProd"></datalist>
+ <datalist id="dlFour"></datalist><datalist id="dlProd"></datalist><datalist id="dlIng"></datalist>
 </main>
 
 <script>
@@ -578,7 +583,7 @@ const inSeason=m=>PROD.filter(p=>p[2].includes(m));
 /* TVA d'un plat ou d'une boisson : choisie sur la fiche, sinon 20 % pour l'alcool et 10 % pour le reste (sur place) */
 const RXALC=/\b(vins?|rouge|blanc|rose|bieres?|pression|whisky|rhum|vodka|gin|cognac|armagnac|calvados|champagne|cremant|prosecco|cidre|pastis|ricard|liqueur|porto|martini|spritz|cocktails?|kir|digestif)\b/;
 const sansAcc=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-const tvaAuto=f=>{const n=sansAcc(f.nom);return(f.rubrique==='Boisson'||/^(verre|bouteille|pichet|pinte|demi|coupe)\b/.test(n))&&RXALC.test(n)&&!/sans alcool|^(the|cafe|jus|sirop|infusion|limonade|soda)\b/.test(n)?20:10};
+const tvaAuto=f=>{const n=sansAcc(f.nom);if(f.cocktail)return/sans alcool|mocktail|virgin/.test(n)?10:20;return(f.rubrique==='Boisson'||/^(verre|bouteille|pichet|pinte|demi|coupe)\b/.test(n))&&RXALC.test(n)&&!/sans alcool|^(the|cafe|jus|sirop|infusion|limonade|soda)\b/.test(n)?20:10};
 const tvaF=f=>num(f&&f.tva)||tvaAuto(f||{});
 const kTva=f=>1+tvaF(f)/100;
 /* un ingrédient sans prix fausserait le coût : pas de ratio ni de marge tant qu'il en manque */
@@ -608,14 +613,20 @@ $('#fMois').innerHTML=moisOpts;
 $('#qMois').innerHTML='<option value="0">Toutes saisons</option>'+moisOpts;
 $('#allerg').innerHTML=ALL.map(([k,n])=>`<button class="chip" data-al="${k}" aria-pressed="false">${n}</button>`).join('');
 
-function setFiche(f){F=clone(f);if(!F.ingredients||!F.ingredients.length)F.ingredients=[{nom:'',qte:0,unite:'g',prix:null}];fill()}
+let carteL=[],prixS=[],BO=null;
+const ligneCarte=id=>carteL.find(l=>l.fiche===id);
+function setFiche(f){F=clone(f);F._prix=F.prixCarte??null;if(!F.ingredients||!F.ingredients.length)F.ingredients=[{nom:'',qte:0,unite:'g',prix:null}];fill()}
 function fill(){
  $('#fNom').value=F.nom||'';$('#fAcc').value=F.accroche||'';$('#fPortions').value=F.portions||10;$('#fObj').value=F.objectif||28;
  $('#fCarte').value=F.prixCarte??'';$('#fTva').value=F.tva?String(F.tva):'';$('#fMois').value=F.mois||curM;$('#fEtapes').value=(F.etapes||[]).join('\n');
+ {const b=catDe(F)!=='cuisine',R=b?(F.cocktail?['Cocktail']:['Boisson']):['Entrée','Plat','Dessert','Autre'];$('#fRub').innerHTML=R.map(x=>`<option>${x}</option>`).join('');$('#fRub').value=b?R[0]:(R.includes(F.rubrique)?F.rubrique:'Plat');$('#fRub').disabled=b;
+ $('#fNom').placeholder=b?'Nom de la boisson':'Nom du plat';$('#gen').textContent=b?'Imaginer le cocktail':'Imaginer le plat'}
+ $('#fPrep').value=F.tempsPrep??'';$('#fCuis').value=F.tempsCuisson??'';$('#fDress').value=F.dressage||'';
  const src=$('#fSource');
  if(F.exemple)src.textContent='Exemple de fiche, chiffrée avec des prix indicatifs : remplace-la par ton plat.';
  else if(F.source){src.textContent='Inspiré de « '+F.source.nom+' » par '+(names[F.source.auteur]||'un chef de la brigade');}
  else src.textContent='';
+ {const l=ligneCarte(F.id);if(l)src.textContent='Prix relié à ta carte (« '+l.nom+(l.contenance?', '+l.contenance:'')+' ») : si tu le changes ici, il change aussi sur la carte'+(l.article?' et dans la caisse':'')+'.'}
  const n=$('#prixNote');
  if(F.prixEstimes){n.hidden=false;n.textContent='Prix estimés par Brigade d\'après des tarifs grossistes courants : remplace-les par tes prix fournisseurs pour un calcul juste.'}
  else if(F.prixMasques){n.hidden=false;n.textContent='L\'auteur n\'a pas partagé ses prix d\'achat : ajoute les tiens pour chiffrer le plat.'}
@@ -626,7 +637,7 @@ function fill(){
 }
 function renderIng(){
  $('#ingBody').innerHTML=F.ingredients.map((r,i)=>`<tr>
- <td><input data-i="${i}" data-k="nom" value="${esc(r.nom)}" aria-label="Ingrédient" placeholder="Produit"></td>
+ <td><input data-i="${i}" data-k="nom" value="${esc(r.nom)}" aria-label="Ingrédient" placeholder="Produit" list="dlIng"></td>
  <td class="num"><input data-i="${i}" data-k="qte" type="number" step="any" min="0" value="${esc(r.qte)}" aria-label="Quantité"></td>
  <td><select data-i="${i}" data-k="unite" aria-label="Unité">${UNITS.map(u=>`<option${u===r.unite?' selected':''}>${u}</option>`).join('')}</select></td>
  <td class="num"><input data-i="${i}" data-k="prix" type="number" step="any" min="0" value="${r.prix==null?'':esc(r.prix)}" aria-label="Prix d'achat HT"><span class="pu" data-pu="${i}">${pu(r.unite)}</span></td>
@@ -636,7 +647,7 @@ function renderIng(){
 function recalc(){
  const s=stats(F);
  $('#fTva').options[0].textContent='Auto : '+tvaAuto(F)+' %';
- $('#rPortion').textContent=eur(s.p);$('#rTotal').textContent=eur(s.t);
+ $('#rMarge').textContent=s.ok&&num(F.prixCarte)>0?eur(num(F.prixCarte)/kTva(F)-s.p):'–';$('#rPortion').textContent=eur(s.p);$('#rTotal').textContent=eur(s.t);
  $('#rPV').textContent=eur(Math.ceil(s.pv*10)/10);
  const r=$('#rRatio');r.className='';
  if(s.ratio!=null){$('#rRatioL').textContent='Ratio réel au prix carte';r.textContent=pct(s.ratio);r.classList.add(s.ratio<=s.obj?'ok':s.ratio<=s.obj+5?'warnc':'bad')}
@@ -660,11 +671,14 @@ $('#fPortions').oninput=e=>{F.portions=Math.max(1,Math.round(num(e.target.value)
 $('#fObj').oninput=e=>{F.objectif=num(e.target.value)||28;recalc()};
 $('#fTva').onchange=e=>{F.tva=e.target.value?num(e.target.value):null;recalc()};
 $('#fCarte').oninput=e=>{F.prixCarte=e.target.value===''?null:num(e.target.value);recalc()};
+$('#fRub').onchange=e=>{F.rubrique=e.target.value};$('#fDress').oninput=e=>F.dressage=e.target.value;
+$('#fPrep').oninput=e=>F.tempsPrep=e.target.value===''?null:num(e.target.value);$('#fCuis').oninput=e=>F.tempsCuisson=e.target.value===''?null:num(e.target.value);
 $('#fMois').onchange=e=>{F.mois=+e.target.value;renderSaisonChips()};
 $('#fEtapes').oninput=e=>F.etapes=e.target.value.split('\n').map(s=>s.trim()).filter(Boolean);
 $('#allerg').onclick=e=>{const b=e.target.closest('[data-al]');if(!b)return;const k=b.dataset.al,a=F.allergenes=F.allergenes||[];const i=a.indexOf(k);i>=0?a.splice(i,1):a.push(k);b.setAttribute('aria-pressed',i<0)};
 $('#saisonChips').onclick=e=>{const b=e.target.closest('[data-prod]');if(!b)return;const t=$('#idea');t.value=(t.value.trim()?t.value.trim()+', ':'Un plat autour de : ')+b.dataset.prod;t.focus()};
-$('#blank').onclick=()=>setFiche({id:newId(),nom:'',accroche:'',portions:F.portions||10,objectif:F.objectif||28,prixCarte:null,mois:curM,ingredients:[],etapes:[],allergenes:[]});
+const vide=c=>({id:newId(),nom:'',accroche:'',portions:c==='bar'?1:10,objectif:c==='bar'?22:28,prixCarte:null,mois:curM,cat:c,rubrique:c==='bar'?'Boisson':'Plat',...(c==='bar'?{cocktail:true}:{}),ingredients:[],etapes:[],allergenes:[]});
+$('#blank').onclick=()=>setFiche(vide(catDe(F)==='bar'?'bar':'cuisine'));
 
 /* ---------- IA ---------- */
 function normUnit(u){u=String(u||'').trim();const l=u.toLowerCase();if(l==='l'||l==='litre'||l==='litres')return'L';if(/^(pi[eè]ce|pce|pc|u|unité)s?$/.test(l))return'pièce';return UNITS.includes(l)?l:'g'}
@@ -672,6 +686,7 @@ function normalize(v,m){
  v=v&&typeof v==='object'?v:{};
  const ing=(Array.isArray(v.ingredients)?v.ingredients:[]).slice(0,40).map(r=>({nom:String(r&&r.nom||''),qte:num(r&&r.qte),unite:normUnit(r&&r.unite),prix:r&&r.prix!=null&&r.prix!==''?num(r.prix):null}));
  return{id:newId(),nom:String(v.nom||'Plat sans nom'),accroche:String(v.accroche||''),portions:Math.max(1,Math.round(num(v.portions))||F.portions||10),objectif:F.objectif||28,prixCarte:null,mois:m,
+  cat:catDe(F)==='bar'?'bar':'cuisine',rubrique:F.rubrique||'Plat',...(F.cocktail?{cocktail:true}:{}),
   ingredients:ing,etapes:(Array.isArray(v.etapes)?v.etapes:[]).map(String).slice(0,20),allergenes:(Array.isArray(v.allergenes)?v.allergenes:[]).filter(k=>ALLN[k]),conseil:String(v.conseil||''),prixEstimes:true};
 }
 $('#gen').onclick=async()=>{
@@ -680,7 +695,7 @@ $('#gen').onclick=async()=>{
  if(!sample){st.textContent='L\'assistant n\'est pas disponible dans cette vue : pars d\'une fiche vide.';return}
  const b=$('#gen');b.disabled=true;b.textContent='Brigade imagine le plat…';st.textContent='';
  const m=F.mois||curM,portions=num($('#fPortions').value)||10;
- const prompt=`Tu es chef de cuisine français et contrôleur de gestion en restauration. Construis la fiche technique d'un plat de restaurant.
+ const prompt=`Tu es chef de cuisine français et contrôleur de gestion en restauration. Construis la fiche technique ${F.cocktail?'d\'un cocktail de bar (doses en cl, verre et décoration dans les étapes)':'d\'un plat de restaurant'}.
 Mois : ${MOIS[m-1]} ${new Date().getFullYear()}. Produits de saison ce mois-ci en France : ${inSeason(m).map(p=>p[0]).join(', ')}.
 Nombre de portions : ${portions}. Ratio coût matière visé : ${F.objectif||28} %.
 ${photo?'Une photo de recette (manuscrite ou imprimée) est jointe : transcris-la fidèlement, quantités comprises.\n':''}Idée ou recette du chef : """${idea||'(voir la photo)'}"""
@@ -697,7 +712,7 @@ Réponds uniquement avec un objet JSON :
   if(c==='not_granted'){st.textContent='Assistant non autorisé : tu peux remplir la fiche à la main.';b.hidden=true}
   else if(c==='rate_limited')st.textContent='Trop de demandes d\'un coup : réessaie dans une minute.';
   else st.textContent='La génération n\'a pas abouti. Reformule ton idée et réessaie.';
- }finally{b.disabled=false;b.textContent='Imaginer le plat'}
+ }finally{b.disabled=false;b.textContent=F.cocktail?'Imaginer le cocktail':'Imaginer le plat'}
 };
 $('#photo').onchange=e=>{photo=e.target.files[0]||null;$('#photoRow').hidden=!photo;$('#photoName').textContent=photo?'Photo jointe : '+photo.name:''};
 $('#photoClear').onclick=()=>{photo=null;$('#photo').value='';$('#photoRow').hidden=true};
@@ -706,15 +721,16 @@ $('#mic').onclick=()=>{if(!dict)return;if(listening){dict.stop().catch(()=>{});r
 
 /* ---------- Enregistrer / partager ---------- */
 const say=(t,c)=>{const s=$('#saveStatus');s.className='status '+(c||'');s.textContent=t};
-const errMsg=e=>{const c=e&&e.code;return c==='quota_exceeded'?'Espace plein : supprime d\'anciennes fiches.':c==='invalid_argument'?'Tu n\'as pas les droits d\'écriture sur cette app : demande l\'accès Contributeur.':c==='revoked'?'Accès retiré.':'Enregistrement impossible pour le moment, réessaie.'};
+const errMsg=e=>{const c=e&&e.code,m=String(e&&e.message||'');if(/^CARTE: /.test(m))return m.slice(7).replace(/^./,x=>x.toUpperCase());return c==='quota_exceeded'?'Espace plein : supprime d\'anciennes fiches.':c==='invalid_argument'?'Tu n\'as pas les droits d\'écriture sur cette app : demande l\'accès Contributeur.':c==='revoked'?'Accès retiré.':'Enregistrement impossible pour le moment, réessaie.'};
 function ready(){if(!db||!uid){say('Connecte-toi pour enregistrer et partager.','bad');return false}if(!(F.nom||'').trim()){say('Donne un nom au plat.','bad');$('#fNom').focus();return false}return true}
-async function savePrivate(){const f=clone(F);delete f.exemple;f.maj=Date.now();await db.collection('data/users/'+uid).doc(f.id).set(f);F.exemple=false}
+async function savePrivate(){const f=clone(F);delete f.exemple;delete f._prix;delete f.aVoir;f.prixLu=F._prix;f.maj=Date.now();
+ await db.collection('data/users/'+uid).doc(f.id).set(f);const change=ligneCarte(f.id)&&f.prixCarte!=null&&f.prixCarte!==F._prix;F.exemple=false;delete F.aVoir;F._prix=F.prixCarte??null;return change}
 $('#save').onclick=async()=>{if(!ready()||busy)return;busy=true;say('Enregistrement…');
- try{await savePrivate();fill();say('Fiche enregistrée : retrouve-la dans Food cost.','ok')}catch(e){say(errMsg(e),'bad')}finally{busy=false}};
+ try{const ch=await savePrivate();fill();say(ch?'Fiche enregistrée. Le prix a changé aussi sur ta carte : pense à réimprimer la version papier.':'Fiche enregistrée : retrouve-la dans Fiches techniques.','ok')}catch(e){say(errMsg(e),'bad')}finally{busy=false}};
 $('#share').onclick=async()=>{if(!ready()||busy)return;busy=true;say('Partage…');
  try{
   await savePrivate();
-  const p=clone(F);delete p.exemple;delete p.conseil;
+  const p=clone(F);delete p.exemple;delete p.conseil;delete p._prix;delete p.auto;
   if(!$('#showPrix').checked){p.ingredients=p.ingredients.map(r=>({...r,prix:null}));p.prixMasques=true;delete p.prixEstimes}
   p.partage=Date.now();
   const ref=db.doc('communaute/'+uid),s=await ref.get();
@@ -750,21 +766,88 @@ function foodCost(rows){const w=rows.filter(r=>r.b.ratio!=null);if(!w.length)ret
  const wv=w.filter(r=>num(r.f.ventes)>0);
  if(wv.length){const ca=wv.reduce((s,r)=>s+num(r.f.prixCarte)/kTva(r.f)*num(r.f.ventes),0),c=wv.reduce((s,r)=>s+r.b.p*num(r.f.ventes),0);return ca?c/ca*100:null}
  return w.reduce((s,r)=>s+r.b.ratio,0)/w.length}
-function renderFiches(){
- const el=$('#fichesList'),K=$('#fcKpis');
- if(!db||!uid){K.innerHTML='';el.innerHTML='<div class="empty">Connecte-toi à claude.ai pour retrouver tes fiches ici.</div>';return}
+let fcat='cuisine',catsB={};
+const catDe=f=>!f?'cuisine':f.cat||(f.rubrique==='Boisson'?(((f.ingredients||[]).length===1&&BO&&prixS.some(s=>BO.cle(s.nom)===BO.cle(f.ingredients[0].nom)&&rayonDe(s)==='vin'))?'vin':'bar'):'cuisine');
+const rayonDe=s=>catsB[BO.cle(s.nom)]||BO.rayon(s);
+const estRecette=f=>catDe(f)==='cuisine'||f.cocktail||(f.ingredients||[]).length!==1;
+const FTX={cuisine:['Cuisine','Chaque plat avec sa recette, son coût et sa marge, recalculés avec tes dernières factures.','＋ Nouveau plat'],bar:['Bar','Écris ton prix de vente : la marge se calcule toute seule avec le prix de tes factures. Les cocktails ont leur recette, comme en cuisine.','＋ Nouveau cocktail'],vin:['Vin','Écris ton prix de vente au verre et à la bouteille : la marge se calcule toute seule avec le prix de tes factures.','']};
+document.querySelector('#segFiches').onclick=e=>{const a=e.target.closest('[data-fcat]');if(!a)return;fcat=a.dataset.fcat;if(location.hash==='#fiches'){e.preventDefault();renderFiches();route()}else setTimeout(renderFiches,0)};
+$('#fiNeuf').onclick=()=>{setFiche(vide(fcat));location.hash='atelier';route();say('');scrollTo(0,0);$('#fNom').focus()};
+function renderFiches(){keepFocus($('#fichesList'),renderFiches_)}
+function renderFiches_(){
+ const el=$('#fichesList'),K=$('#fcKpis'),T=FTX[fcat];$('#fiTitre').textContent=T[0];$('#fiAide').textContent=T[1];$('#fiNeuf').hidden=!T[2];$('#fiNeuf').textContent=T[2];
+ if(!db||!uid){K.innerHTML='';el.innerHTML='<div class="empty">Connecte-toi pour retrouver tes fiches ici.</div>';return}
  if(fiches==null){el.innerHTML='<div class="empty">Chargement de tes fiches…</div>';return}
- if(!fiches.length){K.innerHTML='';el.innerHTML='<div class="empty">Aucune fiche pour l\'instant. Clique « Créer une fiche » : une idée, une dictée ou une photo de ta recette suffit, Brigade calcule le coût.</div>';return}
- const rows=fcRows(),fc=foodCost(rows),over=rows.filter(r=>r.b.ratio!=null&&r.b.ratio>r.b.obj),up=rows.filter(r=>r.b.p>r.a.p*1.005);
- K.className='kpis sm';K.innerHTML=[[fc!=null?pct(fc):'—','food cost moyen'+(rows.some(r=>num(r.f.ventes)>0)?' (pondéré par les ventes)':'')],[over.length,pl(over.length,'plat au-dessus','plats au-dessus').replace(/^\d+ /,'')+' de l\'objectif'],[up.length,pl(up.length,'plat','plats').replace(/^\d+ /,'')+' touché'+(up.length>1?'s':'')+' par une hausse'],[rows.length,'fiches']].map(([n,t])=>`<div><b>${n}</b><small>${t}</small></div>`).join('');
+ const tout=fcRows().filter(r=>catDe(r.f)===fcat),rows=tout.filter(r=>estRecette(r.f)),fc=foodCost(tout),over=tout.filter(r=>r.b.ratio!=null&&r.b.ratio>r.b.obj),up=tout.filter(r=>r.b.p>r.a.p*1.005);
+ K.className='kpis sm';K.innerHTML=!tout.length?'':[[fc!=null?pct(fc):'—','coût moyen, en % du prix HT'],[over.length,'au-dessus de l\'objectif'],[up.length,(up.length>1?'touchées':'touchée')+' par une hausse'],[tout.length,tout.length>1?'fiches':'fiche']].map(([n,t])=>`<div><b>${n}</b><small>${t}</small></div>`).join('');
  rows.sort((x,y)=>((y.b.p/y.a.p)||1)-((x.b.p/x.a.p)||1)||(y.b.ratio??0)-(x.b.ratio??0));
- el.innerHTML='<div class="panel">'+rows.map(r=>{const f=r.f,d=r.a.p?(r.b.p/r.a.p-1)*100:0,rc=r.b.ratio==null?'':r.b.ratio<=r.b.obj?'ok':r.b.ratio<=r.b.obj+5?'warnc':'bad';
-  return`<div class="fc"><div><b>${esc(f.nom)}</b><span class="meta">${esc(f.rubrique||'')}${f.rubrique?' · ':''}${esc(f.portions)} portions${num(f.prixCarte)>0?' · carte '+eur(num(f.prixCarte)):''}</span>${r.ch.length?`<span class="meta">Hausse sur : ${esc(r.ch.filter(c=>c.old!=null&&c.np>c.old).map(c=>c.nom).join(', ')||'prix mis à jour')}</span>`:''}</div>
-  <div><span class="k">Coût / portion</span><span class="v">${Math.abs(d)>=0.5?`${eur(r.a.p)} → <b>${eur(r.b.p)}</b> <b class="${d>0?'bad':'ok'}">${fmtV(d)}</b>`:`<b>${eur(r.b.p)}</b>`}</span></div>
-  <div><span class="k">Food cost (objectif ${pct(r.b.obj)})</span><span class="v">${r.b.ratio!=null?`<b class="${rc}">${pct(r.b.ratio)}</b>`:`<span class="meta">${r.b.manque?'il manque '+pl(r.b.manque,'prix d\'achat','prix d\'achat'):r.b.ok?'prix carte à fixer':'ingrédients à chiffrer'}</span>`}</span></div>
-  <div class="row">${r.ch.length?`<button class="btn sm main" data-upf="${esc(f.id)}">Mettre à jour</button>`:''}<button class="btn sm herb" data-open="${esc(f.id)}">Ouvrir</button><button class="btn sm" data-delf="${esc(f.id)}">${delArm===f.id?'Confirmer':'Supprimer'}</button></div></div>`}).join('')+'</div>';
+ const liste=rows.length?'<div class="panel">'+rows.map(ligneFiche).join('')+'</div>':'';
+ el.innerHTML=fcat==='cuisine'?(liste||'<div class="empty">Aucun plat pour l\'instant. Touche « ＋ Nouveau plat » : tu choisis les ingrédients dans ta mercuriale, Brigade calcule le coût et la marge.</div>')
+  :(fcat==='bar'?`<h3>Cocktails et recettes</h3>${liste||'<div class="empty">Aucun cocktail pour l\'instant. Touche « ＋ Nouveau cocktail ».</div>'}<h3>Boissons servies telles quelles</h3>`:'')+tableVentes(tout.filter(r=>!estRecette(r.f)))+(fcat==='vin'&&liste?liste:'');
 }
-$('#fichesList').onclick=async e=>{const o=e.target.closest('[data-open]'),d=e.target.closest('[data-delf]'),u=e.target.closest('[data-upf]');
+function ligneFiche(r){const f=r.f,d=r.a.p?(r.b.p/r.a.p-1)*100:0,rc=r.b.ratio==null?'':r.b.ratio<=r.b.obj?'ok':r.b.ratio<=r.b.obj+5?'warnc':'bad',pv=num(f.prixCarte);
+ return`<div class="fc"><div><b>${esc(f.nom)}</b><br><span class="meta">${esc(f.cocktail?'Cocktail':f.rubrique||'Plat')} · ${esc(f.portions)} ${num(f.portions)>1?'portions':'portion'}${pv>0?' · carte '+eur(pv):''}${ligneCarte(f.id)?' 🔗':''}</span>${aVerif(r).length?`<br><span class="tg warn">À vérifier : ${esc(aVerif(r).join(', '))}</span>`:''}${r.ch.some(c=>c.old!=null&&c.np>c.old)?`<br><span class="meta">Hausse sur : ${esc(r.ch.filter(c=>c.old!=null&&c.np>c.old).map(c=>c.nom).join(', '))}</span>`:''}</div>
+  <div><span class="k">Coût / portion</span><span class="v">${Math.abs(d)>=0.5?`${eur(r.a.p)} → <b>${eur(r.b.p)}</b> <b class="${d>0?'bad':'ok'}">${fmtV(d)}</b>`:`<b>${eur(r.b.p)}</b>`}</span></div>
+  <div><span class="k">Marge HT · coût (objectif ${pct(r.b.obj)})</span><span class="v">${r.b.ratio!=null?`<b>${eur(pv/kTva(f)-r.b.p)}</b> · <b class="${rc}">${pct(r.b.ratio)}</b>`:`<span class="meta">${r.b.manque?'il manque '+pl(r.b.manque,'prix d\'achat','prix d\'achat'):r.b.ok?'prix de vente à fixer':'ingrédients à chiffrer'}</span>`}</span></div>
+  <div class="row">${r.ch.length?`<button class="btn sm main" data-upf="${esc(f.id)}">Mettre à jour</button>`:''}<button class="btn sm herb" data-open="${esc(f.id)}">Ouvrir</button><button class="btn sm" data-delf="${esc(f.id)}">${delArm===f.id?'Confirmer':'Supprimer'}</button></div></div>`}
+/* Bar et vin : la mercuriale, avec le prix de vente à écrire. Une fiche se crée au premier prix. */
+let vtQ='';
+function groupesVente(rows){const G=new Map(),nk=s=>BO.cle(s);
+ prixS.filter(s=>s.boisson&&rayonDe(s)===fcat).forEach(s=>G.set(nk(s.nom),{nom:s.nom,s,L:[]}));
+ rows.forEach(r=>{const i=r.nf.ingredients[0],k=nk(i.nom);if(!G.has(k)){const s=prixS.find(x=>nk(x.nom)===k);G.set(k,{nom:i.nom,s:s||null,L:[]})}G.get(k).L.push(r)});
+ return[...G.values()].map(g=>{g.L=g.L.map(r=>({f:r.f,dose:num(r.nf.ingredients[0].qte),u:r.nf.ingredients[0].unite,achat:r.nf.ingredients[0].prix,prix:r.f.prixCarte,av:(r.f.aVoir||[])})).sort((a,b)=>a.dose-b.dose);
+  const u=g.s?(g.s.u==='L'?'cl':g.s.u==='kg'?'g':'pièce'):'cl',D=fcat==='vin'?[12,75]:g.L.length?[]:[u==='cl'?BO.doseBar(g.s||{nom:g.nom,u:'L'}):1];
+  if(u==='cl'||!g.L.length)D.forEach(d=>{if(!g.L.some(l=>l.u===u&&(l.dose===d||(fcat==='vin'&&(d<50)===(l.dose<50)))))g.L.push({f:null,dose:u==='pièce'?1:d,u,achat:g.s?g.s.prix:null,prix:null,av:[]})});return g})
+  .filter(g=>!vtQ||norm(g.nom).includes(norm(vtQ))).sort((a,b)=>a.nom.localeCompare(b.nom,'fr'))}
+const calcul=(l,achat,dose,prix,tva)=>{const c=achat==null?null:base(dose,l.u)*achat,ht=prix>0?prix/(1+tva/100):0;return c==null?'<span class="meta">prix d\'achat à venir avec sa facture</span>':`<span><small>Coût</small><b>${eur(c)}</b></span>`+(ht?`<span><small>Marge HT</small><b class="${ht>c?'':'bad'}">${eur(ht-c)}</b></span><span><small>Coût / prix</small><b class="${c/ht<=.25?'ok':c/ht<=.32?'warnc':'bad'}">${pct(c/ht*100)}</b></span><span><small>Coef.</small><b>×${c>0?(ht/c).toLocaleString('fr-FR',{maximumFractionDigits:1}):'–'}</b></span>`:'')};
+const tvaVente=(g,l)=>l.f?tvaF(l.f):fcat==='vin'||(BO&&BO.alcool({nom:g.nom,rubrique:'',genre:'boissons'}))?20:10;
+function tableVentes(rows){
+ if(!BO)return'<div class="empty">Chargement de la mercuriale…</div>';const G=groupesVente(rows);if(!G.length&&!vtQ)return`<div class="empty">Rien pour l'instant. Scanne une facture de ${fcat==='vin'?'vin':'boissons'}, ou ajoute tes bouteilles dans l'inventaire : elles arrivent ici avec leur prix d'achat.</div>`;
+ return`<label class="sr" for="vtQ">Rechercher</label><input id="vtQ" type="search" placeholder="Rechercher ${fcat==='vin'?'un vin':'une boisson'}" value="${esc(vtQ)}" style="margin-bottom:10px"><div class="panel vt">${G.map(g=>{const a=g.s?(g.s.u==='L'&&fcat==='vin'?`${eur(g.s.prix*.75)} la bouteille de 75 cl`:pu2(g.s.prix,g.s.u)):'';
+  return`<div class="vt-g"><div class="vt-t"><b>${esc(g.nom)}</b><span class="meta">${a?`achat ${esc(a)}${g.s.f?' · '+esc(fName(g.s.f)):g.s.fn?' · '+esc(g.s.fn):''}${g.s.d?' · facture du '+dfr(Date.parse(g.s.d)):''}`:'pas encore de facture'}</span><button class="lk" data-rayon="${esc(BO.cle(g.nom))}">Mettre dans ${fcat==='vin'?'Bar':'Vin'}</button></div>
+  ${g.L.map((l,i)=>{const k=l.f?l.f.id:'n|'+BO.cle(g.nom)+'|'+i,t=tvaVente(g,l);return`<div class="vt-l" data-k="${esc(k)}" data-nom="${esc(g.nom)}" data-u="${l.u}" data-a="${l.achat??''}" data-t="${t}"><label><small>Dose, ${l.u}</small><input type="number" step="any" min="0" inputmode="decimal" data-kf="${esc(k)}" data-kk="dose" value="${l.dose||''}"></label><label><small>Prix de vente TTC</small><input type="number" step="any" min="0" inputmode="decimal" data-kf="${esc(k)}" data-kk="prix" value="${l.prix??''}" placeholder="à fixer"></label><div class="vt-c">${calcul(l,l.achat,l.dose,l.prix,t)}</div>${l.f?`<span class="vt-b">${l.av.includes('dose')?'<span class="tg warn">dose à vérifier</span>':l.av.includes('produit')?'<span class="tg warn">quel vin ?</span>':ligneCarte(l.f.id)?'🔗':''}<button class="btn sm" data-open="${esc(l.f.id)}">Fiche</button></span>`:'<span class="vt-b"></span>'}</div>`}).join('')}<button class="lk" data-plusdose="${esc(g.nom)}">＋ Autre contenance</button></div>`}).join('')||'<p class="meta">Aucun résultat.</p>'}</div><p class="meta">TVA : 20 % pour l'alcool, 10 % sinon. Le coût ne compte pas les pertes (fût, bouteille ouverte). Le prix suit ta carte quand 🔗 est affiché.</p>`}
+$('#fichesList').addEventListener('input',e=>{const t=e.target;if(t.id==='vtQ'){vtQ=t.value;renderFiches();return}const l=t.closest('.vt-l');if(!l)return;const v=k=>num(l.querySelector(`[data-kk=${k}]`).value);
+ l.querySelector('.vt-c').innerHTML=calcul({u:l.dataset.u},l.dataset.a===''?null:+l.dataset.a,v('dose'),v('prix'),+l.dataset.t)});
+$('#fichesList').addEventListener('change',e=>{const l=e.target.closest('.vt-l');if(!l)return;const k=l.dataset.k,dose=num(l.querySelector('[data-kk=dose]').value),px=l.querySelector('[data-kk=prix]').value,prix=px===''?null:num(px),a=l.dataset.a===''?null:+l.dataset.a,f=(fiches||[]).find(x=>x.id===k);
+ if(f){const i=clone(f.ingredients);i[0]={...i[0],qte:dose,...(a!=null?{prix:a}:{})};const ch={ingredients:i,...(prix!=null?{prixCarte:prix}:{})};if(e.target.dataset.kk==='dose')ch.aVoir=(f.aVoir||[]).filter(x=>x!=='dose');ecrireFiche({...clone(f),...ch},f.prixCarte??null);return}
+ if(!(prix>0)||!(dose>0)||l.dataset.fait)return;l.dataset.fait=1;const u=l.dataset.u;
+ ecrireFiche({id:newId(),nom:l.dataset.nom+(u==='pièce'?'':' '+dose.toLocaleString('fr-FR')+' '+u),accroche:'',portions:1,objectif:25,prixCarte:prix,tva:+l.dataset.t,mois:curM,cat:fcat,rubrique:'Boisson',ingredients:[{nom:l.dataset.nom,qte:dose,unite:u,prix:a}],etapes:[],allergenes:fcat==='vin'&&ALLN.sulfites?['sulfites']:[]},null)});
+async function ecrireFiche(f,lu){f.maj=Date.now();fiches=[f,...(fiches||[]).filter(x=>x.id!==f.id)];
+ try{await db.collection('data/users/'+uid).doc(f.id).set({...f,prixLu:lu});setTimeout(renderFiches,0)}catch(err){alertIn('#fichesList',errMsg(err))}}
+/* Prix d'achat : factures saisies, puis articles de l'inventaire */
+let prixLe=0;
+async function chargerPrix(force){if(!db||!uid||obs==null||(!force&&prixS.length&&Date.now()-prixLe<60000))return prixS;
+ BO=BO||await import('./boissons.js');const u='data/users/'+uid,[P,c]=await Promise.all([db.collection(u+'/inventaire/produits').get().then(s=>s.docs.map(d=>d.data())).catch(()=>[]),db.doc(u+'/reglages/boissons').get().then(s=>s.exists?s.data():{}).catch(()=>({}))]);
+ catsB=c.rayons||{};prixS=BO.sources(aggregate(obs.filter(x=>x.by===uid)).map(g=>g.latest),P).sort((a,b)=>a.nom.localeCompare(b.nom,'fr'));prixLe=Date.now();
+ $('#dlIng').innerHTML=prixS.map(s=>`<option value="${esc(s.nom)}">${esc(pu2(s.prix,s.u))}</option>`).join('');return prixS}
+const UI_={L:'cl',kg:'g','pièce':'pièce'};
+$('#ingBody').addEventListener('change',e=>{const t=e.target;if(t.dataset.k!=='nom')return;const r=F.ingredients[+t.dataset.i],s=prixS.find(x=>norm(x.nom)===norm(t.value));if(r&&s&&(r.prix==null||!num(r.qte))){r.nom=s.nom;r.unite=UI_[s.u];r.prix=s.prix;renderIng();recalc()}});
+$('#choisirIng').onclick=async()=>{const o=document.createElement('div');o.className='bg-voile-fac';o.innerHTML='<div class="panel ch-ing" role="dialog" aria-modal="true" aria-label="Choisir dans la mercuriale"><div class="ch-h"><h2>Mercuriale</h2><button class="btn herb" data-x>Terminé</button><input type="search" placeholder="Rechercher un produit" aria-label="Rechercher un produit"></div><div class="ch-l"><p class="meta">Chargement…</p></div></div>';document.body.append(o);
+ const q=o.querySelector('input'),L=o.querySelector('.ch-l');await chargerPrix(true).catch(()=>{});
+ const voir=()=>{const m=norm(q.value).split(' ').filter(Boolean),R=prixS.filter(s=>m.every(w=>norm(s.nom).includes(w))).slice(0,80);L.innerHTML=R.map(s=>{const n=F.ingredients.some(r=>norm(r.nom)===norm(s.nom));return`<button class="ch-p" data-n="${prixS.indexOf(s)}"><span><b>${esc(s.nom)}</b><br><span class="meta">${s.f?esc(fName(s.f)):s.fn?esc(s.fn):'Inventaire'}${s.d?' · facture du '+dfr(Date.parse(s.d)):''}</span></span><span><b>${esc(pu2(s.prix,s.u))}</b>${n?'<br><span class="tg ok">ajouté ✓</span>':''}</span></button>`}).join('')||`<p class="meta">${prixS.length?'Aucun produit de ce nom. Scanne sa facture, ou écris l\'ingrédient à la main.':'Ta mercuriale est vide : scanne une première facture.'}</p>`};
+ voir();q.oninput=voir;const fin=()=>{o.remove();renderIng();recalc();const z=[...document.querySelectorAll('#ingBody [data-k=qte]')].find(i=>!num(i.value));if(z){z.focus();z.select()}};
+ o.onclick=e=>{if(e.target===o||e.target.closest('[data-x]'))return fin();const b=e.target.closest('[data-n]');if(!b)return;const s=prixS[+b.dataset.n],i=F.ingredients.findIndex(r=>norm(r.nom)===norm(s.nom));
+  if(i>=0)F.ingredients.splice(i,1);else{F.ingredients=F.ingredients.filter(r=>r.nom||num(r.qte));F.ingredients.push({nom:s.nom,qte:0,unite:UI_[s.u],prix:s.prix})}voir()};
+ o.onkeydown=e=>{if(e.key==='Escape')fin()};q.focus()};
+const aVerif=r=>!r.f.auto?[]:[...(r.f.aVoir||[]).map(k=>({dose:'la dose',recette:'la recette',produit:'quel vin tu achètes'}[k]||k)),...(r.b.manque?['le prix d\'achat']:[])];
+/* Boissons : une fiche par ligne de la carte, créée une seule fois (la base garde le lien et accorde les prix) */
+let boBusy=false,boFin=0;
+async function boissonsAuto(force){
+ const C=await Promise.resolve(window.claude.use('carte')).catch(()=>null);if(C&&uid&&obs==null){setTimeout(boissonsAuto,1500);return}   /* attendre les prix d'achat */
+ if(!C||boBusy||!uid||fiches==null||(!force&&Date.now()-boFin<120000))return;boBusy=true;
+ try{
+  await chargerPrix(true);renderFiches();carteL=await C.etat()||[];
+  let n=0;for(const l of carteL){if(l.fiche||l.genre==='cuisine')continue;const f=BO.ficheBoisson(l,prixS,newId(),{fruits_a_coque:'fruits_coque'});f.allergenes=f.allergenes.filter(k=>ALLN[k]);f.maj=Date.now();
+   if(await C.creer(l.plat,l.detail,f)){l.fiche=f.id;n++}}
+  if(n){const s=await db.collection('data/users/'+uid).get();fiches=s.docs.filter(d=>d.id!=='profil'&&d.id!=='compta').map(d=>d.data()).filter(f=>f&&f.id&&f.ingredients).sort((a,b)=>(b.maj||0)-(a.maj||0))}
+  renderFiches();
+ }catch(e){console.warn('Boissons :',e.message)}finally{boBusy=false;boFin=Date.now()}}
+addEventListener('hashchange',()=>{if(location.hash==='#fiches')boissonsAuto()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&location.hash==='#fiches')boissonsAuto()});
+$('#fichesList').onclick=async e=>{const ry=e.target.closest('[data-rayon]'),pd=e.target.closest('[data-plusdose]');
+ if(ry){const k=ry.dataset.rayon,v=fcat==='vin'?'bar':'vin';catsB={...catsB,[k]:v};try{await db.doc('data/users/'+uid+'/reglages/boissons').set({rayons:catsB});for(const f of(fiches||[]).filter(f=>!estRecette(f)&&BO.cle(f.ingredients[0].nom)===k))await ecrireFiche({...clone(f),cat:v},f.prixCarte??null)}catch(err){alertIn('#fichesList',errMsg(err))}renderFiches();return}
+ if(pd){const s=prixS.find(x=>x.nom===pd.dataset.plusdose);setFiche({...vide('bar'),cocktail:undefined,cat:fcat,objectif:25,nom:pd.dataset.plusdose+' ',ingredients:[{nom:pd.dataset.plusdose,qte:0,unite:s?UI_[s.u]:'cl',prix:s?s.prix:null}]});location.hash='atelier';route();say('Complète le nom, la dose et le prix de vente, puis enregistre.');return}
+ const o=e.target.closest('[data-open]'),d=e.target.closest('[data-delf]'),u=e.target.closest('[data-upf]');
  if(u){const r=fcRows().find(x=>x.f.id===u.dataset.upf);if(r){setFiche(r.nf);location.hash='atelier';route();say('Prix mis à jour avec tes derniers achats : vérifie, ajuste ton prix carte si besoin, puis enregistre.','ok')}return}
  if(o){const f=fiches.find(x=>x.id===o.dataset.open);if(f){setFiche(f);location.hash='atelier';route()}}
  if(d){const id=d.dataset.delf;if(delArm!==id){delArm=id;renderFiches();return}delArm=null;
@@ -859,6 +942,7 @@ function aggregate(list){
   const mine=o.items.filter(x=>x.by===uid).sort((a,b)=>tOf(b)-tOf(a));o.mine=mine[0]||null;return o});
 }
 function matchGroup(name,u,gs){
+ const ex=gs.find(g=>g.u===u&&norm(g.p)===norm(name));if(ex)return ex;   /* choisi dans la mercuriale : ce produit-là, pas un voisin */
  const a=norm(name).split(' ').filter(w=>w.length>2);if(!a.length)return null;let best=null,bs=0;
  gs.filter(g=>g.u===u).forEach(g=>{const b=norm(g.p).split(' ');const sc=a.filter(w=>b.some(x=>x===w||(x.length>3&&w.length>3&&(x.startsWith(w)||w.startsWith(x))))).length/a.length;
   if(sc>bs||(sc===bs&&best&&g.items.length>best.items.length)){bs=sc;best=g}});
@@ -883,7 +967,7 @@ function normDraft(v){v=v&&typeof v==='object'?v:{};
  const l=(Array.isArray(v.lignes)?v.lignes:[]).slice(0,80).map(r=>{r=r||{};const u=String(r.unite||'').trim();
   return{p:String(r.produit||'').trim(),c:CATP.includes(r.categorie)?r.categorie:'Autre',cond:String(r.conditionnement||''),q:String(r.quantite??''),qb:num(r.qte),t:r.total==null||r.total===''?null:num(r.total),prix:num(r.prix),u:BU.includes(u)?u:(/^l$|litre/i.test(u)?'L':/pi[eè]ce|pce|unit/i.test(u)?'pièce':'kg')}}).filter(r=>r.p&&(r.prix>0||r.qb>0));
  l.forEach(r=>{if(!r.qb&&r.t&&r.prix)r.qb=Math.round(r.t/r.prix*1000)/1000});
- return{tva:v.total_tva!=null&&v.total_tva!==''?num(v.total_tva):null,ttc:v.total_ttc!=null&&v.total_ttc!==''?num(v.total_ttc):null,type:/livraison|^bl$/i.test(String(v.type||''))?'bl':/frais|ticket/i.test(String(v.type||''))?'ndf':'facture',num:String(v.numero||''),totalDoc:v.total_ht!=null&&v.total_ht!==''?num(v.total_ht):null,lignes:l,fournisseur:String(v.fournisseur||''),ville:String(v.ville||''),date:/^\d{4}-\d{2}-\d{2}$/.test(v.date||'')?v.date:''};
+ return{tva:v.total_tva!=null&&v.total_tva!==''?num(v.total_tva):null,ttc:v.total_ttc!=null&&v.total_ttc!==''?num(v.total_ttc):null,echeance:/^\d{4}-\d{2}-\d{2}$/.test(v.echeance||'')?v.echeance:'',type:/avoir/i.test(String(v.type||''))?'avoir':/livraison|^bl$/i.test(String(v.type||''))?'bl':/frais|ticket/i.test(String(v.type||''))?'ndf':'facture',num:String(v.numero||''),totalDoc:v.total_ht!=null&&v.total_ht!==''?num(v.total_ht):null,lignes:l,fournisseur:String(v.fournisseur||''),ville:String(v.ville||''),date:/^\d{4}-\d{2}-\d{2}$/.test(v.date||'')?v.date:''};
 }
 function fidFromInput(){const n=norm($('#mFour').value),v=norm($('#mVille').value);if(!n)return null;
  const e=Object.entries(fours).find(([,f])=>norm(f.nom)===n&&(!v||!f.ville||norm(f.ville)===v));return e?e[0]:null}
@@ -929,7 +1013,8 @@ $('#draftBody').addEventListener('click',e=>{const t=e.target.closest('[data-dt]
  const b=e.target.closest('[data-dj]');if(!b)return;draft.lignes.splice(+b.dataset.dj,1);renderDraft()});
 ['#mFour','#mVille','#mTot','#mNum','#mDate'].forEach(s=>$(s).addEventListener('input',updateCtrl));
 $('#mAdd').onclick=$('#mManual').onclick=()=>{draft=draft||{lignes:[]};draft.lignes.push({p:'',c:'Fruits & légumes',cond:'',q:'',qb:0,t:null,prix:0,u:'kg'});renderDraft();const ins=document.querySelectorAll('#draftBody input[data-k="p"]');ins[ins.length-1].focus()};
-$('#mCancel').onclick=()=>{draft=null;renderDraft();mSay('')};
+$('#mCancel').onclick=()=>{ndfFichiers=null;draft=null;renderDraft();mSay('')};
+let ndfFichiers=null;
 async function scanFile(file){
  if(mBusy||batchRun)return;
  let ei=null;try{ei=await readEinvoice(file)}catch{}
@@ -939,17 +1024,18 @@ async function scanFile(file){
  mBusy=true;mSay(ei?'Facture électronique détectée : lecture des données…':'Lecture de la facture…');$('#mPhotoBtn').style.opacity=.6;
  const prompt=`Tu lis un document d'achat de restaurant (facture, bon de livraison, mercuriale, ticket ou étiquette). Extrais chaque ligne de produit alimentaire ou de boisson.
 Réponds uniquement avec un objet JSON :
-{"fournisseur":"nom du fournisseur ou vide","ville":"ville du fournisseur ou vide","type":"facture | bon_de_livraison | avoir | note_de_frais (ticket de caisse)","date":"AAAA-MM-JJ ou vide","numero":"numéro du document ou vide","total_ht":total HT de la facture (nombre) ou null,"total_tva":montant de TVA ou null,"total_ttc":total TTC ou null,"lignes":[{"produit":"nom générique en français avec la précision utile (ex. Beurre doux 82 % MG, Filet de bar de ligne, Tomate grappe)","categorie":"une parmi : ${CATP.join(' | ')}","conditionnement":"tel qu'écrit (ex. plaque 1 kg, colis 5 kg, bouteille 75 cl)","quantite":"quantité facturée telle qu'écrite","qte":quantité facturée exprimée dans l'unité du prix (ex. 10 plaques de 1 kg → 10 ; 6 bouteilles de 75 cl → 4.5),"total":montant HT de la ligne ou null,"prix":nombre,"unite":"kg|L|pièce"}]}
+{"fournisseur":"nom du fournisseur ou vide","ville":"ville du fournisseur ou vide","type":"facture | bon_de_livraison | avoir | note_de_frais (ticket de caisse)","date":"AAAA-MM-JJ ou vide","numero":"numéro du document ou vide","echeance":"date limite de paiement écrite sur le document, AAAA-MM-JJ, ou vide","total_ht":total HT de la facture (nombre) ou null,"total_tva":montant de TVA ou null,"total_ttc":total TTC ou null,"lignes":[{"produit":"nom générique en français avec la précision utile (ex. Beurre doux 82 % MG, Filet de bar de ligne, Tomate grappe)","categorie":"une parmi : ${CATP.join(' | ')}","conditionnement":"tel qu'écrit (ex. plaque 1 kg, colis 5 kg, bouteille 75 cl)","quantite":"quantité facturée telle qu'écrite","qte":quantité facturée exprimée dans l'unité du prix (ex. 10 plaques de 1 kg → 10 ; 6 bouteilles de 75 cl → 4.5),"total":montant HT de la ligne ou null,"prix":nombre,"unite":"kg|L|pièce"}]}
 "prix" = prix HT ramené au kilo, au litre ou à la pièce, calculé avec le conditionnement et le poids (ex. colis de 5 kg à 12 € → 2.4 par kg ; 6 bouteilles de 75 cl à 27 € → 6 par litre). Ignore consignes, frais de port et remises globales. Si les prix sont TTC, convertis en HT (5,5 % pour l'alimentaire, 20 % pour l'alcool).`;
  try{let v=ei;if(!v){const imgs=await toImages(file);if(!imgs.length)throw{};v=normDraft(await sample.json(prompt,{modelTier:'default',images:imgs}))}
-  if(v.type==='avoir'){mSay('Avoir de '+eur(num(v.totalDoc)||num(v.ttc))+' HT'+(v.fournisseur?' de '+v.fournisseur:'')+' : note-le dans le litige correspondant (Litiges et avoirs › Avoir reçu).','ok');return}
+  if(v.type==='avoir'){gedRanger(file,{type:'avoir',fournisseur:(v.fournisseur||'').trim(),date_doc:v.date||null,numero:v.num||'',montant_ht:num(v.totalDoc)||null,montant_ttc:num(v.ttc)||null,format:v.einv?v.fmt:''});
+   mSay('Avoir de '+eur(num(v.totalDoc)||num(v.ttc))+' HT'+(v.fournisseur?' de '+v.fournisseur:'')+', rangé dans Documents : note-le dans le litige correspondant (Litiges et avoirs › Avoir reçu).','ok');return}
   if(!v.lignes.length){mSay('Aucune ligne de prix lisible. Essaie une photo plus nette, à plat et bien éclairée.','bad');return}
-  draft={lignes:[...(draft?draft.lignes:[]),...v.lignes]};draft.einv=v.einv?v.fmt:null;draft.fichier=file;
+  draft={...(draft||{}),lignes:[...(draft?draft.lignes:[]),...v.lignes]};draft.einv=v.einv?v.fmt:null;draft.fichiers=[...(draft.fichiers||[]),file];if(v.echeance)draft.echeance=v.echeance;
   if(v.fournisseur&&!$('#mFour').value)$('#mFour').value=v.fournisseur;
   if(v.ville&&!$('#mVille').value)$('#mVille').value=v.ville;
   if(v.date)$('#mDate').value=v.date;
   $('#mType').value=v.type;syncDocType();if(v.type==='bl')mSay('Bon de livraison détecté : vérifie les quantités puis enregistre.','ok');
-  if(v.num)$('#mNum').value=v.num;if(v.type==='ndf'){if(v.ttc)$('#mTot').value=v.ttc;if(v.tva)$('#mTva').value=v.tva;draft=null;renderDraft();mSay('Ticket détecté : vérifie le montant puis enregistre la note de frais.','ok')}else if(v.totalDoc)$('#mTot').value=v.totalDoc;
+  if(v.num)$('#mNum').value=v.num;if(v.type==='ndf'){if(v.ttc)$('#mTot').value=v.ttc;if(v.tva)$('#mTva').value=v.tva;ndfFichiers=draft&&draft.fichiers;draft=null;renderDraft();mSay('Ticket détecté : vérifie le montant puis enregistre la note de frais.','ok')}else if(v.totalDoc)$('#mTot').value=v.totalDoc;
   window._tvaTtc={tva:v.tva,ttc:v.ttc};
   renderDraft();mSay(pl(v.lignes.length,'ligne lue','lignes lues')+(v.einv?' dans la facture électronique, montants exacts':'')+'. Vérifie le contrôle puis publie.','ok');
  }catch(err){const c=err&&err.code;mSay(c==='rate_limited'?'Trop de demandes : réessaie dans une minute.':c==='not_granted'?'Lecture non autorisée : utilise la saisie manuelle.':'La lecture n\'a pas abouti. Réessaie avec une photo plus nette.','bad')}
@@ -976,9 +1062,9 @@ $('#mPublish').onclick=async()=>{
   const ref=db.doc('prix/'+uid),s=await ref.get();const items=s.exists?clone(s.data().items||[]):[];
   l.forEach(r=>items.push({id:newId(),p:r.p.trim(),c:r.c,f:fid,cond:r.cond,q:r.q,qb:r.qb||0,t:r.t,prix:Math.round(r.prix*1000)/1000,u:r.u,d,at:Date.now()}));
   await ref.set({items:items.slice(-800)});
-  const fac={id:newId(),f:fid,fn:nom,d,tva:window._tvaTtc&&window._tvaTtc.tva!=null?window._tvaTtc.tva:null,ttc:window._tvaTtc&&window._tvaTtc.ttc!=null?window._tvaTtc.ttc:null,num:$('#mNum').value.trim(),totalDoc:$('#mTot').value===''?null:num($('#mTot').value),lignes:l.map(r=>({p:r.p.trim(),u:r.u,qb:r.qb||0,prix:r.prix,t:r.t})),total:Math.round(l.reduce((s,r)=>s+(r.t!=null?r.t:(r.qb||0)*r.prix),0)*100)/100,statut:'a_receptionner',einv:draft&&draft.einv||'',at:Date.now()};
+  const fac={id:newId(),f:fid,fn:nom,d,tva:window._tvaTtc&&window._tvaTtc.tva!=null?window._tvaTtc.tva:null,ttc:window._tvaTtc&&window._tvaTtc.ttc!=null?window._tvaTtc.ttc:null,num:$('#mNum').value.trim(),totalDoc:$('#mTot').value===''?null:num($('#mTot').value),lignes:l.map(r=>({p:r.p.trim(),u:r.u,qb:r.qb||0,prix:r.prix,t:r.t})),total:Math.round(l.reduce((s,r)=>s+(r.t!=null?r.t:(r.qb||0)*r.prix),0)*100)/100,statut:'a_receptionner',einv:draft&&draft.einv||'',...(draft&&draft.echeance?{echeance:draft.echeance}:{}),at:Date.now()};
   try{await facCol().doc(fac.id).set(fac)}catch{}
-  gedRanger(draft&&draft.fichier,{type:'facture',fournisseur:nom,fournisseur_id:fid,date_doc:d,numero:fac.num,montant_ht:fac.totalDoc!=null?fac.totalDoc:fac.total,montant_ttc:fac.ttc,format:fac.einv||'',brigade_facture_id:fac.id,mots:l.map(r=>r.p.trim()).join(', ')});
+  gedRanger(draft&&draft.fichiers,{type:'facture',echeance:fac.echeance,fournisseur:nom,fournisseur_id:fid,date_doc:d,numero:fac.num,montant_ht:fac.totalDoc!=null?fac.totalDoc:fac.total,montant_ttc:fac.ttc,format:fac.einv||'',brigade_facture_id:fac.id,mots:l.map(r=>r.p.trim()).join(', ')});
   draft=null;renderDraft();$('#mNum').value='';$('#mTot').value='';
   if(upsL.length){const mt=upsL.reduce((s,u)=>s+u.qb*(u.np-u.old),0);
    $('#mAfter').innerHTML=`<div class="row" style="margin-top:6px"><button class="btn main" id="mLit">Réclamer ${pl(upsL.length,'hausse')} à ${esc(nom)} (${eur(mt)})</button></div>`;
@@ -1076,7 +1162,8 @@ function card(s,withCb){const k=s.key,o=detailKey===k,up=s.v!=null&&s.v>=seuil,d
 /* ---------- Traçabilité : un produit → ses factures (et le fichier d'origine rangé dans Documents) ---------- */
 function facDuPrix(s,x){return(facs||[]).find(f=>f.f===s.f&&f.d===x.d&&(f.lignes||[]).some(r=>norm(r.p)===norm(x.p)&&r.u===x.u))||null}
 function facsDuProduit(s){return(facs||[]).filter(f=>f.f===s.f&&(f.lignes||[]).some(r=>norm(r.p)===norm(s.p)&&r.u===s.u))}
-function gedRanger(file,meta){if(file&&window.brigadeGED)window.brigadeGED.classer(file,meta)}
+/* un fichier, ou plusieurs pages scannées une par une */
+async function gedRanger(file,meta){if(window.brigadeGED)for(const f of[].concat(file||[]))await window.brigadeGED.classer(f,meta)}
 async function voirFacture(id){const f=(facs||[]).find(x=>x.id===id);if(!f)return;
  const w=window.brigadeGED?window.open('','_blank'):null;
  if(w&&await window.brigadeGED.ouvrir(f.id,w))return;
@@ -1434,7 +1521,7 @@ function renderCarte_(){
  const T=$('#kTable');
  if(!db||!uid){T.innerHTML='<div class="empty">Connecte-toi pour analyser ta carte.</div>';$('#kKpis').innerHTML='';$('#kAdvice').innerHTML='';drawCarte(null);return}
  if(fiches==null){T.innerHTML='<div class="empty">Chargement…</div>';return}
- if(!fiches.length){T.innerHTML='<div class="empty">Enregistre d\'abord tes fiches dans Food cost › Créer une fiche : elles apparaîtront ici avec leur coût.</div>';$('#kKpis').innerHTML='';$('#kAdvice').innerHTML='';drawCarte(null);return}
+ if(!fiches.length){T.innerHTML='<div class="empty">Enregistre d\'abord tes fiches dans Fiches techniques › Nouveau plat : elles apparaîtront ici avec leur coût.</div>';$('#kKpis').innerHTML='';$('#kAdvice').innerHTML='';drawCarte(null);return}
  const rows=carteRows(),c=classify(rows),hasSim=rows.some(r=>sim[r.f.id]!=null&&sim[r.f.id]!==r.pc);
  const ok=rows.filter(r=>r.m!=null&&r.v>0),ca=ok.reduce((a,r)=>a+r.pc/kTva(r.f)*r.v,0),mb=ok.reduce((a,r)=>a+r.m*r.v,0),cm=ok.reduce((a,r)=>a+r.s.p*r.v,0);
  const dsim=rows.filter(r=>r.m!=null&&r.ms!=null&&r.v>0).reduce((a,r)=>a+(r.ms-r.m)*r.v,0);
@@ -1465,13 +1552,13 @@ function drawCarte(c){const svg=$('#kChart');if(kRO){kRO.disconnect();kRO=null}
   c.el.forEach(r=>{const cx=x(r.v),cy=y(r.ms);g+=`<circle cx="${cx}" cy="${cy}" r="13" fill="${KCL[r.cls][1]}" stroke="var(--paper)" stroke-width="2"/><text x="${cx}" y="${cy+4}" text-anchor="middle" font-size="12" font-weight="700" fill="${r.cls==='enigme'||r.cls==='poids'?'#fff':'#16201a'}">${r.i}</text>`});
   svg.innerHTML=g};
  if(typeof ResizeObserver==='function'){kRO=new ResizeObserver(draw);kRO.observe(svg)}else draw()}
-function saveFicheField(id,ch){kq=kq.then(async()=>{const f=(fiches||[]).find(x=>x.id===id);if(!f)return;const n={...clone(f),...ch};
+function saveFicheField(id,ch){kq=kq.then(async()=>{const f=(fiches||[]).find(x=>x.id===id);if(!f)return;const n={...clone(f),...ch,prixLu:f.prixCarte??null};
  try{await db.collection('data/users/'+uid).doc(id).set(n)}catch(err){$('#kSt').className='status bad';$('#kSt').textContent=errMsg(err)}});return kq}
 $('#kTable').addEventListener('change',e=>{const t=e.target,id=t.dataset.kf,k=t.dataset.kk;if(!id||!k)return;
  if(k==='sim'){if(t.value==='')delete sim[id];else sim[id]=num(t.value);renderCarte();return}
  saveFicheField(id,{[k]:k==='rubrique'?t.value:(t.value===''?(k==='prixCarte'?null:0):num(t.value))})});
 $('#kRub').onchange=renderCarte;
-$('#kApply').onclick=async()=>{const ids=Object.keys(sim);for(const id of ids)await saveFicheField(id,{prixCarte:sim[id]});sim={};$('#kSt').className='status ok';$('#kSt').textContent=pl(ids.length,'prix appliqué','prix appliqués')+' à tes fiches.';renderCarte()};
+$('#kApply').onclick=async()=>{const ids=Object.keys(sim);for(const id of ids)await saveFicheField(id,{prixCarte:sim[id]});sim={};$('#kSt').className='status ok';$('#kSt').textContent=pl(ids.length,'prix appliqué','prix appliqués')+' à tes fiches et à ta carte.';renderCarte()};
 
 /* ---------- Abonnement ---------- */
 let abo=null,aboAll=null;
@@ -1640,7 +1727,7 @@ async function publishBL(){
  if(mBusy)return;mBusy=true;mSay('Enregistrement…');
  try{const fid=fidFromInput()||await supplierId(nom,ville),d=/^\d{4}-\d{2}-\d{2}$/.test($('#mDate').value)?$('#mDate').value:today();
   const bl={id:newId(),f:fid,fn:nom,d,num:$('#mNum').value.trim(),lignes:l.map(r=>({p:r.p.trim(),u:r.u,qb:num(r.qb),prix:num(r.prix)||null})),at:Date.now()};
-  await blCol().doc(bl.id).set(bl);blStock(bl);draft=null;renderDraft();$('#mNum').value='';$('#mType').value='facture';syncDocType();
+  await blCol().doc(bl.id).set(bl);blStock(bl);gedRanger(draft&&draft.fichiers,{type:'bl',fournisseur:nom,fournisseur_id:fid,date_doc:d,numero:bl.num,mots:bl.lignes.map(r=>r.p).join(', ')});draft=null;renderDraft();$('#mNum').value='';$('#mType').value='facture';syncDocType();
   mSay(`Bon de livraison enregistré (${pl(l.length,'ligne')}) : produits entrés en stock et ajoutés à la mercuriale s'ils n'y étaient pas.${l.some(r=>num(r.prix)>0)?' Prix du BL gardés pour contrôler la facture de fin de mois.':''} Comparaison avec la facture de ${nom} dans l'onglet Mois.`,'ok');
  }catch(err){mSay(errMsg(err),'bad')}finally{mBusy=false}}
 /* comparaison livré / facturé sur un mois, pour un fournisseur */
@@ -1734,15 +1821,15 @@ function parseEinvoice(xml,fromPdf){
  let o;
  if(R.localName==='CrossIndustryInvoice'){
   const D=C(R,'ExchangedDocument'),T=C(R,'SupplyChainTradeTransaction'),S=C(T,'ApplicableHeaderTradeAgreement','SellerTradeParty'),M=C(T,'ApplicableHeaderTradeSettlement','SpecifiedTradeSettlementHeaderMonetarySummation'),ds=tx(C(D,'IssueDateTime','DateTimeString'));
-  o={fmt:fromPdf?'Factur-X':'CII',avoir:tx(C(D,'TypeCode'))==='381',num:tx(C(D,'ID')),date:/^[0-9]{8}$/.test(ds)?ds.slice(0,4)+'-'+ds.slice(4,6)+'-'+ds.slice(6,8):'',fournisseur:tx(C(S,'Name')),ville:tx(C(S,'PostalTradeAddress','CityName')),ht:nv(C(M,'TaxBasisTotalAmount')),tva:nv(C(M,'TaxTotalAmount')),ttc:nv(C(M,'GrandTotalAmount')),
+  o={fmt:fromPdf?'Factur-X':'CII',avoir:tx(C(D,'TypeCode'))==='381',num:tx(C(D,'ID')),date:/^[0-9]{8}$/.test(ds)?ds.slice(0,4)+'-'+ds.slice(4,6)+'-'+ds.slice(6,8):'',ech:(e=>/^[0-9]{8}$/.test(e)?e.slice(0,4)+'-'+e.slice(4,6)+'-'+e.slice(6,8):'')(tx(C(T,'ApplicableHeaderTradeSettlement','SpecifiedTradePaymentTerms','DueDateDateTime','DateTimeString'))),fournisseur:tx(C(S,'Name')),ville:tx(C(S,'PostalTradeAddress','CityName')),ht:nv(C(M,'TaxBasisTotalAmount')),tva:nv(C(M,'TaxTotalAmount')),ttc:nv(C(M,'GrandTotalAmount')),
    lignes:kids(T,['IncludedSupplyChainTradeLineItem']).map(li=>{const P=C(li,'SpecifiedLineTradeAgreement','NetPriceProductTradePrice'),Q=C(li,'SpecifiedLineTradeDelivery','BilledQuantity');
     return eiLine(tx(C(li,'SpecifiedTradeProduct','Name')),nv(Q),Q&&Q.getAttribute('unitCode'),nv(C(li,'SpecifiedLineTradeSettlement','SpecifiedTradeSettlementLineMonetarySummation','LineTotalAmount')),nv(C(P,'ChargeAmount')),nv(C(P,'BasisQuantity')))})};
  }else if(R.localName==='Invoice'||R.localName==='CreditNote'){
   const S=C(R,'AccountingSupplierParty','Party'),M=C(R,'LegalMonetaryTotal');
-  o={fmt:fromPdf?'Factur-X':'UBL',avoir:R.localName==='CreditNote'||tx(C(R,'InvoiceTypeCode'))==='381',num:tx(C(R,'ID')),date:tx(C(R,'IssueDate')).slice(0,10),fournisseur:tx(C(S,'PartyName','Name'))||tx(C(S,'PartyLegalEntity','RegistrationName')),ville:tx(C(S,'PostalAddress','CityName')),ht:nv(C(M,'TaxExclusiveAmount')),tva:nv(C(R,'TaxTotal','TaxAmount')),ttc:nv(C(M,'TaxInclusiveAmount')),
+  o={fmt:fromPdf?'Factur-X':'UBL',avoir:R.localName==='CreditNote'||tx(C(R,'InvoiceTypeCode'))==='381',num:tx(C(R,'ID')),date:tx(C(R,'IssueDate')).slice(0,10),ech:tx(C(R,'DueDate')).slice(0,10)||tx(C(R,'PaymentMeans','PaymentDueDate')).slice(0,10),fournisseur:tx(C(S,'PartyName','Name'))||tx(C(S,'PartyLegalEntity','RegistrationName')),ville:tx(C(S,'PostalAddress','CityName')),ht:nv(C(M,'TaxExclusiveAmount')),tva:nv(C(R,'TaxTotal','TaxAmount')),ttc:nv(C(M,'TaxInclusiveAmount')),
    lignes:kids(R,['InvoiceLine','CreditNoteLine']).map(li=>{const Q=C(li,'InvoicedQuantity')||C(li,'CreditedQuantity');return eiLine(tx(C(li,'Item','Name')),nv(Q),Q&&Q.getAttribute('unitCode'),nv(C(li,'LineExtensionAmount')),nv(C(li,'Price','PriceAmount')),nv(C(li,'Price','BaseQuantity')))})};
  }else return null;
- return{einv:true,fmt:o.fmt,type:o.avoir?'avoir':'facture',num:o.num,date:/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(o.date)?o.date:'',fournisseur:o.fournisseur,ville:o.ville,totalDoc:o.ht,tva:o.tva,ttc:o.ttc,lignes:o.lignes.filter(r=>r&&r.p&&r.qb>0&&r.prix>0)}}
+ return{einv:true,echeance:/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(o.ech||'')?o.ech:'',fmt:o.fmt,type:o.avoir?'avoir':'facture',num:o.num,date:/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(o.date)?o.date:'',fournisseur:o.fournisseur,ville:o.ville,totalDoc:o.ht,tva:o.tva,ttc:o.ttc,lignes:o.lignes.filter(r=>r&&r.p&&r.qb>0&&r.prix>0)}}
 const isXml=f=>/[.]xml$/i.test(f.name||'')||/xml$/i.test(f.type||'');
 async function readEinvoice(file){
  if(isXml(file))return parseEinvoice(await file.text(),false);
@@ -1753,7 +1840,7 @@ async function readEinvoice(file){
 
 /* ---------- Import de l'historique : plusieurs factures d'un coup ---------- */
 let batchQ=null,batchRun=false,bSup={},bFac=[];
-const BATCHP=()=>`Tu lis un document d'achat de restaurant (facture, bon de livraison, avoir ou ticket). Extrais chaque ligne de produit alimentaire ou de boisson. Réponds uniquement avec un objet JSON : {"fournisseur":"nom ou vide","ville":"ville ou vide","type":"facture | bon_de_livraison | avoir | note_de_frais","date":"AAAA-MM-JJ ou vide","numero":"numéro ou vide","total_ht":nombre ou null,"total_tva":nombre ou null,"total_ttc":nombre ou null,"lignes":[{"produit":"nom générique en français avec la précision utile","categorie":"une parmi : ${CATP.join(' | ')}","conditionnement":"tel qu'écrit","quantite":"telle qu'écrite","qte":quantité exprimée dans l'unité du prix,"total":montant HT de la ligne ou null,"prix":nombre,"unite":"kg|L|pièce"}]} "prix" = prix HT ramené au kilo, au litre ou à la pièce grâce au conditionnement (colis de 5 kg à 12 € → 2.4 par kg ; 6 bouteilles de 75 cl à 27 € → 6 par litre). Ignore consignes, frais de port et remises globales. Si les prix sont TTC, convertis en HT (5,5 % pour l'alimentaire, 20 % pour l'alcool).`;
+const BATCHP=()=>`Tu lis un document d'achat de restaurant (facture, bon de livraison, avoir ou ticket). Extrais chaque ligne de produit alimentaire ou de boisson. Réponds uniquement avec un objet JSON : {"fournisseur":"nom ou vide","ville":"ville ou vide","type":"facture | bon_de_livraison | avoir | note_de_frais","date":"AAAA-MM-JJ ou vide","numero":"numéro ou vide","echeance":"date limite de paiement écrite, AAAA-MM-JJ, ou vide","total_ht":nombre ou null,"total_tva":nombre ou null,"total_ttc":nombre ou null,"lignes":[{"produit":"nom générique en français avec la précision utile","categorie":"une parmi : ${CATP.join(' | ')}","conditionnement":"tel qu'écrit","quantite":"telle qu'écrite","qte":quantité exprimée dans l'unité du prix,"total":montant HT de la ligne ou null,"prix":nombre,"unite":"kg|L|pièce"}]} "prix" = prix HT ramené au kilo, au litre ou à la pièce grâce au conditionnement (colis de 5 kg à 12 € → 2.4 par kg ; 6 bouteilles de 75 cl à 27 € → 6 par litre). Ignore consignes, frais de port et remises globales. Si les prix sont TTC, convertis en HT (5,5 % pour l'alimentaire, 20 % pour l'alcool).`;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 async function parseFile(file){
  let ei=null;try{ei=await readEinvoice(file)}catch{}
@@ -1762,7 +1849,7 @@ async function parseFile(file){
  if(!sample)throw{code:'nosample'};
  const imgs=await toImages(file);if(!imgs.length)throw{};
  for(let a=0;a<3;a++){try{const raw=await sample.json(BATCHP(),{modelTier:'default',images:imgs}),v=normDraft(raw);if(/avoir/i.test(String(raw&&raw.type||'')))v.type='avoir';
-   if(ei){['fournisseur','ville','date','num'].forEach(k=>{if(ei[k])v[k]=ei[k]});if(ei.totalDoc!=null)v.totalDoc=ei.totalDoc}return{v,ei:false}}
+   if(ei){['fournisseur','ville','date','num','echeance'].forEach(k=>{if(ei[k])v[k]=ei[k]});if(ei.totalDoc!=null)v.totalDoc=ei.totalDoc}return{v,ei:false}}
   catch(e){if(e&&e.code==='rate_limited'&&a<2){await wait(20000);continue}throw e}}}
 async function bSupplier(nom,ville){const k=norm(nom)+'|'+norm(ville);if(!bSup[k])bSup[k]=await supplierId(nom,ville);return bSup[k]}
 async function autoPublish(v,k,file){
@@ -1778,8 +1865,8 @@ async function autoPublish(v,k,file){
  l.forEach((r,i)=>items.push({id:newId(),p:r.p.trim(),c:r.c,f:fid,cond:r.cond||'',q:r.q||'',qb:r.qb||0,t:r.t,prix:Math.round(r.prix*1000)/1000,u:r.u,d,at:at+i}));
  await ref.set({items:items.slice(-800)});
  const recent=Date.now()-(Date.parse(d)||0)<5*864e5;
- const fac={id:newId(),f:fid,fn:nom,d,tva:v.tva!=null?v.tva:null,ttc:v.ttc!=null?v.ttc:null,num:v.num||'',totalDoc:v.totalDoc!=null?v.totalDoc:null,lignes:l.map(r=>({p:r.p.trim(),u:r.u,qb:r.qb||0,prix:r.prix,t:r.t})),total:Math.round(l.reduce((a,r)=>a+(r.t!=null?r.t:(r.qb||0)*r.prix),0)*100)/100,statut:recent?'a_receptionner':'historique',einv:v.einv?v.fmt:'',at};
- await facCol().doc(fac.id).set(fac);bFac.push(fac);gedRanger(file,{type:'facture',fournisseur:nom,fournisseur_id:fid,date_doc:d,numero:fac.num,montant_ht:fac.totalDoc!=null?fac.totalDoc:fac.total,montant_ttc:fac.ttc,format:fac.einv||'',brigade_facture_id:fac.id,mots:l.map(r=>r.p.trim()).join(', ')});return'importee'}
+ const fac={id:newId(),f:fid,fn:nom,d,tva:v.tva!=null?v.tva:null,ttc:v.ttc!=null?v.ttc:null,num:v.num||'',totalDoc:v.totalDoc!=null?v.totalDoc:null,lignes:l.map(r=>({p:r.p.trim(),u:r.u,qb:r.qb||0,prix:r.prix,t:r.t})),total:Math.round(l.reduce((a,r)=>a+(r.t!=null?r.t:(r.qb||0)*r.prix),0)*100)/100,statut:recent?'a_receptionner':'historique',einv:v.einv?v.fmt:'',...(v.echeance?{echeance:v.echeance}:{}),at};
+ await facCol().doc(fac.id).set(fac);bFac.push(fac);gedRanger(file,{type:'facture',echeance:fac.echeance,fournisseur:nom,fournisseur_id:fid,date_doc:d,numero:fac.num,montant_ht:fac.totalDoc!=null?fac.totalDoc:fac.total,montant_ttc:fac.ttc,format:fac.einv||'',brigade_facture_id:fac.id,mots:l.map(r=>r.p.trim()).join(', ')});return'importee'}
 const BST={attente:['En attente','mute'],lecture:['Lecture…','warn'],lu:['Lue','mute'],importee:['Importée','ok'],doublon:['Déjà enregistrée','mute'],bl:['Bon de livraison','ok'],ndf:['Note de frais','ok'],avoir:['Avoir : à noter dans un litige','warn'],vide:['Aucune ligne lisible','bad'],erreur:['Non lue','bad']};
 function renderBatch(sum){const el=$('#batch');if(!el)return;if(!batchQ){el.innerHTML='';return}
  const done=batchQ.filter(x=>!['attente','lecture','lu'].includes(x.st)).length,imp=batchQ.filter(x=>x.st==='importee').length;
@@ -1810,7 +1897,7 @@ const isNdf=()=>$('#mType').value==='ndf';
 async function publishNdf(){const m=$('#mFour').value.trim(),ttc=num($('#mTot').value),d=/^\d{4}-\d{2}-\d{2}$/.test($('#mDate').value)?$('#mDate').value:today();
  if(!m){mSay('Indique le commerçant.','bad');$('#mFour').focus();return}if(!(ttc>0)){mSay('Indique le montant TTC du ticket.','bad');$('#mTot').focus();return}
  if(mBusy)return;mBusy=true;
- try{const n={id:newId(),marchand:m,d,ttc,tva:num($('#mTva').value)||null,cat:$('#mCat').value,at:Date.now()};await ndfCol().doc(n.id).set(n);
+ try{const n={id:newId(),marchand:m,d,ttc,tva:num($('#mTva').value)||null,cat:$('#mCat').value,at:Date.now()};await ndfCol().doc(n.id).set(n);gedRanger(ndfFichiers,{type:'ndf',fournisseur:m,date_doc:d,montant_ttc:ttc});ndfFichiers=null;
   draft=null;renderDraft();['#mNum','#mTot','#mTva'].forEach(s=>$(s).value='');$('#mFour').value='';$('#mType').value='facture';syncDocType();mSay(`Note de frais enregistrée : ${eur(ttc)} TTC chez ${m}. Elle apparaît dans le bilan du mois et l'export comptable.`,'ok')}
  catch(err){mSay(errMsg(err),'bad')}finally{mBusy=false}}
 
@@ -2062,7 +2149,7 @@ async function saveMods(v){mods=v;try{localStorage.setItem('brigade.mods',JSON.s
  if(db&&uid)try{await db.doc('data/users/'+uid+'/profil').set({mods:v,maj:Date.now()})}catch{}applyMods()}
 function applyMods(){
  let m=(mods||MODS.map(x=>x.k)).filter(k=>MODS.some(x=>x.k===k));if(!m.length)m=MODS.map(x=>x.k);
- $('#nav').innerHTML='<a href="#accueil">Accueil</a><a href="#factures">Factures</a><a href="#inventaire">Inventaire</a>';
+ $('#nav').innerHTML='<a href="#accueil">Accueil</a><a href="#factures">Factures</a><a href="#fiches"><span class="gd">Fiches techniques</span><span class="pt">Fiches</span></a><a href="#inventaire">Inventaire</a>';
  document.querySelectorAll('#v-accueil [data-mod]').forEach(e=>e.hidden=!e.dataset.mod.split(' ').some(k=>m.includes(k)));
  let q=0;document.querySelectorAll('.quick [data-mod]').forEach(e=>{if(!e.hidden&&q++>=3)e.hidden=true});
  $('#regList').innerHTML=chooserHTML(m);route();renderMoney();if(typeof renderHz==='function')renderHz();
@@ -2077,7 +2164,7 @@ function route(){const h0=location.hash.slice(1),h=h0==='marge'||h0==='stock'?'i
  VIEWS.forEach(x=>$('#v-'+x).classList.toggle('on',x===v));
  document.querySelectorAll('nav a').forEach(a=>{if(a.getAttribute('href')==='#'+g)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  $('#segFiches').hidden=g!=='fiches';$('#segSaison').hidden=g!=='saisons';
- document.querySelectorAll('.seg a').forEach(a=>{if(a.getAttribute('href')==='#'+v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+ document.querySelectorAll('.seg a').forEach(a=>{if(a.dataset.fcat){if(a.dataset.fcat===(v==='atelier'?catDe(F):fcat))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');return}if(a.getAttribute('href')==='#'+v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
 }
 addEventListener('hashchange',route);
 
@@ -2107,7 +2194,7 @@ setFiche(EX);renderSaisons();renderFiches();renderCommu();renderMerc();renderFac
   ndfCol().onSnapshot(s=>{ndfs=s.docs.map(d=>d.data()).filter(n=>n&&n.id).sort((a,b)=>(b.d||'').localeCompare(a.d||''));renderFacs();keepFocus($('#moBody'),renderMois)},()=>{ndfs=[]});
   cmdCol().onSnapshot(s=>{cmds=s.docs.map(d=>d.data()).filter(o=>o&&o.id).sort((a,b)=>b.at-a.at);keepFocus($('#cmView'),renderCmd)},()=>{cmds=[]});
   relCol().onSnapshot(s=>{rels={};s.docs.forEach(d=>{const v=d.data();if(v&&v.f)rels[v.f+'_'+v.mois]=v});keepFocus($('#moBody'),renderMois)},()=>{});
-  db.collection('data/users/'+uid).onSnapshot(s=>{clearTimeout(tm);fiches=s.docs.filter(d=>d.id!=='profil'&&d.id!=='compta').map(d=>d.data()).filter(f=>f&&f.id&&f.ingredients).sort((a,b)=>(b.maj||0)-(a.maj||0));renderFiches();renderHome();renderCarte()},()=>{clearTimeout(tm);fiches=fiches||[];renderFiches()})}
+  db.collection('data/users/'+uid).onSnapshot(s=>{clearTimeout(tm);fiches=s.docs.filter(d=>d.id!=='profil'&&d.id!=='compta').map(d=>d.data()).filter(f=>f&&f.id&&f.ingredients).sort((a,b)=>(b.maj||0)-(a.maj||0));renderFiches();renderHome();renderCarte();setTimeout(boissonsAuto,1500)},()=>{clearTimeout(tm);fiches=fiches||[];renderFiches()})}
  renderFiches();
  if(db){const tm=setTimeout(()=>{if(posts==null){const c=$('#cload');if(c)c.textContent='La communauté ne répond pas pour l\'instant.'}},10000);
   db.collection('communaute').onSnapshot(s=>{clearTimeout(tm);posts=s.docs.flatMap(d=>((d.data()||{}).plats||[]).filter(p=>p&&p.id).map(p=>({...clone(p),auteur:d.id,key:d.id+':'+p.id})));renderCommu()},()=>{clearTimeout(tm);posts=posts||[];renderCommu()});
@@ -2971,7 +3058,7 @@ function renderStock(){const el=$('#v-stock');if(!el)return;
     ${ecs.length?`<div><small>Écart compté / théorique</small><b class="${ecV<0?'up':'down'}">${ecV>0?'+':''}${eur(ecV)}</b></div>`:''}</div>
    ${!D.m?'<p class="note">Valide un premier inventaire (onglet Compter) : il sert de point de départ. Ensuite tout se calcule seul : chaque BL ou facture ajoute, chaque vente de la caisse retire les ingrédients de sa fiche technique, chaque perte déclarée retire.</p>':''}
    ${vDep&&!vDep.ok?'<p class="note">Ventes de la caisse non disponibles'+(vDep.err?' ('+esc(vDep.err)+')':'')+' : exécute <b>supabase/brigade_v3.sql</b> dans Supabase. En attendant, seules les entrées et les pertes comptent.</p>':''}
-   ${T.sansFiche.length?`<details><summary>${T.sansFiche.length} plat${T.sansFiche.length>1?'s':''} vendu${T.sansFiche.length>1?'s':''} sans fiche technique (pas déduits du stock)</summary><p class="hint">${esc(T.sansFiche.slice(0,40).map(v=>v.p+' ×'+q3(+v.q)).join(', '))}</p><p class="ex">Crée leur fiche dans Food cost › Créer une fiche, avec le même nom que dans la caisse.</p></details>`:''}
+   ${T.sansFiche.length?`<details><summary>${T.sansFiche.length} plat${T.sansFiche.length>1?'s':''} vendu${T.sansFiche.length>1?'s':''} sans fiche technique (pas déduits du stock)</summary><p class="hint">${esc(T.sansFiche.slice(0,40).map(v=>v.p+' ×'+q3(+v.q)).join(', '))}</p><p class="ex">Crée leur fiche dans Fiches techniques › Nouveau plat, avec le même nom que dans la caisse.</p></details>`:''}
    ${T.ingLibres.length?`<details><summary>${T.ingLibres.length} ingrédient${T.ingLibres.length>1?'s':''} des fiches sans article dans la mercuriale</summary><p class="hint">${esc(T.ingLibres.slice(0,40).map(i=>i.nom+' ('+[...i.plats].slice(0,3).join(', ')+')').join(' · '))}</p><p class="ex">Donne à l’ingrédient le même nom qu’à l’article, ou crée l’article dans la Mercuriale.</p></details>`:''}
    ${T.skip.length?`<details><summary>${T.skip.length} ligne${T.skip.length>1?'s':''} de BL ou facture non reliée${T.skip.length>1?'s':''}</summary><p class="hint">${esc([...new Set(T.skip.map(s=>s.p+' ('+s.u+')'))].slice(0,40).join(', '))}</p><p class="ex">Unité différente de l’article : ouvre l’article dans la Mercuriale et indique l’équivalence (ex. 1 carton = 6 pièces).</p></details>`:''}
    <div class="card" style="margin:14px 0"><b>Déclarer une perte ou un ajustement</b><p class="hint" style="margin:2px 0 8px">Casse, périmé, repas du personnel, offert hors caisse… Une quantité négative retire du stock.</p>
