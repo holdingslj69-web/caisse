@@ -164,7 +164,7 @@ function conseilsPresentation() {
     if (av.length > 1) c.push(`« ${echap(r.nom)} » : ${av.length} plats encadrés. Un seul encadré par rubrique attire vraiment l'œil.`);
     av.forEach(p => { const i = liste.indexOf(p); if (i > 1) c.push(`« ${echap(p.nom)} » est encadré mais en ${i + 1}e position : mets-le en haut de « ${echap(r.nom)} », là où le regard arrive en premier.`); });
   }
-  if (!encadres && nPlats >= 6) c.push('Aucun plat mis en avant : dans la fiche d\'un plat, coche « Mettre en avant » pour ton plat le plus rentable ou ta spécialité (1 par rubrique).');
+  if (!encadres && nPlats >= 6) c.push('Aucun plat mis en avant : touche l\'étoile ☆ à côté de ton plat le plus rentable ou ta spécialité (1 par rubrique).');
   if (mp.points) c.push('Les pointillés entre le plat et le prix mènent l\'œil vers le prix : mieux vaut les enlever (Assistant mise en page).');
   if (mp.euro) c.push('Le signe « € » après chaque prix rappelle la dépense : la mention du bas de carte suffit (Assistant mise en page).');
   return c;
@@ -194,6 +194,7 @@ function vueCarte() {
       : (plats.length ? '<p class="ok-carte">✓ Prix, allergènes et origines renseignés.</p>' : '')}
     ${(() => { const c = conseilsPresentation(); return c.length ? `<details class="carte conseils-pres"><summary><b>💡 ${c.length} conseil${c.length > 1 ? 's' : ''} de présentation</b> pour mieux vendre</summary>
       <ul>${c.map(x => `<li>${x}</li>`).join('')}</ul><p class="small muted">Ce ne sont pas des obligations : tu restes libre.</p></details>` : ''; })()}
+    ${plats.length ? '<p class="small muted aide-etoile">☆ Touche l\'étoile pour mettre un plat en avant : il est encadré sur la carte (un seul par rubrique).</p>' : ''}
     ${rubriques.map((r, i) => {
       const liste = plats.filter(p => p.rubrique_id === r.id);
       return `<section class="rubrique-g ${r.visible ? '' : 'masquee'}" data-rub="${r.id}">
@@ -208,9 +209,9 @@ function vueCarte() {
         <div class="liste-plats">
           ${liste.map(p => {
             const pb = parPlat.get(p.id) || [];
-            return `<button class="plat-g ${p.visible && !retireEnCaisse(p) ? '' : 'masque'}" data-plat="${p.id}">
+            return `<div class="ligne-g"><button class="plat-g ${p.visible && !retireEnCaisse(p) ? '' : 'masque'}" data-plat="${p.id}">
               <span class="nom">${echap(p.nom)}
-                ${p.en_avant ? '<span class="pastille avant" title="Mis en avant (encadré)">★</span>' : ''}${p.fait_maison ? '<span class="pastille fm" title="Fait maison">⌂</span>' : ''}${p.vegetarien ? '<span class="pastille veg" title="Végétarien">V</span>' : ''}
+                ${p.fait_maison ? '<span class="pastille fm" title="Fait maison">⌂</span>' : ''}${p.vegetarien ? '<span class="pastille veg" title="Végétarien">V</span>' : ''}
                 ${denominationVin(p.vin) && genreDe(p) === 'vins' ? `<small>${echap(denominationVin(p.vin))}${p.vin.domaine ? ' · ' + echap(p.vin.domaine) : ''}${p.vin.millesime ? ' · ' + echap(p.vin.millesime) : ''}</small>` : ''}
                 ${p.description ? `<small>${echap(p.description)}</small>` : ''}
                 <small class="etat">${[
@@ -219,7 +220,7 @@ function vueCarte() {
               <span class="prix">${(p.formats || []).length
                 ? [{ detail: p.detail, prix: prixDe(p) }, ...p.formats.map(f => ({ detail: f.detail, prix: prixFormat(f) }))].map(f => `<small>${echap(f.detail)}</small> ${echap(prixTexte(f.prix)) || '—'}`).join('<br>')
                 : (echap(prixTexte(prixDe(p))) || '—')}</span>
-            </button>`;
+            </button><button class="etoile ${p.en_avant ? 'oui' : ''}" data-a="avant" data-id="${p.id}" aria-pressed="${!!p.en_avant}" title="${p.en_avant ? 'Ne plus mettre en avant' : 'Mettre en avant'}" aria-label="Mettre en avant ${echap(p.nom)}">${p.en_avant ? '★' : '☆'}</button></div>`;
           }).join('') || '<p class="vide">Aucun plat dans cette rubrique.</p>'}
           <button class="btn ajout" data-a="plat-ajouter">＋ Ajouter dans « ${echap(r.nom)} »</button>
         </div>
@@ -250,6 +251,16 @@ $('#vue-carte').addEventListener('click', async e => {
       case 'rub-haut': case 'rub-bas': {
         const i = rubriques.indexOf(r), j = b.dataset.a === 'rub-haut' ? i - 1 : i + 1;
         await echanger('carte_rubriques', rubriques, i, j); return rendre();
+      }
+      case 'avant': {   // étoile : encadré sur la carte, un seul par rubrique
+        const p = plats.find(x => x.id === b.dataset.id), oui = !p.en_avant, autres = oui ? plats.filter(x => x.id !== p.id && x.rubrique_id === p.rubrique_id && x.en_avant) : [];
+        b.disabled = true;
+        try {
+          await ecrire(sb.from('carte_plats').update({ en_avant: oui }).eq('id', p.id)); p.en_avant = oui;
+          for (const x of autres) { await ecrire(sb.from('carte_plats').update({ en_avant: false }).eq('id', x.id)); x.en_avant = false; }
+        } finally { b.disabled = false; }
+        rendre();
+        return toast(oui ? `★ « ${p.nom} » est mis en avant${autres.length ? ' à la place de « ' + autres[0].nom + ' »' : ''}` : `« ${p.nom} » n'est plus mis en avant`);
       }
       case 'plat-ajouter': return editerPlat({ rubrique_id: rid });
     }

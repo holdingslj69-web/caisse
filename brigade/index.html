@@ -86,6 +86,9 @@ textarea{resize:vertical;min-height:120px}
 .ft-in{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;gap:4px 8px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px 6px 10px 12px;margin-bottom:8px}.ft-in .ft-n{border:0;background:transparent;padding:4px 0;font-weight:700;min-height:40px;text-overflow:ellipsis}.ft-c{font-size:18px;font-variant-numeric:tabular-nums}
 .ft-q{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.ft-q>input{width:96px;font-weight:700;font-size:18px}.ft-q select{width:92px}.ft-a{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:14px;margin-inline-start:auto;padding-inline-end:6px}.ft-a input{width:78px;min-height:40px;padding:6px 8px;font-size:16px}.ft-a.manque input{border:2px solid #c98a00}
 .ft-q .ft-a select{width:auto;max-width:100%;min-height:40px;padding:6px 8px;font-size:15px}.vt-a{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;color:var(--mute);font-size:14px}.vt-a input{width:92px}.vt-a select{width:auto}.vt-a.manque input{border:2px solid #c98a00}.aj-b{padding-bottom:20px}.aj-p{display:flex;gap:8px;align-items:center}.aj-p input{flex:1;min-width:0}.aj-p select{width:auto}.aj-t{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.env{background:#f2bf4a;color:#1f2a24;border-color:#f2bf4a}.tg.gris{background:var(--herb2);color:var(--mute)}.ft-carte{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px}.ft-carte[hidden]{display:none}.ft-carte span{flex:1 1 200px}.ft-carte .btn{min-height:48px}
+.env-l{list-style:none;padding:0;margin:0 0 14px}.env-l label{display:flex;gap:12px;align-items:center;min-height:52px;border-top:1px solid var(--line);cursor:pointer}.env-l span:nth-child(2){flex:1}.env-l input,.env-c input{width:24px;height:24px;min-height:0;flex:none;accent-color:#1f2a24}.env-c{display:flex;gap:10px;align-items:flex-start;margin:14px 0}.env-p{margin:14px 0 0;font-size:18px}
+.dire{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:90;width:max-content;max-width:min(92vw,520px);background:#1f2a24;color:#f5efe4;padding:14px 18px;border-radius:12px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.3)}.dire.mal{background:#8c2f22}
 .ft-gros{width:100%;min-height:54px;font-size:17px}.ft-sous{margin-top:10px;align-items:center}.ft-tot{margin-inline-start:auto}.ft-tot b{font-size:18px}.ft-vide{margin:0 0 12px}
 .ft-prix{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.ft-prix>div{background:var(--herb2);border-radius:12px;padding:14px;display:flex;flex-direction:column;align-items:flex-start;gap:4px}.ft-prix small,.ft-prix label{font-size:13px;color:var(--mute);font-weight:600}.ft-prix b{font:800 clamp(26px,5vw,34px)/1.1 Archivo,sans-serif;font-variant-numeric:tabular-nums}.ft-prix .btn{margin-top:auto;min-height:44px}
 .ft-prix #fCarte{width:100%;font:700 26px Archivo,sans-serif;min-height:56px;border:2px solid var(--ink);background:var(--paper)}
@@ -332,6 +335,7 @@ td input,td select{min-height:40px;padding:6px 8px}
      <div><label for="fCarte">Mon prix de vente TTC</label><input id="fCarte" type="number" min="0" step="any" inputmode="decimal" placeholder="à fixer"></div>
      <div class="ft-marge"><small id="rRatioL">Marge brute</small><b id="rRatio">–</b><span class="meta" id="rMarge"></span></div>
     </div>
+    <div class="ft-carte" id="ftCarte" hidden><span></span><button class="btn env" id="envCarte" type="button">Mettre sur la carte</button></div>
    </div>
    <details class="ft-vol" id="ftAll"><summary><b>Allergènes</b><span class="meta" id="ftAllN"></span></summary><div class="chips" id="allerg"></div></details>
    <details class="ft-vol" id="ftRec"><summary><b>Recette et dressage</b><span class="meta" id="ftRecN"></span></summary>
@@ -645,7 +649,13 @@ $('#allerg').innerHTML=ALL.map(([k,n])=>`<button class="chip" data-al="${k}" ari
 
 let carteL=[],prixS=[],BO=null;
 const ligneCarte=id=>carteL.find(l=>l.fiche===id);
-function setFiche(f){F=clone(f);F._prix=F.prixCarte??null;if(!F.ingredients||!F.ingredients.length)F.ingredients=[{nom:'',qte:0,unite:'g',prix:null}];fill()}
+/* Fiche reliée à la carte : prixCarte = prix vendu aujourd'hui, prixPrepare = nouveau prix, envoyé seulement sur demande (supabase/carte_v6.sql) */
+let carteOk=false;
+const prixDe=f=>f.prixPrepare??f.prixCarte??null;
+const vue=f=>f.prixPrepare!=null?{...f,prixCarte:f.prixPrepare}:f;
+function poser(f,v,orig){const l=ligneCarte(f.id);delete f.prixPrepare;if(!l&&(orig?.prixPrepare==null)){f.prixCarte=v;return f}
+ const c=(orig?orig.prixCarte:l&&l.prix)??null;f.prixCarte=c;if(v!=null&&v!==c)f.prixPrepare=v;return f}
+function setFiche(f){F=clone(vue(f));delete F.prixPrepare;if(!F.ingredients||!F.ingredients.length)F.ingredients=[{nom:'',qte:0,unite:'g',prix:null}];fill()}
 function fill(){
  $('#fNom').value=F.nom||'';$('#fAcc').value=F.accroche||'';$('#fPortions').value=F.portions||1;$('#fObj').value=Math.round(100-objDe(F));
  $('#fCarte').value=F.prixCarte??'';$('#fTva').value=F.tva?String(F.tva):'';$('#fMois').value=F.mois||curM;$('#fEtapes').value=(F.etapes||[]).join('\n');
@@ -656,7 +666,6 @@ function fill(){
  if(F.exemple)src.textContent='Exemple de fiche, chiffrée avec des prix indicatifs : remplace-la par ton plat.';
  else if(F.source){src.textContent='Inspiré de « '+F.source.nom+' » par '+(names[F.source.auteur]||'un chef de la brigade');}
  else src.textContent='';
- {const l=ligneCarte(F.id);if(l)src.textContent='Prix relié à ta carte (« '+l.nom+(l.contenance?', '+l.contenance:'')+' ») : si tu le changes ici, il change aussi sur la carte'+(l.article?' et dans la caisse':'')+'.'}
  const n=$('#prixNote');
  if(F.prixEstimes){n.hidden=false;n.textContent='Prix estimés par Brigade d\'après des tarifs grossistes courants : remplace-les par tes prix fournisseurs pour un calcul juste.'}
  else if(F.prixMasques){n.hidden=false;n.textContent='L\'auteur n\'a pas partagé ses prix d\'achat : ajoute les tiens pour chiffrer le plat.'}
@@ -678,7 +687,7 @@ function recalc(){
  $('#fTva').options[0].textContent='Auto : '+tvaAuto(F)+' %';
  const prix=num(F.prixCarte),pv=s.ok?arrPV(s.pv):null;$('#rPortion').textContent=eur(s.p);$('#rTotal').textContent=eur(s.t);
  $('#rPVL').textContent='Prix proposé TTC, pour '+pctM(s.obj)+' de marge';$('#rPV').textContent=pv?eur(pv):'–';$('#prendrePV').hidden=!pv||Math.abs(pv-prix)<.005;
- $('#chiffrer').hidden=!s.manque;$('#ftBasL').textContent=prix>0?'Marge brute à '+eur(prix):pv?'Prix proposé':'Marge brute';$('#ftBas').className=s.ratio!=null?clM(s.ratio,s.obj):'';$('#ftBas').textContent=s.ratio!=null?pctM(s.ratio):!(prix>0)&&pv?eur(pv):'–';ftResume();
+ $('#chiffrer').hidden=!s.manque;$('#ftBasL').textContent=prix>0?'Marge brute à '+eur(prix):pv?'Prix proposé':'Marge brute';$('#ftBas').className=s.ratio!=null?clM(s.ratio,s.obj):'';$('#ftBas').textContent=s.ratio!=null?pctM(s.ratio):!(prix>0)&&pv?eur(pv):'–';ftResume();etatFiche();
  const r=$('#rRatio');r.className='';$('#rRatioL').textContent=s.manque?pl(s.manque,'prix manquant : coût incomplet','prix manquants : coût incomplet'):'Marge brute (visée '+pctM(s.obj)+')';
  if(s.ratio!=null){r.textContent=pctM(s.ratio);r.classList.add(clM(s.ratio,s.obj));$('#rMarge').textContent=eur(prix/kTva(F)-s.p)+' HT par portion'}
  else{r.textContent='–';$('#rMarge').textContent=s.ok?'Écris ton prix de vente':''}
@@ -758,14 +767,14 @@ $('#mic').onclick=()=>{if(!dict)return;if(listening){dict.stop().catch(()=>{});r
 const say=(t,c)=>{const s=$('#saveStatus');s.className='status '+(c||'');s.textContent=t};
 const errMsg=e=>{const c=e&&e.code,m=String(e&&e.message||'');if(/^CARTE: /.test(m))return m.slice(7).replace(/^./,x=>x.toUpperCase());return c==='quota_exceeded'?'Espace plein : supprime d\'anciennes fiches.':c==='invalid_argument'?'Tu n\'as pas les droits d\'écriture sur cette app : demande l\'accès Contributeur.':c==='revoked'?'Accès retiré.':'Enregistrement impossible pour le moment, réessaie.'};
 function ready(){if(!db||!uid){say('Connecte-toi pour enregistrer et partager.','bad');return false}if(!(F.nom||'').trim()){say('Donne un nom au plat.','bad');$('#fNom').focus();return false}return true}
-async function savePrivate(){const f=clone(F);delete f.exemple;delete f._prix;delete f.aVoir;f.prixLu=F._prix;f.maj=Date.now();
- await db.collection('data/users/'+uid).doc(f.id).set(f);const change=ligneCarte(f.id)&&f.prixCarte!=null&&f.prixCarte!==F._prix;F.exemple=false;delete F.aVoir;F._prix=F.prixCarte??null;return change}
+async function savePrivate(){const o=(fiches||[]).find(x=>x.id===F.id),f=clone(F);delete f.exemple;delete f.aVoir;poser(f,F.prixCarte??null,o);f.maj=Date.now();fiches=[clone(f),...(fiches||[]).filter(x=>x.id!==f.id)];f.prixLu=o?o.prixCarte??null:null;
+ await db.collection('data/users/'+uid).doc(f.id).set(f);F.exemple=false;delete F.aVoir}
 $('#save').onclick=async()=>{if(!ready()||busy)return;busy=true;say('Enregistrement…');
- try{const ch=await savePrivate();fill();say(ch?'Fiche enregistrée. Le prix a changé aussi sur ta carte : pense à réimprimer la version papier.':'Fiche enregistrée : retrouve-la dans Fiches techniques.','ok')}catch(e){say(errMsg(e),'bad')}finally{busy=false}};
+ try{await savePrivate();fill();say('Fiche enregistrée.'+(etatF(F.id)==='prix'?' Ta carte n\'a pas changé.':''),'ok')}catch(e){say(errMsg(e),'bad')}finally{busy=false}};
 $('#share').onclick=async()=>{if(!ready()||busy)return;busy=true;say('Partage…');
  try{
   await savePrivate();
-  const p=clone(F);delete p.exemple;delete p.conseil;delete p._prix;delete p.auto;
+  const p=clone(F);delete p.exemple;delete p.conseil;delete p.auto;
   if(!$('#showPrix').checked){p.ingredients=p.ingredients.map(r=>({...r,prix:null}));p.prixMasques=true;delete p.prixEstimes}
   p.partage=Date.now();
   const ref=db.doc('communaute/'+uid),s=await ref.get();
@@ -790,9 +799,9 @@ $('#v-saisons').addEventListener('click',e=>{const b=e.target.closest('[data-go]
  $('#idea').value='Un plat autour de : '+b.dataset.go;F.mois=smonth;$('#fMois').value=smonth;renderSaisonChips();location.hash='atelier';route();$('#idea').focus()});
 
 /* ---------- Mes fiches ---------- */
-function fcRows(){
+function fcRows(prepare){
  const gs=(obs&&uid)?aggregate(obs.filter(x=>x.by===uid)):[];
- return(fiches||[]).map(f=>{const nf=clone(f);let ch=[];
+ return(fiches||[]).map(f0=>{const f=prepare?vue(f0):f0,nf=clone(f);let ch=[];
   (nf.ingredients||[]).forEach(r=>{if(!r.nom||!gs.length)return;const g=matchGroup(r.nom,unitBase(r.unite),gs);if(!g)return;const np=Math.round(g.latest.prix*100)/100;
    if(r.prix==null||Math.abs(np-r.prix)>0.005){ch.push({nom:r.nom,old:r.prix,np});r.prix=np}});
   return{f,nf,ch,a:stats(f),b:stats(nf)}});
@@ -813,8 +822,8 @@ function renderFiches_(){
  const el=$('#fichesList'),K=$('#fcKpis'),T=FTX[fcat];$('#fiTitre').textContent=T[0];$('#fiAide').textContent=T[1];$('#fiNeuf').hidden=!T[2];$('#fiNeuf').textContent=T[2];
  if(!db||!uid){K.innerHTML='';el.innerHTML='<div class="empty">Connecte-toi pour retrouver tes fiches ici.</div>';return}
  if(fiches==null){el.innerHTML='<div class="empty">Chargement de tes fiches…</div>';return}
- const tout=fcRows().filter(r=>catDe(r.f)===fcat),rows=tout.filter(r=>estRecette(r.f)),fc=foodCost(tout),over=tout.filter(r=>r.b.ratio!=null&&r.b.ratio>r.b.obj+.05),up=tout.filter(r=>r.b.p>r.a.p*1.005);
- K.className='ft-bilan';K.innerHTML=!tout.length?'':(fc!=null?`<span>Marge brute moyenne <b class="${clM(fc,100-MARGES[fcat])}">${pctM(fc)}</b> (visée ${MARGES[fcat]} %)</span>`:'')+(over.length?`<span class="tg warn">${pl(over.length,'prix trop bas','prix trop bas')}</span>`:'')+(up.length?`<span class="tg warn">${pl(up.length,'fiche touchée','fiches touchées')} par une hausse</span>`:'');
+ const tout=fcRows(true).filter(r=>catDe(r.f)===fcat),rows=tout.filter(r=>estRecette(r.f)),fc=foodCost(tout),over=tout.filter(r=>r.b.ratio!=null&&r.b.ratio>r.b.obj+.05),up=tout.filter(r=>r.b.p>r.a.p*1.005);
+ K.className='ft-bilan';K.innerHTML=!tout.length?'':(fc!=null?`<span>Marge brute moyenne <b class="${clM(fc,100-MARGES[fcat])}">${pctM(fc)}</b> (visée ${MARGES[fcat]} %)</span>`:'')+(over.length?`<span class="tg warn">${pl(over.length,'prix trop bas','prix trop bas')}</span>`:'')+(up.length?`<span class="tg warn">${pl(up.length,'fiche touchée','fiches touchées')} par une hausse</span>`:'')+(prets().length?`<button class="btn sm env" data-envtout>Envoyer ${pl(prets().length,'prix','prix')} sur la carte</button>`:'');
  rows.sort((x,y)=>((y.b.p/y.a.p)||1)-((x.b.p/x.a.p)||1)||(y.b.ratio??0)-(x.b.ratio??0));
  const liste=rows.length?'<div class="panel">'+rows.map(ligneFiche).join('')+'</div>':'';
  el.innerHTML=fcat==='cuisine'?(liste||'<div class="empty">Aucun plat pour l\'instant. Touche « ＋ Nouveau plat » : tu choisis les ingrédients dans ta mercuriale, Brigade calcule le coût, te propose un prix et montre ta marge.</div>')
@@ -823,10 +832,49 @@ function renderFiches_(){
 const propose=pv=>`<button class="lk pp" type="button" data-prends="${arrPV(pv)}" title="Prendre ce prix">${eur(arrPV(pv))}</button>`;
 function ligneFiche(r){const f=r.f,d=r.a.p?(r.b.p/r.a.p-1)*100:0,rc=r.b.ratio==null?'':clM(r.b.ratio,r.b.obj),pv=num(f.prixCarte);
  const hausse=r.ch.filter(c=>c.old!=null&&c.np>c.old).map(c=>c.nom);
- return`<div class="fc"><button class="fc-n" data-open="${esc(f.id)}"><b>${esc(f.nom||'Sans nom')}</b><span class="meta">${r.b.manque?'il manque '+pl(r.b.manque,'prix d\'achat','prix d\'achat'):r.b.ok?`coûte ${eur(r.b.p)}${Math.abs(d)>=.5?` <b class="${d>0?'bad':'ok'}">${fmtV(d)}</b>`:''}`:'ajoute tes ingrédients'}${ligneCarte(f.id)?' · 🔗 carte':''}</span>${aVerif(r).length?`<span class="tg warn">À vérifier : ${esc(aVerif(r).join(', '))}</span>`:''}${hausse.length?`<span class="meta">Hausse sur : ${esc(hausse.join(', '))}</span>`:''}</button>
+ return`<div class="fc"><button class="fc-n" data-open="${esc(f.id)}"><b>${esc(f.nom||'Sans nom')}</b><span class="meta">${r.b.manque?'il manque '+pl(r.b.manque,'prix d\'achat','prix d\'achat'):r.b.ok?`coûte ${eur(r.b.p)}${Math.abs(d)>=.5?` <b class="${d>0?'bad':'ok'}">${fmtV(d)}</b>`:''}`:'ajoute tes ingrédients'}</span>${puceCarte(f)}${aVerif(r).length?`<span class="tg warn">À vérifier : ${esc(aVerif(r).join(', '))}</span>`:''}${hausse.length?`<span class="meta">Hausse sur : ${esc(hausse.join(', '))}</span>`:''}</button>
   <div class="fc-pv" data-pf="${esc(f.id)}"><label><span class="k">Mon prix TTC</span><input type="number" step="any" min="0" inputmode="decimal" data-kf="${esc(f.id)}" data-kk="prix" value="${f.prixCarte??''}" placeholder="à fixer"></label>${r.b.ok&&arrPV(r.b.pv)!==pv?`<div><span class="meta">proposé</span> ${propose(r.b.pv)}</div>`:''}</div>
   <div class="fc-m"><span class="k">Marge brute</span>${r.b.ratio!=null?`<b class="mb ${rc}">${pctM(r.b.ratio)}</b>`:'<b class="mb">–</b>'}</div>
-  <div class="fc-o">${r.ch.length?`<button class="btn sm" data-upf="${esc(f.id)}">Mettre à jour</button>`:''}<button class="btn sm main" data-open="${esc(f.id)}">Ouvrir</button></div></div>`}
+  <div class="fc-o">${r.ch.length?`<button class="btn sm" data-upf="${esc(f.id)}">Mettre à jour</button>`:''}${btnCarte(f)}<button class="btn sm main" data-open="${esc(f.id)}">Ouvrir</button></div></div>`}
+/* Sur la carte ou pas : ok (même prix), prix (nouveau prix à envoyer), non (pas encore sur la carte), '' (carte indisponible) */
+const etatF=id=>{const l=ligneCarte(id),f=(fiches||[]).find(x=>x.id===id);return!carteOk?'':!l?'non':f&&f.prixPrepare!=null?'prix':'ok'};
+const puceCarte=f=>{const e=etatF(f.id),l=ligneCarte(f.id);return e==='ok'?'<span class="tg ok">🔗 sur la carte</span>':e==='prix'?`<span class="tg warn">${l.prix!=null?'carte : '+eur(num(l.prix))+' · ':''}nouveau prix pas envoyé</span>`:e==='non'?'<span class="tg gris">pas sur la carte</span>':''};
+const btnCarte=f=>{const e=etatF(f.id);return(e==='prix'||e==='non')&&num(prixDe(f))>0?`<button class="btn sm env" data-env="${esc(f.id)}">${e==='prix'?'Envoyer le prix':'Mettre sur la carte'}</button>`:''};
+const CAR=()=>Promise.resolve(window.claude.use('carte')).catch(()=>null);
+function dire(t,mal){document.querySelector('.dire')?.remove();const d=document.createElement('div');d.className='dire'+(mal?' mal':'');d.setAttribute('role','status');d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),mal?7000:4500)}
+async function envoyerPrix(ids){const C=await CAR();if(!C)return;const caisse=ids.some(i=>ligneCarte(i)?.article);
+ try{await C.envoyer(ids);fiches=(fiches||[]).map(f=>ids.includes(f.id)&&f.prixPrepare!=null?(({prixPrepare:p,...r})=>({...r,prixCarte:p}))(f):f);carteL=await C.etat()||carteL;renderFiches();etatFiche();
+  dire(pl(ids.length,'prix envoyé','prix envoyés')+' sur la carte'+(caisse?' et dans la caisse':'')+'. Pense à réimprimer la carte papier.')}catch(e){dire(errMsg(e),true)}}
+const prets=()=>(fiches||[]).filter(f=>catDe(f)===fcat&&etatF(f.id)==='prix');
+function envoyerTout(){const L=prets();if(!L.length)return;const o=document.createElement('div');o.className='bg-voile-fac';
+ o.innerHTML=`<div class="panel ch-ing aj-b" role="dialog" aria-modal="true" aria-label="Envoyer sur la carte"><div class="ch-h"><h2>Envoyer sur la carte</h2><button class="btn sm" data-x>Annuler</button></div><ul class="env-l">${L.map(f=>`<li><label><input type="checkbox" checked value="${esc(f.id)}"><span>${esc(f.nom)}</span><span>${f.prixCarte!=null?eur(num(f.prixCarte))+' → ':''}<b>${eur(num(f.prixPrepare))}</b></span></label></li>`).join('')}</ul><button class="btn main ft-gros" data-ok>Envoyer</button></div>`;document.body.append(o);
+ o.onkeydown=e=>{if(e.key==='Escape')o.remove()};o.querySelector('[data-ok]').focus();
+ o.onclick=e=>{if(e.target.closest('[data-x]'))o.remove();if(e.target.closest('[data-ok]')){const ids=[...o.querySelectorAll('input:checked')].map(i=>i.value);o.remove();if(ids.length)envoyerPrix(ids)}}}
+/* Nouvelle ligne de la carte, avec ce que la loi impose (allergènes, origine des viandes, dénomination du vin) */
+async function mettreSurCarte(id){const f=(fiches||[]).find(x=>x.id===id),C=await CAR();if(!f||!C)return;let I,K;try{[I,K]=await Promise.all([C.infos(),import('../carte/commun.js')])}catch(e){dire(errMsg(e),true);return}
+ const cat=catDe(f),g={cuisine:'cuisine',bar:'boissons',vin:'vins'}[cat],R=I.rubriques.filter(r=>r.genre===g),i0=(f.ingredients||[])[0]||{},seul=cat!=='cuisine'&&!estRecette(f),dose=seul&&liquide(i0.unite)?(base(num(i0.qte),i0.unite)*100).toLocaleString('fr-FR',{maximumFractionDigits:1})+' cl':'';
+ const soeur=seul?(fiches||[]).filter(x=>x.id!==id&&!estRecette(x)&&BO.cle(x.ingredients[0].nom)===BO.cle(i0.nom)).map(x=>ligneCarte(x.id)).find(Boolean):null;
+ const nom=seul?i0.nom:f.nom,al=(f.allergenes||[]).map(k=>ALLN[k]).filter(Boolean),viande=cat==='cuisine'&&!I.viandes&&K.sembleViande([f.nom,f.accroche,...(f.ingredients||[]).map(r=>r.nom)].join(' ')),pref=R.find(r=>norm(r.nom).startsWith(norm(f.cocktail?'Cocktail':f.rubrique||'Plat')));
+ const o=document.createElement('div');o.className='bg-voile-fac';
+ o.innerHTML=`<form class="panel ch-ing aj-b" role="dialog" aria-modal="true" aria-label="Mettre sur la carte"><div class="ch-h"><h2>Mettre sur la carte</h2><button class="btn sm" type="button" data-x>Annuler</button></div>
+ ${soeur?`<p>« ${esc(soeur.nom)} » est déjà sur la carte : j'ajoute cette contenance à la même ligne.</p>`:!R.length?`<p>Ta carte n'a pas encore de rubrique pour ${g==='vins'?'les vins':g==='boissons'?'les boissons':'les plats'}. Crée-la d'abord, puis reviens ici.</p><a class="btn main" href="../carte/">Ouvrir La Carte</a>`:`<label class="f" for="mcN">Nom sur la carte</label><input id="mcN" required maxlength="60" value="${esc(String(nom||'').slice(0,60))}">
+ <label class="f" for="mcR">Rubrique</label><select id="mcR">${R.map(r=>`<option value="${esc(r.id)}"${pref===r?' selected':''}>${esc(r.nom)}</option>`).join('')}</select>`}
+ ${soeur||R.length?`${cat==='cuisine'?'':`<label class="f" for="mcD">Contenance</label><input id="mcD" required maxlength="40" value="${esc(dose)}" placeholder="Ex. : 25 cl">`}
+ ${g==='vins'&&!soeur?`<label class="f" for="mcC">Catégorie du vin (obligatoire)</label><select id="mcC" required><option value="">Choisir</option>${Object.entries(K.CATEGORIES_VIN).map(([k,t])=>`<option value="${k}">${esc(t)}</option>`).join('')}</select><label class="f" for="mcA">Appellation (ou pays)</label><input id="mcA" maxlength="80" placeholder="Ex. : Brouilly">`:''}
+ ${viande?`<label class="f" for="mcO">Origine de la viande (obligatoire)</label><input id="mcO" required maxlength="80" placeholder="Ex. : bœuf né, élevé et abattu en France">`:''}
+ ${cat==='cuisine'?al.length?`<p class="hint">Allergènes affichés : ${esc(al.join(', '))}.</p>`:'<label class="check env-c"><input type="checkbox" id="mcS" required> Ce plat ne contient aucun des 14 allergènes. Sinon, annule et coche-les dans la fiche.</label>':''}
+ <p class="env-p">Prix : <b>${eur(num(prixDe(f)))}</b></p><p class="hint">${I.en_ligne?'Ta carte est en ligne : les clients le verront tout de suite.':'Ta carte n\'est pas encore en ligne : les clients ne le voient pas.'}</p><button class="btn main ft-gros">Mettre sur la carte</button>`:''}</form>`;document.body.append(o);
+ const v=q=>o.querySelector(q)?.value?.trim()||'',S=o.querySelector('#mcC'),A=o.querySelector('#mcA');if(S)S.onchange=()=>{A.disabled=['vdf','ue'].includes(S.value);A.required=!!S.value&&!A.disabled};
+ o.onkeydown=e=>{if(e.key==='Escape')o.remove()};o.onclick=e=>{if(e.target.closest('[data-x]'))o.remove()};
+ o.querySelector('form').onsubmit=async e=>{e.preventDefault();const b=o.querySelector('.ft-gros');b.disabled=true;
+  try{await C.ajouter(id,soeur?null:v('#mcR'),soeur?soeur.plat:null,{nom:v('#mcN'),detail:v('#mcD'),origine:v('#mcO'),vin_categorie:v('#mcC'),vin_appellation:A&&A.disabled?'':v('#mcA'),sans_allergene:!!o.querySelector('#mcS')?.checked});
+   o.remove();fiches=(fiches||[]).map(x=>x.id===id&&x.prixPrepare!=null?(({prixPrepare:p,...r})=>({...r,prixCarte:p}))(x):x);carteL=await C.etat()||carteL;renderFiches();etatFiche();dire('« '+f.nom+' » est sur ta carte.')}catch(err){b.disabled=false;dire(errMsg(err),true)}}}
+const envoyerFiche=id=>etatF(id)==='prix'?envoyerPrix([id]):mettreSurCarte(id);
+function etatFiche(){const z=$('#ftCarte'),o=(fiches||[]).find(f=>f.id===F.id),l=ligneCarte(F.id),v=F.prixCarte??null;z.hidden=!carteOk;if(!carteOk)return;const memes=l&&(v==null||v===(o?.prixCarte??l.prix??null));
+ z.querySelector('span').textContent=!l?'Pas encore sur ta carte. Prépare tranquillement, rien ne part tout seul.':memes?'Sur ta carte à ce prix.':'Sur ta carte : '+(l.prix!=null?eur(num(l.prix)):'sans prix')+'. Ton nouveau prix attend ici.';
+ const b=$('#envCarte');b.hidden=!!memes||!(num(v)>0);b.textContent=l?'Envoyer le prix sur la carte':'Mettre sur la carte'}
+$('#envCarte').onclick=async()=>{if(!ready()||busy)return;busy=true;try{await savePrivate();fill()}catch(e){say(errMsg(e),'bad');return}finally{busy=false}envoyerFiche(F.id)};
+$('#fcKpis').onclick=e=>{if(e.target.closest('[data-envtout]'))envoyerTout()};
 /* Bar et vin : la mercuriale, avec le prix de vente à écrire. Une fiche se crée au premier prix. */
 let vtQ='';
 function groupesVente(rows){const G=new Map(),nk=s=>BO.cle(s);
@@ -844,7 +892,7 @@ function tableVentes(rows){
  if(!BO)return'<div class="empty">Chargement de la mercuriale…</div>';const G=groupesVente(rows);if(!G.length&&!vtQ)return`<div class="empty">Rien pour l'instant. Touche « ${fcat==='vin'?'＋ Nouveau vin':'＋ Ajouter une boisson'} », ou scanne une facture : les produits arrivent ici avec leur prix d'achat.</div>`;
  return`<label class="sr" for="vtQ">Rechercher</label><input id="vtQ" type="search" placeholder="Rechercher ${fcat==='vin'?'un vin':'une boisson'}" value="${esc(vtQ)}" style="margin-bottom:10px"><div class="panel vt">${G.map(g=>{const a=g.s?achatTxt(g.s,fcat):'';
   return`<div class="vt-g" data-cle="${esc(BO.cle(g.nom))}"><div class="vt-t"><b>${esc(g.nom)}</b>${a?`<span class="meta">acheté ${esc(a)}${g.s.f?' · '+esc(fName(g.s.f)):g.s.fn?' · '+esc(g.s.fn):''}${g.s.d?' · facture du '+dfr(Date.parse(g.s.d)):''}</span>`:`<span class="vt-a${g.prix==null?' manque':''}" data-g="${esc(BO.cle(g.nom))}">acheté HT <input type="number" step="any" min="0" inputmode="decimal" data-kf="${esc('g|'+BO.cle(g.nom))}" data-kk="achat" value="${g.prix==null?'':liquide(g.u)?auCond(num(g.prix),g.cond):g.prix}" placeholder="prix ?" aria-label="Prix d'achat HT de ${esc(g.nom)}"> ${liquide(g.u)?'€ '+selCond(g.cond,'data-kk="cond"'):pu(g.u)}</span>`}<button class="lk" data-rayon="${esc(BO.cle(g.nom))}">Mettre dans ${fcat==='vin'?'Bar':'Vin'}</button></div>
-  ${g.L.map((l,i)=>{const k=l.f?l.f.id:'n|'+BO.cle(g.nom)+'|'+i,t=tvaVente(g,l);return`<div class="vt-l" data-k="${esc(k)}" data-nom="${esc(g.nom)}" data-u="${l.u}" data-a="${l.achat??''}" data-t="${t}" data-o="${objVente(l)}"><label><small>${fcat==='vin'&&l.u==='cl'?l.dose<=20?'Verre':l.dose>=70?'Bouteille':'Pichet':'Dose'}, ${l.u}</small><input type="number" step="any" min="0" inputmode="decimal" data-kf="${esc(k)}" data-kk="dose" value="${l.dose||''}"></label><label><small>Prix de vente TTC</small><input type="number" step="any" min="0" inputmode="decimal" data-kf="${esc(k)}" data-kk="prix" value="${l.prix??''}" placeholder="à fixer"></label><div class="vt-c">${calcul(l,l.achat,l.dose,l.prix,t,objVente(l))}</div>${l.f?`<span class="vt-b">${l.av.includes('dose')?'<span class="tg warn">dose à vérifier</span>':l.av.includes('produit')?'<span class="tg warn">quel vin ?</span>':ligneCarte(l.f.id)?'🔗':''}<button class="btn sm" data-open="${esc(l.f.id)}">Fiche</button></span>`:'<span class="vt-b"></span>'}</div>`}).join('')}<button class="lk" data-plusdose="${esc(g.nom)}">＋ Autre contenance</button></div>`}).join('')||'<p class="meta">Aucun résultat.</p>'}</div><p class="meta">TVA : 20 % pour l'alcool, 10 % sinon. Le coût ne compte pas les pertes (fût, bouteille ouverte). Le prix suit ta carte quand 🔗 est affiché.</p>`}
+  ${g.L.map((l,i)=>{const k=l.f?l.f.id:'n|'+BO.cle(g.nom)+'|'+i,t=tvaVente(g,l);return`<div class="vt-l" data-k="${esc(k)}" data-nom="${esc(g.nom)}" data-u="${l.u}" data-a="${l.achat??''}" data-t="${t}" data-o="${objVente(l)}"><label><small>${fcat==='vin'&&l.u==='cl'?l.dose<=20?'Verre':l.dose>=70?'Bouteille':'Pichet':'Dose'}, ${l.u}</small><input type="number" step="any" min="0" inputmode="decimal" data-kf="${esc(k)}" data-kk="dose" value="${l.dose||''}"></label><label><small>Prix de vente TTC</small><input type="number" step="any" min="0" inputmode="decimal" data-kf="${esc(k)}" data-kk="prix" value="${l.prix??''}" placeholder="à fixer"></label><div class="vt-c">${calcul(l,l.achat,l.dose,l.prix,t,objVente(l))}</div>${l.f?`<span class="vt-b">${l.av.includes('dose')?'<span class="tg warn">dose à vérifier</span>':l.av.includes('produit')?'<span class="tg warn">quel vin ?</span>':etatF(l.f.id)==='ok'?'<span title="Sur la carte à ce prix">🔗</span>':''}${btnCarte(l.f)}<button class="btn sm" data-open="${esc(l.f.id)}">Fiche</button></span>`:'<span class="vt-b"></span>'}</div>`}).join('')}<button class="lk" data-plusdose="${esc(g.nom)}">＋ Autre contenance</button></div>`}).join('')||'<p class="meta">Aucun résultat.</p>'}</div><p class="meta">TVA : 20 % pour l'alcool, 10 % sinon. Le coût ne compte pas les pertes (fût, bouteille ouverte). 🔗 : sur ta carte à ce prix. Un nouveau prix attend ici tant que tu ne l'envoies pas.</p>`}
 $('#fichesList').addEventListener('input',e=>{const t=e.target;if(t.id==='vtQ'){vtQ=t.value;renderFiches();return}const l=t.closest('.vt-l');if(!l)return;const v=k=>num(l.querySelector(`[data-kk=${k}]`).value);
  l.querySelector('.vt-c').innerHTML=calcul({u:l.dataset.u},l.dataset.a===''?null:+l.dataset.a,v('dose'),v('prix'),+l.dataset.t,+l.dataset.o)});
 $('#fichesList').addEventListener('click',e=>{const b=e.target.closest('[data-prends]'),z=b&&b.closest('.vt-l,.fc-pv');if(!z)return;const i=z.querySelector('[data-kk=prix]');i.value=b.dataset.prends;i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}))});
@@ -863,9 +911,9 @@ function ajoutBoisson(){const vin=fcat==='vin',o=document.createElement('div');o
    await ecrireFiche({id:newId(),nom:nom+(pc?'':' '+dose.toLocaleString('fr-FR')+' cl'),accroche:'',portions:1,prixCarte:null,tva:tvaVente({nom},{f:null}),mois:curM,cat:fcat,rubrique:'Boisson',ingredients:[{nom,qte:dose,unite:u,prix:pc?v:auLitre(v,c),...(pc?{}:{cond:c})}],etapes:[],allergenes:vin&&ALLN.sulfites?['sulfites']:[]},null)}
   setTimeout(()=>{const z=[...document.querySelectorAll('.vt-g')].find(x=>x.dataset.cle===k);if(z)z.scrollIntoView({block:'center',behavior:'smooth'})},60)}}
 $('#fichesList').addEventListener('change',e=>{const A=e.target.closest('.vt-a');if(A){const v=num(A.querySelector('[data-kk=achat]').value),C=A.querySelector('[data-kk=cond]');if(v>0)prixAchat(A.dataset.g,v,C?num(C.value):1);return}
- const c=e.target.closest('.fc-pv');if(c){const f=(fiches||[]).find(x=>x.id===c.dataset.pf),v=num(e.target.value);if(f&&v>0&&v!==f.prixCarte)ecrireFiche({...clone(f),prixCarte:v},f.prixCarte??null);return}
+ const c=e.target.closest('.fc-pv');if(c){const f=(fiches||[]).find(x=>x.id===c.dataset.pf),v=num(e.target.value);if(f&&v>0&&v!==prixDe(f))ecrireFiche(poser(clone(f),v,f),f.prixCarte??null);return}
  const l=e.target.closest('.vt-l');if(!l)return;const k=l.dataset.k,dose=num(l.querySelector('[data-kk=dose]').value),px=l.querySelector('[data-kk=prix]').value,prix=px===''?null:num(px),a=l.dataset.a===''?null:+l.dataset.a,f=(fiches||[]).find(x=>x.id===k);
- if(f){const i=clone(f.ingredients);i[0]={...i[0],qte:dose,...(a!=null?{prix:a}:{})};const ch={ingredients:i,...(prix!=null?{prixCarte:prix}:{})};if(e.target.dataset.kk==='dose')ch.aVoir=(f.aVoir||[]).filter(x=>x!=='dose');ecrireFiche({...clone(f),...ch},f.prixCarte??null);return}
+ if(f){const i=clone(f.ingredients);i[0]={...i[0],qte:dose,...(a!=null?{prix:a}:{})};const n={...clone(f),ingredients:i};if(e.target.dataset.kk==='dose')n.aVoir=(f.aVoir||[]).filter(x=>x!=='dose');ecrireFiche(prix!=null?poser(n,prix,f):n,f.prixCarte??null);return}
  if(!(prix>0)||!(dose>0)||l.dataset.fait)return;l.dataset.fait=1;const u=l.dataset.u;
  ecrireFiche({id:newId(),nom:l.dataset.nom+(u==='pièce'?'':' '+dose.toLocaleString('fr-FR')+' '+u),accroche:'',portions:1,prixCarte:prix,tva:+l.dataset.t,mois:curM,cat:fcat,rubrique:'Boisson',ingredients:[{nom:l.dataset.nom,qte:dose,unite:u,prix:a,...(fichesDe(BO.cle(l.dataset.nom))[0]?.ingredients[0].cond?{cond:fichesDe(BO.cle(l.dataset.nom))[0].ingredients[0].cond}:{})}],etapes:[],allergenes:fcat==='vin'&&ALLN.sulfites?['sulfites']:[]},null)});
 async function ecrireFiche(f,lu){f.maj=Date.now();fiches=[f,...(fiches||[]).filter(x=>x.id!==f.id)];
@@ -900,7 +948,7 @@ async function boissonsAuto(force){
  const C=await Promise.resolve(window.claude.use('carte')).catch(()=>null);if(C&&uid&&obs==null){setTimeout(boissonsAuto,1500);return}   /* attendre les prix d'achat */
  if(!C||boBusy||!uid||fiches==null||(!force&&Date.now()-boFin<120000))return;boBusy=true;
  try{
-  await chargerPrix(true);renderFiches();carteL=await C.etat()||[];
+  await chargerPrix(true);renderFiches();carteL=await C.etat()||[];carteOk=true;
   let n=0;for(const l of carteL){if(l.fiche||l.genre==='cuisine')continue;const f=BO.ficheBoisson(l,prixS,newId(),{fruits_a_coque:'fruits_coque'});f.allergenes=f.allergenes.filter(k=>ALLN[k]);f.maj=Date.now();
    if(await C.creer(l.plat,l.detail,f)){l.fiche=f.id;n++}}
   if(n){const s=await db.collection('data/users/'+uid).get();fiches=s.docs.filter(d=>d.id!=='profil'&&d.id!=='compta').map(d=>d.data()).filter(f=>f&&f.id&&f.ingredients).sort((a,b)=>(b.maj||0)-(a.maj||0))}
@@ -911,6 +959,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&location.
 $('#fichesList').onclick=async e=>{const ry=e.target.closest('[data-rayon]'),pd=e.target.closest('[data-plusdose]');
  if(ry){const k=ry.dataset.rayon,v=fcat==='vin'?'bar':'vin';catsB={...catsB,[k]:v};try{await db.doc('data/users/'+uid+'/reglages/boissons').set({rayons:catsB});for(const f of(fiches||[]).filter(f=>!estRecette(f)&&BO.cle(f.ingredients[0].nom)===k))await ecrireFiche({...clone(f),cat:v},f.prixCarte??null)}catch(err){alertIn('#fichesList',errMsg(err))}renderFiches();return}
  if(e.target.closest('[data-ajb]')){if(BO&&uid)ajoutBoisson();return}
+ {const v=e.target.closest('[data-env]');if(v){envoyerFiche(v.dataset.env);return}}
  if(pd){const s=prixS.find(x=>x.nom===pd.dataset.plusdose),m=s?null:fichesDe(BO.cle(pd.dataset.plusdose))[0]?.ingredients[0];setFiche({...vide('bar'),cocktail:undefined,cat:fcat,nom:pd.dataset.plusdose+' ',ingredients:[{nom:pd.dataset.plusdose,qte:0,unite:s?UI_[s.u]:m?m.unite:'cl',prix:s?s.prix:m?m.prix:null,...(m&&m.cond?{cond:m.cond}:{})}]});location.hash='atelier';route();say('Complète le nom, la dose et le prix de vente, puis enregistre.');return}
  const o=e.target.closest('[data-open]'),d=e.target.closest('[data-delf]'),u=e.target.closest('[data-upf]');
  if(u){const r=fcRows().find(x=>x.f.id===u.dataset.upf);if(r){setFiche(r.nf);location.hash='atelier';route();say('Prix mis à jour avec tes derniers achats : vérifie, ajuste ton prix carte si besoin, puis enregistre.','ok')}return}
@@ -1580,7 +1629,7 @@ const RUB=['Entrée','Plat','Dessert','Boisson','Autre'];
 const KCL={star:['Étoile','var(--saf)','Populaire et rentable : garde-le, mets-le en avant, protège sa qualité.'],cheval:['Cheval de labour','var(--ok)','Se vend bien mais rapporte peu : augmente un peu le prix ou baisse le coût matière (portion, produit).'],enigme:['Énigme','var(--mute)','Rentable mais peu vendu : mieux placé sur la carte, suggéré par la salle, renommé.'],poids:['Poids mort','var(--tom)','Peu vendu et peu rentable : retravaille-le ou retire-le de la carte.']};
 $('#kRub').innerHTML='<option value="">Toute la carte</option>'+RUB.map(r=>`<option>${r}</option>`).join('');
 function carteRows(){const rub=$('#kRub').value;
- return(fiches||[]).filter(f=>!rub||(f.rubrique||'Plat')===rub).map((f,i)=>{const s=stats(f),pc=num(f.prixCarte),ps=sim[f.id]!=null?sim[f.id]:pc,v=num(f.ventes);
+ return(fiches||[]).filter(f=>!rub||(f.rubrique||'Plat')===rub).map((f,i)=>{const s=stats(vue(f)),pc=num(prixDe(f)),ps=sim[f.id]!=null?sim[f.id]:pc,v=num(f.ventes);
   return{i:i+1,f,s,pc,ps,v,m:pc>0&&s.ok?pc/kTva(f)-s.p:null,ms:ps>0&&s.ok?ps/kTva(f)-s.p:null}})}
 function classify(rows){const el=rows.filter(r=>r.ms!=null&&r.v>0);if(!el.length)return{el,pop:0,avg:0};
  const tv=el.reduce((a,r)=>a+r.v,0),pop=0.7*tv/el.length,avg=el.reduce((a,r)=>a+r.ms*r.v,0)/tv;
@@ -1621,13 +1670,13 @@ function drawCarte(c){const svg=$('#kChart');if(kRO){kRO.disconnect();kRO=null}
   c.el.forEach(r=>{const cx=x(r.v),cy=y(r.ms);g+=`<circle cx="${cx}" cy="${cy}" r="13" fill="${KCL[r.cls][1]}" stroke="var(--paper)" stroke-width="2"/><text x="${cx}" y="${cy+4}" text-anchor="middle" font-size="12" font-weight="700" fill="${r.cls==='enigme'||r.cls==='poids'?'#fff':'#16201a'}">${r.i}</text>`});
   svg.innerHTML=g};
  if(typeof ResizeObserver==='function'){kRO=new ResizeObserver(draw);kRO.observe(svg)}else draw()}
-function saveFicheField(id,ch){kq=kq.then(async()=>{const f=(fiches||[]).find(x=>x.id===id);if(!f)return;const n={...clone(f),...ch,prixLu:f.prixCarte??null};
+function saveFicheField(id,ch){kq=kq.then(async()=>{const f=(fiches||[]).find(x=>x.id===id);if(!f)return;const n={...clone(f),...ch,prixLu:f.prixCarte??null};if('prixCarte' in ch)poser(n,ch.prixCarte,f);
  try{await db.collection('data/users/'+uid).doc(id).set(n)}catch(err){$('#kSt').className='status bad';$('#kSt').textContent=errMsg(err)}});return kq}
 $('#kTable').addEventListener('change',e=>{const t=e.target,id=t.dataset.kf,k=t.dataset.kk;if(!id||!k)return;
  if(k==='sim'){if(t.value==='')delete sim[id];else sim[id]=num(t.value);renderCarte();return}
  saveFicheField(id,{[k]:k==='rubrique'?t.value:(t.value===''?(k==='prixCarte'?null:0):num(t.value))})});
 $('#kRub').onchange=renderCarte;
-$('#kApply').onclick=async()=>{const ids=Object.keys(sim);for(const id of ids)await saveFicheField(id,{prixCarte:sim[id]});sim={};$('#kSt').className='status ok';$('#kSt').textContent=pl(ids.length,'prix appliqué','prix appliqués')+' à tes fiches et à ta carte.';renderCarte()};
+$('#kApply').onclick=async()=>{const ids=Object.keys(sim);for(const id of ids)await saveFicheField(id,{prixCarte:sim[id]});sim={};$('#kSt').className='status ok';$('#kSt').textContent=pl(ids.length,'prix préparé','prix préparés')+' : envoie-les sur la carte depuis Fiches techniques.';renderCarte()};
 
 /* ---------- Abonnement ---------- */
 let abo=null,aboAll=null;
