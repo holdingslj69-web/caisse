@@ -8,7 +8,8 @@ import { gedClasser, gedDeLaFacture, gedUrl } from '../js/ged.js';
 // Documents (GED) : chaque facture importée dans Brigade est rangée avec son fichier d'origine (classée par fournisseur, date, numéro).
 // Silencieux en cas d'échec (Documents pas encore installé) : Brigade marche sans.
 window.brigadeGED = {
-  classer: (fichier, meta) => gedClasser(fichier, { source: 'brigade', ...meta }).catch(e => { console.warn('Documents :', e.message); return null; }),
+  classer: (fichier, meta) => gedClasser(fichier, { source: 'brigade', ...meta }).catch(e => { console.warn('Documents :', e.message);
+    avis(`Le fichier n'a pas été rangé dans Documents : ${echap(/ged_moi/.test(e.message) ? 'l\'appli Documents n\'est pas installée' : e.message)}. Ajoute-le depuis Documents › ＋ Ajouter.`, 'bad'); return null; }),
   async ouvrir(factureId, fenetre) {
     try {
       const d = await gedDeLaFacture(factureId);

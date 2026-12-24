@@ -43,7 +43,9 @@ export async function gedClasser(fichier, meta = {}) {
     date_doc: meta.date_doc || null, numero: (meta.numero || '').slice(0, 80), montant_ht: meta.montant_ht ?? null, montant_ttc: meta.montant_ttc ?? null,
     mots: (meta.mots || '').slice(0, 4000), format: (meta.format || formatDe(fichier)).slice(0, 30), source: meta.source || 'import', brigade_facture_id: meta.brigade_facture_id || null,
   };
-  const r = await sb.from('ged_documents').insert(ligne).select().single();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(meta.echeance || '')) ligne.echeance = meta.echeance;
+  let r = await sb.from('ged_documents').insert(ligne).select().single();
+  if (r.error && 'echeance' in ligne && /echeance/.test(r.error.message)) { delete ligne.echeance; r = await sb.from('ged_documents').insert(ligne).select().single(); }   // ged_v2 pas encore lancé
   if (r.error) { await sb.storage.from('ged').remove([chemin]).catch(() => {}); throw new Error(r.error.message); }
   return r.data;
 }

@@ -35,3 +35,7 @@ body > header nav a[aria-current=page] { background: #f5efe4; color: #1f2a24; }
   background: #1f2a24; color: #f5efe4; border-radius: 12px; padding: 12px 16px; box-shadow: 0 14px 36px rgba(31, 42, 36, .3); font-size: 15px; cursor: pointer; }
 .bg-avis.bad { background: #b3402e; color: #fff; }
 .bg-avis small { opacity: .85; }
+/* Les liens du pied de page sont aussi un <nav> : ils ne doivent pas prendre la place du menu (sur téléphone, ils le recouvraient) */
+.pied-bistrot nav { position: static; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; overflow: visible !important; }
+.pied-bistrot nav a { flex: none; color: inherit; font-size: .8rem; font-weight: 400; padding: 6px 2px; opacity: 1; border-radius: 0; text-decoration: underline; }
+@media (max-width: 700px) { .pied-bistrot { padding-bottom: 70px; } }
