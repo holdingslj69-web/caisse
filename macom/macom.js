@@ -1,4 +1,5 @@
 // Ma Com' — la communication du Bistrot : publier (photo, vidéo, légende), planifier, répondre aux avis, trouver des idées.
+// Retouche des photos : studio.js (écran) et photo.js (calcul), dans l'appareil.
 // Même compte et même base que la caisse, Brigade et Schedule (supabase/macom_v1.sql). Ne dépend pas de la caisse.
 // L'IA (légendes, réponses aux avis, idées) passe par le Worker Cloudflare gratuit de Brigade (CONFIG.iaUrl).
 import { CONFIG } from '../js/config.js';
@@ -151,9 +152,10 @@ function allerA(v) {
   window.scrollTo(0, 0);
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-vue], [data-vue-lien], [data-action="publier"]');
+  const b = e.target.closest('[data-vue], [data-vue-lien], [data-action="publier"], [data-action="studio"]');
   if (!b || b.closest('.modale')) return;
   if (b.dataset.action === 'publier') return editeur();
+  if (b.dataset.action === 'studio') { const i = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' }); i.addEventListener('change', () => { if (i.files[0]) studioLibre(i.files[0]); }); return i.click(); }
   allerA(b.dataset.vue || b.dataset.vueLien);
 });
 
@@ -263,6 +265,29 @@ function retoucher(ctx, w, h) {
   }
   ctx.putImageData(d, 0, 0);
 }
+// Retouche professionnelle automatique ; si l'appareil est trop ancien, la retouche simple ci-dessus prend le relais
+const chargerStudio = () => import('./studio.js');
+async function retouchePro(fichier, cadre, etat = null, masque = null) {
+  try { const S = await chargerStudio(); const blob = await S.developper(fichier, etat ? { ...etat, cadre } : S.etatNeuf(cadre), masque); return { blob, url: URL.createObjectURL(blob) }; }
+  catch (e) { console.warn('studio', e); return preparerPhoto(fichier, cadre, true); }
+}
+async function studio(fichier, options) {
+  try { const S = await chargerStudio(); return await S.ouvrirStudio(fichier, { signature: R.nom_commerce || '', ...options }); }
+  catch { toast('Le studio n\'a pas pu s\'ouvrir : vérifie la connexion.', true); return null; }
+}
+function telecharger(blob) { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `photo-bistrot-${new Date().toISOString().slice(0, 10)}.jpg` }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+const FINS_STUDIO = [['publier', 'Publier'], ['garder', 'Photothèque'], ['telecharger', 'Télécharger']];
+// Studio photo ouvert depuis l'accueil ou la photothèque : une photo de l'appareil, ou une photo déjà déposée (l'originale est toujours gardée)
+async function studioLibre(fichier, x = null) {
+  const r = await studio(fichier, { actions: FINS_STUDIO }); if (!r) return;
+  if (r.action === 'telecharger') return telecharger(r.blob);
+  if (r.action === 'publier') return editeur(null, x, { fichier, type: 'image', lib: x || undefined, etat: r.etat, masque: r.masque, blob: r.blob, url: URL.createObjectURL(r.blob) });
+  if (!x) return deposer([new File([r.blob], 'studio.jpg', { type: 'image/jpeg' })]);
+  const chemin = `${moi.etablissement}/phototheque/${crypto.randomUUID()}.jpg`, up = await sb.storage.from(BUCKET).upload(chemin, r.blob, { contentType: 'image/jpeg', upsert: false });
+  const ins = up.error ? up : await sb.from('macom_medias').insert({ chemin, type: 'image', note: `${x.note || ''} (studio)`.trim().slice(0, 300), personnes: x.personnes, personnes_accord: x.personnes_accord, cession_droits: true, owner_id: moi.etablissement, depose_par: moi.uid });
+  if (ins.error) { if (!up.error) await sb.storage.from(BUCKET).remove([chemin]); telecharger(r.blob); return toast('Pas enregistrée dans la photothèque : je te la télécharge pour ne pas la perdre.', true); }
+  await toutCharger(); allerA('photos'); toast('Nouvelle photo dans la photothèque ✓ L\'originale est gardée.');
+}
 const enBase64 = blob => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = ko; r.readAsDataURL(blob); });
 
 // ====================================================================== IA (Worker Cloudflare gratuit de Brigade)
@@ -296,7 +321,7 @@ const REGLES = `Règles obligatoires (droit français) :
 - Pas de faux avis, pas de superlatifs trompeurs (« le meilleur de Lyon »).`;
 
 // ====================================================================== Éditeur de publication
-function editeur(p = null, depuis = null) {
+function editeur(p = null, depuis = null, pret = null) {
   const nouveau = !p;
   p = p ? { ...p } : { titre: '', texte: '', reseaux: ['instagram'], format: 'post', statut: 'idee', prevue_le: prochainCreneau(), personnes_accord: false };
   let media = null;            // nouveau fichier choisi : { fichier, type, blob, url }
@@ -343,7 +368,8 @@ function editeur(p = null, depuis = null) {
         : `<img class="apercu-media" src="${media.url}" alt="Aperçu">
            <div class="reglages-photo">${Object.entries({ portrait: 'Portrait 4:5', carre: 'Carré', story: 'Story 9:16', original: 'Original' })
              .map(([k, v]) => `<button type="button" class="puce ${cadre === k ? 'actif' : ''}" data-cadre="${k}">${v}</button>`).join('')}
-             <button type="button" class="puce ${retouche ? 'actif' : ''}" data-retouche>✦ Retouche auto</button></div>`;
+             ${media.etat ? '' : `<button type="button" class="puce ${retouche ? 'actif' : ''}" data-retouche>✦ Retouche auto</button>`}</div>
+           <button type="button" class="btn studio-b" data-studio>✨ ${media.etat ? 'Reprendre dans le studio photo' : 'Ouvrir le studio photo'}</button>`;
       zm.insertAdjacentHTML('beforeend', `<button type="button" class="lien" data-changer>Changer de photo ou de vidéo</button>${medias.length ? ' · <button type="button" class="lien" data-phototheque>Photothèque</button>' : ''}`);
     } else if (p.media_chemin) {
       const u = await urlMedia(p.media_chemin);
@@ -361,6 +387,10 @@ function editeur(p = null, depuis = null) {
     if (e.target.closest('[data-changer]')) {
       const i = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*,video/*' });
       i.addEventListener('change', () => choisir(i.files[0])); i.click(); return;
+    }
+    if (e.target.closest('[data-studio]')) {
+      const r = await studio(media.fichier, { etat: media.etat ? { ...media.etat, cadre } : null, masque: media.masque, cadre, actions: [['ok', 'Utiliser cette photo']] });
+      if (r) { Object.assign(media, { blob: r.blob, url: URL.createObjectURL(r.blob), etat: r.etat, masque: r.masque }); cadre = r.etat.cadre; afficherMedia(); } return;
     }
     const c = e.target.closest('[data-cadre]');
     if (c) { cadre = c.dataset.cadre; await refaire(); return; }
@@ -397,11 +427,15 @@ function editeur(p = null, depuis = null) {
     await refaire();
   }
   async function refaire() {
-    try { Object.assign(media, await preparerPhoto(media.fichier, cadre, retouche)); }
+    try { m.el.querySelector('.apercu-media')?.classList.add('patiente'); Object.assign(media, retouche || media.etat ? await retouchePro(media.fichier, cadre, media.etat, media.masque) : await preparerPhoto(media.fichier, cadre, false)); if (media.etat) media.etat.cadre = cadre; }
     catch { m.el.querySelector('#err-editeur').textContent = 'Photo illisible : essaie en JPEG (sur iPhone : Réglages › Appareil photo › Formats › « Le plus compatible »).'; media = null; }
     afficherMedia();
   }
-  if (depuis) prendreDeLaPhototheque(depuis); else afficherMedia();
+  if (pret) {   // photo déjà faite au studio
+    media = pret; cadre = pret.etat.cadre; if (cadre === 'story') choisirFormat('story');
+    if (depuis?.personnes) { f.personnes.checked = true; m.el.querySelector('#case-accord').hidden = false; f.personnes_accord.checked = !!depuis.personnes_accord; }
+    afficherMedia();
+  } else if (depuis) prendreDeLaPhototheque(depuis); else afficherMedia();
 
   // --- Réseaux et format
   m.el.querySelector('#choix-reseaux').addEventListener('click', e => {
@@ -453,8 +487,8 @@ Réponds uniquement avec le texte de la légende, sans guillemets ni explication
     if (statut !== 'idee' && !f.prevue_le.value) return err.textContent = 'Choisis une date de publication.', null;
     if (statut !== 'idee' && !media && !p.media_chemin && p.format !== 'post') return err.textContent = 'Une story ou un reel a besoin d\'une photo ou d\'une vidéo.', null;
     if (f.personnes.checked && !f.personnes_accord.checked) return err.textContent = 'Sans l\'accord des personnes reconnaissables, on ne publie pas (droit à l\'image).', null;
-    const alcool = parleAlcool(texte + ' ' + f.titre.value);
-    if (alcool && texte && !texte.includes(MENTION_EVIN)) texte = (texte + '\n\n' + MENTION_EVIN).slice(0, 2200);
+    const surPhoto = media?.etat?.texte; const alcool = parleAlcool(texte + ' ' + f.titre.value + (surPhoto && surPhoto.modele !== 'aucun' ? ` ${surPhoto.l1} ${surPhoto.l2}` : ''));
+    if (alcool && !texte.includes(MENTION_EVIN)) texte = (texte ? texte.slice(0, 2200 - MENTION_EVIN.length - 2) + '\n\n' : '') + MENTION_EVIN;
     const ligne = {
       titre: f.titre.value.trim(), texte, reseaux: p.reseaux, format: p.format, statut,
       prevue_le: f.prevue_le.value ? new Date(f.prevue_le.value).toISOString() : null,
@@ -896,8 +930,14 @@ async function ficheMedia(x) {
       <button class="btn danger" id="fm-suppr">Supprimer</button>
       ${gerant ? `<button class="btn" id="fm-favori">${x.favori ? '★ Retirer des favoris' : '☆ Favori'}</button>
       <a class="btn" href="${u}" download>Télécharger</a>
+      ${x.type === 'video' ? '' : '<button class="btn studio-b" id="fm-studio">✨ Retoucher au studio</button>'}
       <button class="btn primary" id="fm-publier">Publier avec ${x.type === 'video' ? 'cette vidéo' : 'cette photo'}</button>` : ''}
     </div>`);
+  m.el.querySelector('#fm-studio')?.addEventListener('click', async () => {
+    const b = await fetch(u).then(r => r.ok ? r.blob() : null).catch(() => null);
+    if (!b) return m.el.querySelector('#fm-err').textContent = 'Photo illisible, réessaie.';
+    m.fermer(); studioLibre(new File([b], 'photo.jpg', { type: b.type || 'image/jpeg' }), x);
+  });
   m.el.querySelector('#fm-publier')?.addEventListener('click', () => { m.fermer(); editeur(null, x); });
   m.el.querySelector('#fm-favori')?.addEventListener('click', async () => {
     const { error } = await sb.from('macom_medias').update({ favori: !x.favori }).eq('id', x.id);

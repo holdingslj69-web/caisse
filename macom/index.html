@@ -53,6 +53,7 @@
         <div class="rythme carte" id="rythme"></div>
         <div class="tuiles">
           <button class="tuile principale" data-action="publier"><i>＋</i><b>Publier une photo ou une vidéo</b><span>Retouche, légende, réseaux</span></button>
+          <button class="tuile" data-action="studio"><i>✨</i><b>Studio photo</b><span>Une photo digne d'un magazine</span></button>
           <button class="tuile" data-vue-lien="photos"><i>▣</i><b>Photothèque</b><span id="tuile-photos">Shootings et photos de l'équipe</span></button>
           <button class="tuile" data-vue-lien="planning"><i>▦</i><b>Planning com</b><span>Ce qui part cette semaine</span></button>
           <button class="tuile" data-vue-lien="avis"><i>★</i><b>Avis clients</b><span id="tuile-avis">Répondre aux avis</span></button>
@@ -88,7 +89,8 @@
       <!-- ---------- Photothèque (gestion) ---------- -->
       <div class="vue" id="vue-photos" hidden>
         <div class="titre-ligne"><h2>Photothèque</h2>
-          <label class="btn primary" style="cursor:pointer">＋ Déposer<input type="file" accept="image/*,video/*" multiple hidden data-depot></label></div>
+          <span class="actions-titre"><button class="btn" data-action="studio">✨ Studio photo</button>
+          <label class="btn primary" style="cursor:pointer">＋ Déposer<input type="file" accept="image/*,video/*" multiple hidden data-depot></label></span></div>
         <p class="muted small">Dépose ici un shooting complet ou les photos de l'équipe, puis pioche dedans au moment de publier.</p>
         <div class="puces" id="filtres-photos">
           <button class="puce actif" data-filtre="toutes">Toutes</button>
