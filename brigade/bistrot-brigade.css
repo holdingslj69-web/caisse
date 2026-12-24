@@ -44,8 +44,7 @@ body > header nav a[aria-current=page] { background: #f5efe4; color: #1f2a24; }
 #mPhotoBtn:hover, .qa.main:hover, .pk:not(.inv):hover { background: #ebb233; border-color: #ebb233; }
 .qa.main span, .qa.main b { color: inherit; }
 /* Fiches techniques : Cuisine, Bar, Vin */
-#nav .pt { display: none; } @media (max-width: 700px) { #nav .gd { display: none; } #nav .pt { display: inline; } #v-atelier .fiche { order: -1; } }
-#v-atelier .res { grid-template-columns: repeat(2, minmax(0, 1fr)); } #v-atelier .res b { font-size: clamp(24px, 3vw, 34px); } #v-atelier .res div:nth-child(n+3) { border-top: 1px solid var(--line); } #v-atelier .res div:nth-child(3) { border-inline-start: 0; }
+#nav .pt { display: none; } @media (max-width: 700px) { #nav .gd { display: none; } #nav .pt { display: inline; } }
 .vt-g { padding: 14px 0; border-top: 1px solid var(--line); } .vt-g:first-child { border-top: 0; padding-top: 0; } .vt-t { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin-bottom: 6px; } .vt-t .lk { margin-left: auto; font-size: 13px; }
 .vt-l { display: grid; grid-template-columns: 90px 130px minmax(0, 1fr) auto; gap: 12px; align-items: end; padding: 6px 0; } .vt-l small { display: block; font-size: 12px; color: var(--mute); font-weight: 600; } .vt-l input { width: 100%; }
 .vt-c { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; min-height: 44px; align-items: center; font-variant-numeric: tabular-nums; } .vt-c b { white-space: nowrap; } .vt-c > .meta { grid-column: 1 / -1; } .vt-b { display: flex; gap: 8px; align-items: center; min-width: 74px; justify-content: flex-end; }

@@ -59,7 +59,7 @@ export function ficheBoisson(l, S, id, cles = {}) {
     else ing.push(ligne(l.nom, dose ? dose.cl : 25, 'cl', s));
     if (s?.u !== 'pièce' && !dose?.sur) aVoir.push('dose');
   }
-  return { id, nom: String(l.article || (l.nb > 1 || l.contenance ? cl : l.nom)).slice(0, 80), accroche: l.description || '', portions: 1, objectif: 25, cat: l.genre === 'vins' ? 'vin' : 'bar', ...(aVoir.includes('recette') ? { cocktail: true } : {}), prixCarte: l.prix ?? null, tva: alcool(l) ? 20 : 10, mois: new Date().getMonth() + 1,
+  return { id, nom: String(l.article || (l.nb > 1 || l.contenance ? cl : l.nom)).slice(0, 80), accroche: l.description || '', portions: 1, cat: l.genre === 'vins' ? 'vin' : 'bar', ...(aVoir.includes('recette') ? { cocktail: true } : {}), prixCarte: l.prix ?? null, tva: alcool(l) ? 20 : 10, mois: new Date().getMonth() + 1,
     rubrique: 'Boisson', ingredients: ing, etapes: [], allergenes: [...new Set([...(l.allergenes || []), ...(l.genre === 'vins' ? ['sulfites'] : [])].map(k => cles[k] || k))], auto: true, aVoir };
 }
 // Bar ou vin ? Ce qui est rangé dans la Cave, ou acheté au litre sans ressembler à une boisson de bar. Se corrige d'un geste dans l'appli.
