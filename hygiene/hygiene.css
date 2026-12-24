@@ -91,10 +91,6 @@ body.hyg { font-size: 16px; }
 .hyg .titre-registre { font-size: 1.15rem; }
 
 /* Impression : étiquette DLC et registre (zone #print de commun.css) */
-.etiquette-dlc { width: 62mm; border: 2px solid #000; border-radius: 6px; padding: 3mm; font: 11pt/1.3 system-ui, sans-serif; color: #000; }
-.etiquette-dlc .p { display: block; font-size: 15pt; margin-bottom: 1mm; }
-.etiquette-dlc .dlc { font-weight: 700; font-size: 12pt; margin: 2mm 0; border-top: 1px solid #000; border-bottom: 1px solid #000; padding: 1mm 0; }
-.etiquette-dlc .s { font-size: 8pt; }
 .registre-papier { font: 9pt/1.3 system-ui, sans-serif; color: #000; }
 .registre-papier h2, .registre-papier h3 { font-family: Georgia, serif; font-weight: 400; margin: 4mm 0 2mm; }
 .registre-papier table { width: 100%; border-collapse: collapse; }
@@ -128,3 +124,14 @@ body.hyg { font-size: 16px; }
 .hyg .deux-un { display: grid; grid-template-columns: 2fr 1fr auto; gap: .6rem; align-items: end; margin-top: .6rem; }
 .hyg form .action-temp { color: var(--f-ko); font-weight: 600; }
 @media (max-width: 600px) { .hyg .deux-un, .hyg .ligne-refroid { grid-template-columns: 1fr; } }
+
+/* Étiquettes de date limite */
+.et-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: 1rem 1.4rem; align-items: start; }
+.et-cote { position: sticky; top: 4.5rem; display: grid; gap: .7rem; } .et-cote .btn.grand { width: 100%; margin: 0; }
+.et-cadre { background: var(--f-papier); border-radius: 12px; padding: .8rem; } .et-vue { display: block; width: 100%; height: auto; border-radius: 4px; box-shadow: 0 2px 8px rgba(31, 42, 36, .22); }
+.et-nb { display: flex; align-items: center; gap: .6rem; font-weight: 600; } .et-nb span { flex: 1; } .et-nb .btn { min-width: 48px; min-height: 44px; font-size: 1.2rem; margin: 0; } .et-nb output { min-width: 1.6rem; text-align: center; font-size: 1.2rem; font-weight: 700; }
+.et-form .puces { margin: .3rem 0 .7rem; } .et-form .puce { min-height: 44px; } .et-form .puce small { display: block; font-size: .7rem; font-weight: 400; opacity: .8; } .et-l { font-weight: 600; margin: .6rem 0 .2rem; } .et-refaire { align-items: center; }
+.et-form summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; text-decoration: underline; text-underline-offset: 3px; } .et-attention { background: var(--f-or-fond); border-left: 4px solid var(--f-or); border-radius: 8px; padding: .6rem .8rem; font-size: .9rem; font-weight: 600; }
+.et-deux { display: flex; gap: .4rem; flex-wrap: wrap; justify-content: flex-end; } .modale label.check small { display: block; font-weight: 400; color: var(--f-gris); }
+.et-form [hidden], .modale [hidden] { display: none !important; }
+@media (max-width: 760px) { .et-form { grid-template-columns: minmax(0, 1fr); } .et-cote { position: static; } .et-refaire { flex-wrap: nowrap; overflow-x: auto; } .et-refaire > * { flex: none; } }

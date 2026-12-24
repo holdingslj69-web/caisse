@@ -256,7 +256,7 @@ function versEpos(doc, { largeur = 48, tiroir = false, couper = true } = {}) {
     + `<epos-print xmlns="http://www.epson-pos.com/schemas/2011/03/epos-print">${corps}</epos-print></s:Body></s:Envelope>`;
 }
 
-async function envoyerEpson(adresse, xmlDoc, https) {
+export async function envoyerEpson(adresse, xmlDoc, https) {
   const proto = https === false ? 'http' : 'https';
   const ctrl = new AbortController();
   const minuteur = setTimeout(() => ctrl.abort(), 10000);
