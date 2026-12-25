@@ -7,9 +7,10 @@
   "modules": [
     { "code": "schedule", "nom": "Schedule", "phrase": "Planning, pointeuse et relevés d'heures", "prix": 24.99 },
     { "code": "hygiene", "nom": "Hygiène", "phrase": "Relevés, nettoyage, livraisons et étiquettes", "prix": 15 },
-    { "code": "brigade", "nom": "Brigade", "phrase": "Factures, fiches techniques, marges, avec Documents compris", "prix": 15 },
+    { "code": "brigade", "nom": "Achats & Marges", "phrase": "Factures, fiches techniques et marges, avec Documents", "prix": 15 },
     { "code": "documents", "nom": "Documents", "phrase": "Factures rangées et échéances à payer", "prix": null },
     { "code": "carte", "nom": "La Carte", "phrase": "Carte du restaurant et QR code", "prix": 15 },
-    { "code": "macom", "nom": "Ma Com'", "phrase": "Photos, publications et avis", "prix": 15 }
+    { "code": "macom", "nom": "Ma Com'", "phrase": "Photos, publications et avis", "prix": 15 },
+    { "code": "iaplus", "nom": "Option Plus d'IA", "phrase": "400 aides de l'IA de plus chaque mois (400 déjà comprises)", "prix": 9.99 }
   ]
 }

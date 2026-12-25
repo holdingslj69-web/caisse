@@ -24,6 +24,8 @@ for f in os.listdir(S):
     if f not in ('supabase', 'tests', 'README.md', 'CLAUDE.md') and not f.startswith('.'): copie(f'{S}/{f}', f'{D}/schedule/{f}')
 copie(f'{ICI}/accueil.html', f'{D}/index.html'); copie(f'{ICI}/suite', f'{D}/suite'); copie(f'{ICI}/_headers', f'{D}/_headers')
 
+os.rename(f'{D}/caisse/brigade', f'{D}/caisse/achats')      # « Brigade » reste au Bistrot : trop proche de l'appli Brigad
+
 ecrire = lambda p, t: open(p, 'w', encoding='utf-8').write(t)
 lire = lambda p: open(p, encoding='utf-8').read()
 j = lambda x: json.dumps(x, ensure_ascii=False)
@@ -46,15 +48,16 @@ ecrire(f'{D}/schedule/js/config.js', t)
 # Textes propres au Bistrot. Chaque ligne doit encore exister : sinon on s'arrête, pour ne rien laisser passer sans le voir.
 N = c['nom']
 TEXTES = {
-  'brigade/index.html': [('Reprises toutes seules de la caisse du Bistrot. Un ancien fichier (L\'Addition, ticket Z) s\'importe encore ici.', 'Fichier ou photo du ticket Z de ta caisse (L\'Addition, Zelty, Lightspeed, SumUp…).'),
+  'achats/index.html': [('Reprises toutes seules de la caisse du Bistrot. Un ancien fichier (L\'Addition, ticket Z) s\'importe encore ici.', 'Fichier ou photo du ticket Z de ta caisse (L\'Addition, Zelty, Lightspeed, SumUp…).'),
     ('Même compte que la caisse et Schedule (gérant ou responsable).', 'Un seul compte pour tous tes modules (gérant ou responsable).'), ('<a class="gear" href="../index.html" title="Espace gérant de la caisse">Caisse ›</a>', ''), ('<a class="btn" href="../index.html">Espace gérant de la caisse</a>', '<a class="btn" href="/">Accueil</a>')],
-  'brigade/connexion.js': [("(Espace gérant › Accès de l\\'équipe)", "(Réglages › Accès de l\\'équipe)")],
+  'achats/connexion.js': [("(Espace gérant › Accès de l\\'équipe)", "(Réglages › Accès de l\\'équipe)")],
   'macom/index.html': [('ou une vidéo au Bistrot ?', 'ou une vidéo au restaurant ?'), ('#lyon #lyon6 #bistrot', '#restaurant #faitmaison')],
   'macom/macom.js': [("réservée à l\\'équipe du Bistrot.", "réservée à l\\'équipe du restaurant."), ("sur les réseaux du Bistrot", "sur les réseaux du restaurant"), ("'Le Bistrot a le droit", "'Le restaurant a le droit"), ("photo-bistrot-", "photo-"),
     ("R.ville || 'Lyon'", "R.ville || 'France'"), ('« le meilleur de Lyon »', '« le meilleur de la ville »'), ("[new Date(an, 11, 8), 'Fête des Lumières à Lyon (autour du 8 décembre)'],", '')],
   'carte/carte.js': [("R.adresse || 'Lyon'", "R.adresse || 'France'"), ('« le meilleur de Lyon »', '« le meilleur de la ville »')],
   'carte/commun.js': [('titres élégants : le style du Bistrot.', 'titres élégants.')],
   'hygiene/registre-pdf.js': [("depuis l'appli Hygiène du Bistrot.", f"depuis l'appli Hygiène ({N}).")],
+  'hygiene/pms.js': [("{ ddpp: '04 72 61 37 00', ddpp_mail: 'ddpp@rhone.gouv.fr', ars: '0 800 32 42 62' };   // Rhône et Auvergne-Rhône-Alpes, vérifiés le 24/12/2026", "{ ddpp: '', ddpp_mail: '', ars: '' };")],
   'aide/index.html': [('Toutes les applis du Bistrot', 'Tous mes modules')],
   'aide/aide.js': [('(Espace gérant › Accès de l\\\'équipe)', '(Réglages › Accès de l\\\'équipe)')],
 }
@@ -70,13 +73,24 @@ for d, _, fs in os.walk(D):
         p = os.path.join(d, f); x = lire(p); y = x.replace("|| 'Le Bistrot'", "|| 'le restaurant'").replace(' · Le Bistrot', f' · {N}').replace("'Le Bistrot · ", f"'{N} · ").replace('>Le Bistrot<', '><').replace('Même compte que la caisse et Schedule', 'Même compte que Schedule').replace('Même compte que la caisse', 'Même compte que Schedule').replace('{{NOM}}', N)
         if y != x: ecrire(p, y)
 # Branches qui ne servent qu'au Bistrot (jamais affichées ici) : réécrites quand même, pour que son nom ne parte pas chez les clients
-for f in ['caisse/js/applis.js', 'schedule/js/applis.js', 'caisse/aide/aide.js', 'caisse/brigade/connexion.js', 'caisse/js/signalement.js', 'caisse/macom/studio.js', 'schedule/js/registre.js', 'caisse/brigade/index.html']:
+for f in ['caisse/js/applis.js', 'schedule/js/applis.js', 'caisse/aide/aide.js', 'caisse/achats/connexion.js', 'caisse/js/signalement.js', 'caisse/macom/studio.js', 'schedule/js/registre.js', 'caisse/achats/index.html']:
     x = lire(f'{D}/{f}')
     x = re.sub(r"\n  \{ id: 'fideles'[^\n]*", '', x).replace("/bistrot|petits potins|supabase", "/bistro[t]|petits poti[n]s|supabase")
     for a, b in [(', Les Fidèles du Bistrot', ''), ("[/fideles/, 'Les Fidèles du Bistrot']", "[/fideles/, 'Les Fidèles']"), (", 'Les Fidèles du Bistrot'", ''), ('des applis du restaurant Les Petits Potins (« Le Bistrot », Lyon)', 'des applis du restaurant'),
                  ('Les Petits Potins', 'Chez nous'), ('10 rue de Sèze, 69006 Lyon', '12 rue de la Paix, 75002 Paris'), ('SAS Le Bistrot', 'SAS Mon Restaurant'), ('Caisse du Bistrot', 'Caisse'), ('du Bistrot', 'du restaurant'), ('Le Bistrot', N), ('href="../index.html"', 'href="/"')]:
         x = x.replace(a, b)
     ecrire(f'{D}/{f}', x)
+# « Brigade » devient « Achats & Marges » partout où le client le lit ; quand l'appli parle d'elle-même, « Ton appli »
+VERBES = r"(?=(?:est là|en tire|imagine|calcule|te |repère|s'appuie|s\\'appuie|compare|prépare|connaîtra|reconnaît|classe|le compare))"
+for d, _, fs in os.walk(D):
+    for f in fs:
+        if not re.search(r'\.(html|js|webmanifest)$', f) or '/vendor' in d: continue
+        p = os.path.join(d, f); x = lire(p)
+        y = re.sub(r'\bBrigade ' + VERBES, 'Ton appli ', x).replace('par Brigade d', 'par ton appli d').replace('Achats (Brigade et Documents)', 'Achats (factures, marges et documents)')
+        y = re.sub(r'\bBrigade\b', 'Achats & Marges', y).replace('../brigade/', '../achats/').replace(r'\/caisse\/brigade/', r'\/caisse\/achats/')
+        y = re.sub(r'([:,] )Ton appli', r'\1ton appli', y).replace(' à claude.ai', '')
+        y = y.replace('>B</button><h1>Achats', '>A</button><h1>Achats')
+        if y != x: ecrire(p, y)
 p = f'{D}/schedule/js/gerant.js'; x = lire(p)      # un client peut avoir Hygiène sans Schedule : pas d'alarme sur son équipe
 for a, b in [("le planning et l\\'équipe ne peuvent plus être modifiés", "le planning ne peut plus être modifié")]:
     if a not in x: sys.exit('Texte introuvable dans schedule/js/gerant.js')
@@ -89,7 +103,7 @@ for f in ['caisse/css/caisse.css', 'caisse/css/gestion.css', 'caisse/css/cuisine
 ecrire(f'{D}/caisse/sw.js', "// Version vendue : réseau d'abord, dernière version gardée en secours\nconst C = 'suite-%s';\nself.addEventListener('install', () => self.skipWaiting());\nself.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('suite-') && n !== C).map(n => caches.delete(n)))).then(() => self.clients.claim())));\nself.addEventListener('fetch', e => { if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;\n  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => { if (r.ok) { const x = r.clone(); caches.open(C).then(c => c.put(e.request, x)); } return r; }).catch(() => caches.match(e.request, { ignoreSearch: true }))); });\n" % version)
 
 # ------------------------------------------------------------------ Contrôle : rien du Bistrot, tous les fichiers appelés existent
-INTERDIT = re.compile(r"petits potins|rue de s[èe]ze|fideles-du-seze|holding|yannis|vacherie|hgxpvmviywaudtrhosdl|aypsqrhj|le-bistrot\.pages|du Bistrot|au Bistrot|Le Bistrot", re.I)
+INTERDIT = re.compile(r"(?-i:\bBrigade\b)|caisse/brigade|ddpp du rh[oô]ne|ddpp@rhone|claude\.ai|petits potins|rue de s[èe]ze|fideles-du-seze|holding|yannis|vacherie|hgxpvmviywaudtrhosdl|aypsqrhj|le-bistrot\.pages|du Bistrot|au Bistrot|Le Bistrot", re.I)
 fautes = []
 for d, _, fs in os.walk(D):
     for f in fs:

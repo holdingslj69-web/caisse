@@ -2305,7 +2305,7 @@ setFiche(EX);renderSaisons();renderFiches();renderCommu();renderMerc();renderFac
   dict.onFinal(({text})=>{const t=$('#idea');t.value=(t.value.trim()?t.value.trim()+' ':'')+text;$('#partial').textContent=''});
   dict.onPartial(({text})=>$('#partial').textContent=text);
   dict.onState(({state})=>{listening=state==='listening';const b=$('#mic');b.setAttribute('aria-pressed',listening);b.querySelector('span').textContent=listening?'Arrêter':'Dicter'})}
- if(db&&uid){const tm=setTimeout(()=>{if(fiches==null){fiches=[];renderFiches();alertIn('#fichesList','Tes fiches ne répondent pas pour l\'instant.')}},10000);
+ if(db&&uid){db.doc('data/users/'+uid+'/reglages/marges').get().then(s=>{if(!s.exists)return;const d=s.data();for(const k in MARGES)if(+d[k]>=30&&+d[k]<=95)MARGES[k]=+d[k];if(fiches)renderFiches()}).catch(()=>{});const tm=setTimeout(()=>{if(fiches==null){fiches=[];renderFiches();alertIn('#fichesList','Tes fiches ne répondent pas pour l\'instant.')}},10000);
   db.doc('abonnements/'+uid).onSnapshot(s=>{abo=s.exists?s.data():null;renderAbo()},()=>{});
   if(isOwner)db.collection('abonnements').onSnapshot(s=>{aboAll=s.docs.filter(d=>d.exists);renderAbo()},()=>{});
   if(!mods){try{const s=await db.doc('data/users/'+uid+'/profil').get();if(s.exists&&Array.isArray(s.data().mods)){mods=migrateMods(s.data().mods);try{localStorage.setItem('brigade.mods',JSON.stringify(mods))}catch{}applyMods()}}catch{}}

@@ -122,7 +122,21 @@ grant execute on function public.suite_identite(jsonb) to authenticated;
 create table if not exists public.suite_ia (owner_id uuid not null references auth.users(id) on delete cascade, mois date not null, nombre int not null default 0, primary key (owner_id, mois));
 alter table public.suite_ia enable row level security;
 revoke all on public.suite_ia from anon, authenticated;
-create or replace function public.suite_ia_limite() returns int language sql immutable as $$ select 400 $$;
+-- 400 comprises par restaurant ; 400 de plus avec l'option « Plus d'IA » payée (module « iaplus », jamais pendant l'essai)
+create or replace function public.suite_ia_limite(p_owner uuid) returns int
+language sql stable security definer set search_path = public as $$
+  select 400 + case when exists (select 1 from suite_abonnements a where a.owner_id = p_owner and a.module = 'iaplus' and a.actif_jusqu + public.abonnement_jours_grace() >= current_date) then 400 else 0 end;
+$$;
+create or replace function public.suite_ia_etat() returns json
+language plpgsql stable security definer set search_path = public as $$
+declare o uuid := public.mon_etablissement();
+begin
+  if o is null or not public.est_admin() then raise exception 'Réservé au gérant et aux administrateurs.'; end if;
+  return json_build_object('nombre', coalesce((select nombre from suite_ia where owner_id = o and mois = date_trunc('month', now() at time zone 'Europe/Paris')::date), 0),
+    'limite', case when public.suite_client(o) then public.suite_ia_limite(o) end);
+end $$;
+revoke all on function public.suite_ia_limite(uuid), public.suite_ia_etat() from public, anon;
+grant execute on function public.suite_ia_etat() to authenticated;
 create or replace function public.suite_ia_compter() returns json
 language plpgsql security definer set search_path = public as $$
 declare o uuid := public.mon_etablissement(); m date := date_trunc('month', now() at time zone 'Europe/Paris')::date; n int;
@@ -130,9 +144,9 @@ begin
   perform public.brigade_moi();       -- droits de la personne (refuse un salarié sans accès)
   if not public.suite_client(o) then return json_build_object('ok', true); end if;
   if not public.suite_ouvert(o, array['brigade', 'documents', 'carte', 'macom', 'hygiene']) then raise exception 'ABONNEMENT: Aucun module avec IA dans ton abonnement.'; end if;
-  insert into suite_ia as x (owner_id, mois, nombre) values (o, m, 1) on conflict (owner_id, mois) do update set nombre = x.nombre + 1 where x.nombre < public.suite_ia_limite() returning nombre into n;
-  if n is null then raise exception 'IA_LIMITE: Tu as utilisé les % lectures du mois. Elles reviennent le 1er ; d''ici là, la saisie à la main marche toujours.', public.suite_ia_limite(); end if;
-  return json_build_object('ok', true, 'nombre', n, 'limite', public.suite_ia_limite());
+  insert into suite_ia as x (owner_id, mois, nombre) values (o, m, 1) on conflict (owner_id, mois) do update set nombre = x.nombre + 1 where x.nombre < public.suite_ia_limite(o) returning nombre into n;
+  if n is null then raise exception 'IA_LIMITE: Tu as utilisé les % aides de l''IA du mois. Elles reviennent le 1er. D''ici là, la saisie à la main marche toujours ; le gérant peut aussi ajouter « Plus d''IA » (Réglages › Mes modules).', public.suite_ia_limite(o); end if;
+  return json_build_object('ok', true, 'nombre', n, 'limite', public.suite_ia_limite(o));
 end $$;
 revoke all on function public.suite_ia_compter() from public, anon;
 grant execute on function public.suite_ia_compter() to authenticated;

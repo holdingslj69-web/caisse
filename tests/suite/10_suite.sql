@@ -64,6 +64,10 @@ reset role; insert into suite_ia values (:B, date_trunc('month', now() at time z
 set role authenticated; select pg_temp.moi(:B);
 select pg_temp.verifier((public.suite_ia_compter()->>'nombre')::int = 400, 'IA : chaque lecture est comptée');
 select pg_temp.refuse('select public.suite_ia_compter()', 'IA_LIMITE:%', 'IA : arrêt à la limite du mois');
+reset role; select public.suite_paiement('e3', 'x', :B, array['iaplus'], 's3', current_date + 30);
+set role authenticated; select pg_temp.moi(:B);
+select pg_temp.verifier((public.suite_ia_compter()->>'nombre')::int = 401 and (public.suite_ia_etat()->>'limite')::int = 800, 'IA : « Plus d''IA » payé, 400 de plus');
+select pg_temp.moi(:A); select pg_temp.verifier((public.suite_ia_etat()->>'limite')::int = 400, 'IA : l''option de B ne profite pas à A');
 
 -- ------------------------------------------------------------------ Module arrêté : on lit et on exporte, on n'ajoute plus
 reset role; update suite_abonnements set actif_jusqu = current_date - 8 where owner_id = :A;

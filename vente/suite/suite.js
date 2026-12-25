@@ -6,7 +6,7 @@ import { brancherMenuApplis } from '/caisse/js/applis.js';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const vue = $('#vue'), jour = d => new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 const euros = n => `${Number(n).toLocaleString('fr-FR', { minimumFractionDigits: Number.isInteger(Number(n)) ? 0 : 2 })} € HT par mois`;
-const APPLIS = [['hygiene', 'Hygiène', 'hygiene'], ['brigade', 'Brigade', 'brigade'], ['documents', 'Documents', 'documents'], ['carte', 'La Carte', 'carte'], ['macom', 'Ma Com\'', 'macom'], ['aide_ia', 'Assistant', null]];
+const APPLIS = [['hygiene', 'Hygiène', 'hygiene'], ['brigade', 'Achats & Marges', 'brigade'], ['documents', 'Documents', 'documents'], ['carte', 'La Carte', 'carte'], ['macom', 'Ma Com\'', 'macom'], ['aide_ia', 'Assistant', null]];
 const NIVEAUX = { admin: 'Administrateur', manager: 'Manager', employe: 'Salarié' };
 brancherMenuApplis('#logo-applis', 'modules');
 
@@ -27,7 +27,18 @@ function blocRestaurant(i) {
       ${champ('telephone', 'Téléphone', i.telephone, 20, 'inputmode="tel"')}${champ('siret', 'SIRET (14 chiffres)', i.siret, 18, 'inputmode="numeric"')}</div>
     <p class="erreur" role="alert"></p><button class="btn primary">Enregistrer</button></form>`;
 }
+// « Plus d'IA » : une option, à part des modules
+function blocIA(m, a, ia) {
+  if (!ia?.limite) return '';
+  const p = Math.min(100, Math.round(100 * ia.nombre / ia.limite)), opt = m.find(x => x.code === 'iaplus'), paye = opt?.jusqu;
+  return `<section class="bloc" id="ia"><h2>Aides de l'IA</h2><p><b>${ia.nombre}</b> sur ${ia.limite} ce mois-ci. Le compteur repart à zéro le 1er.</p><div class="jauge" role="img" aria-label="${p} % utilisés"><i style="width:${p}%"></i></div>
+    <p class="small muted">Lire une facture ou un bon, écrire une légende, répondre à un avis : chaque aide compte pour une.</p>
+    ${paye ? `<p class="small">Plus d'IA : payé jusqu'au ${esc(jour(paye))}${opt.arret ? ', puis arrêt' : ''}.</p>` : ''}
+    ${a.statut !== 'interne' && a.titulaire && opt?.en_vente && (!paye || opt.arret) ? `<button class="btn" data-payer="iaplus">400 aides de plus · ${esc(euros(opt.prix_ht))}</button>` : ''}
+    ${a.titulaire && paye && !opt.arret ? '<button class="btn ghost" data-arret="iaplus">Arrêter l\'option</button>' : ''}</section>`;
+}
 function blocModules(liste, a) {
+  liste = liste.filter(m => m.code !== 'iaplus');
   const client = a.statut !== 'interne', titulaire = a.titulaire;
   return `<section class="bloc" id="modules"><h2>Mes modules</h2>${a.statut === 'essai' && a.jours_restants > 0 ? `<p>Essai gratuit : encore ${a.jours_restants} jour${a.jours_restants > 1 ? 's' : ''}.</p>` : ''}
     ${liste.map(m => { const paye = m.jusqu || (m.code === 'schedule' && a.statut === 'actif' ? a.fin : null);
@@ -35,6 +46,7 @@ function blocModules(liste, a) {
         <span class="small ${m.ouvert ? 'ouvert' : 'muted'}">${m.ouvert ? (paye ? `Payé jusqu'au ${esc(jour(paye))}${m.arret ? ', puis arrêt' : ''}` : client ? 'Ouvert pendant l\'essai' : 'Ouvert') : 'Fermé'}</span>
         ${client && titulaire && m.en_vente && (!paye || m.arret) ? `<button class="btn" data-payer="${esc(m.code)}">S'abonner · ${esc(euros(m.prix_ht))}</button>` : ''}
         ${client && titulaire && m.code !== 'schedule' && paye && !m.arret ? `<button class="btn ghost" data-arret="${esc(m.code)}">Arrêter</button>` : ''}
+        ${client && m.ouvert && m.code === 'brigade' ? '<a class="btn ghost" href="/suite/demarrage.html?refaire=1&module=brigade&retour=/">Mes marges visées</a>' : ''}
         ${m.code !== 'schedule' && (m.ouvert || paye) ? `<button class="btn ghost" data-export="${esc(m.code)}">Exporter</button>` : ''}</div>`; }).join('') || '<p class="muted">Aucun module.</p>'}
     <p class="small muted">Prix hors taxes. Un module arrêté reste lisible et exportable, sans ajout. Résiliation, équipe et export de Schedule : <a href="/schedule/?vue=reglages">Schedule › Réglages</a>.</p></section>`;
 }
@@ -49,12 +61,12 @@ function blocAcces(d, ouverts) {
 async function demarrer() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) { location.replace('/schedule/'); return; }
-  let i, m, a, d;
-  try { [i, m, a, d] = await Promise.all([rpc('suite_identite'), rpc('mes_modules'), rpc('mon_abonnement'), rpc('acces_liste')]); }
+  let i, m, a, d, ia;
+  try { [i, m, a, d, ia] = await Promise.all([rpc('suite_identite'), rpc('mes_modules'), rpc('mon_abonnement'), rpc('acces_liste'), rpc('suite_ia_etat').catch(() => null)]); }
   catch (e) { vue.innerHTML = `<section class="bloc"><h2>Réglages</h2><p>${esc(e.message)}</p><a class="btn" href="/">Accueil</a></section>`; return; }
   a.titulaire = !d.moi;      // le gérant titulaire du compte n'a pas de fiche salarié
   $('#etab').textContent = i.enseigne || a.nom || '';
-  vue.innerHTML = blocRestaurant(i) + blocModules(m, a) + blocAcces(d, new Set(m.filter(x => x.ouvert).map(x => x.code)));
+  vue.innerHTML = blocRestaurant(i) + blocModules(m, a) + blocIA(m, a, ia) + blocAcces(d, new Set(m.filter(x => x.ouvert).map(x => x.code)));
   const retour = new URLSearchParams(location.search).get('paiement');
   if (retour) { toast(retour === 'ok' ? 'Merci ! Ton module s\'ouvre dans la minute.' : 'Paiement annulé, rien n\'a été débité.'); history.replaceState(null, '', location.pathname); }
   if (location.hash === '#modules') $('#modules').scrollIntoView();
@@ -72,7 +84,7 @@ async function demarrer() {
   }));
   $$('[data-arret]').forEach(b => b.addEventListener('click', async () => {
     const x = m.find(y => y.code === b.dataset.arret);
-    if (!await confirmer(`Arrêter ${x.nom} ? Il reste ouvert jusqu'au ${jour(x.jusqu)}, sans nouveau prélèvement. Tes données restent lisibles et exportables.`, { ok: 'Arrêter', danger: true })) return;
+    if (!await confirmer(`Arrêter ${x.nom} ? Il reste actif jusqu'au ${jour(x.jusqu)}, sans nouveau prélèvement. Tes données restent lisibles et exportables.`, { ok: 'Arrêter', danger: true })) return;
     b.disabled = true;
     try { await payer({ action: 'arreter', oui: true, module: x.code }); toast('C\'est noté : plus de prélèvement pour ce module.'); b.remove(); } catch (e) { toast(e.message, 'err'); b.disabled = false; }
   }));
