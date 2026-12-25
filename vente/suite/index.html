@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f2a24">
+  <meta name="robots" content="noindex">
+  <title>Réglages · {{NOM}}</title>
+  <link rel="icon" href="/caisse/icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/caisse/css/commun.css">
+  <link rel="stylesheet" href="/caisse/css/bistrot.css">
+  <style>
+    main { max-width: 860px; margin: 0 auto; padding: 1rem; }
+    .bloc { background: var(--f-carte); border: 1px solid var(--f-ligne); border-radius: 14px; padding: 1rem 1.1rem; margin: 0 0 1rem; }
+    .deux { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 .9rem; }
+    .module { display: flex; flex-wrap: wrap; gap: .4rem .8rem; align-items: center; padding: .7rem 0; border-top: 1px solid var(--f-ligne); }
+    .module > div { flex: 1 1 220px; } .module b { display: block; } .module .btn { min-height: 44px; }
+    main a:not(.btn) { color: inherit; }
+    .ouvert { color: var(--f-ok); font-weight: 600; }
+    .salarie { border-top: 1px solid var(--f-ligne); padding: .7rem 0; } .cases { display: flex; flex-wrap: wrap; gap: 0 1.1rem; } .cases label { min-height: 44px; margin: 0; }
+  </style>
+</head>
+<body>
+  <header class="topbar"><div class="brand" id="logo-applis"><span class="logo sm">⚙︎</span><div><strong>Réglages</strong><small id="etab"></small></div></div></header>
+  <main id="vue"><div class="spinner" aria-label="Chargement"></div></main>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <footer class="pied-bistrot" data-appli="modules"></footer>
+  <script type="module" src="suite.js"></script>
+</body>
+</html>

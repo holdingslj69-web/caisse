@@ -72,6 +72,7 @@ async function demarrer() {
     return;
   }
   ecran('#ecran-app');
+  if (CONFIG.suite) { $('#etab').textContent = ''; try { $('#etab').textContent = (await rpc('caisse_infos_legales'))?.enseigne || ''; } catch { /* nom facultatif */ } }   // chaque client a le sien (registre, PDF)
   brancherMenuApplis('#logo-applis', 'hygiene');
   await toutCharger();
   allerA(location.hash.slice(1) || 'accueil');
@@ -645,7 +646,7 @@ function vueReglages(el) {
     <div class="carte"><div class="titre-ligne"><h3>Plan de nettoyage</h3><button class="btn petit" id="ajout-tache">＋ Ajouter</button></div>
       <div class="liste">${D.taches.map(t => `<div class="element ${t.actif ? '' : 'passe'}"><div><b>${esc(t.libelle)}</b><small>${esc(t.zone)} · ${FREQ[t.frequence]}${t.actif ? '' : ' · retirée'}</small></div>
         <button class="btn petit" data-tache="${t.id}">Modifier</button></div>`).join('')}</div></div>
-    <p class="small muted">Qui a accès à Hygiène : Espace gérant de la caisse › Accès de l'équipe (case « Hygiène »). Par défaut, toute l'équipe.</p>
+    <p class="small muted">Qui a accès à Hygiène : ${CONFIG.suite ? 'Réglages' : 'Espace gérant de la caisse'} › Accès de l'équipe (case « Hygiène »). Par défaut, toute l'équipe.</p>
     <p>Connecté : <b>${esc(moi.nom)}</b></p>
     <button class="btn ghost" id="deconnexion">Me déconnecter</button>`;
   $('#deconnexion').onclick = async () => { await sb.auth.signOut(); location.reload(); };

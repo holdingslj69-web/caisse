@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f2a24">
+  <title>{{NOM}}</title>
+  <link rel="icon" href="/caisse/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/caisse/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="/caisse/css/applis.css">
+  <style>
+    :root { --vert: #1f2a24; --creme: #f5efe4; --carte: #fffdf8; --or: #c8a45c; --gris: #5a6660; --ligne: #ddd2c0; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--creme); color: var(--vert); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    header { background: var(--vert); color: var(--creme); text-align: center; padding: 26px 18px 22px; }
+    header small { display: block; color: var(--or); letter-spacing: .18em; text-transform: uppercase; font-size: 12px; }
+    header h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: 30px; margin: 6px 0 0; }
+    main { max-width: 920px; margin: 0 auto; padding: 22px 16px 40px; }
+    h2 { font-family: Georgia, serif; font-weight: 400; font-size: 20px; margin: 18px 4px 10px; }
+    .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+    .appli { display: flex; gap: 14px; align-items: center; background: var(--carte); border: 1px solid var(--ligne); border-radius: 14px; padding: 14px 16px; color: inherit; text-decoration: none; min-height: 76px; }
+    .appli:hover, .appli:focus-visible { border-color: var(--vert); outline: none; }
+    .appli i { font-style: normal; width: 48px; height: 48px; flex: none; border-radius: 12px; background: var(--vert); color: var(--creme); box-shadow: inset 0 0 0 2px var(--or);
+      display: grid; place-items: center; font-family: Georgia, serif; font-size: 26px; }
+    .appli b { display: block; font-size: 17px; }
+    .appli span { color: var(--gris); font-size: 14px; }
+    header { position: relative; }
+    header a.aide { position: absolute; right: 16px; top: 50%; margin-top: -24px; width: 48px; height: 48px; border-radius: 50%; border: 2px solid var(--or); color: var(--or); display: grid; place-items: center; font: 700 24px Georgia, serif; text-decoration: none; }
+    button.porte { width: 100%; font: inherit; text-align: left; cursor: pointer; } button.porte::after { content: '⌄'; margin-left: auto; color: var(--gris); font-size: 22px; } button.porte[aria-expanded="true"] { border-color: var(--or); }
+    .grille { grid-auto-flow: dense; } @media (min-width: 900px) { #service { grid-template-columns: repeat(4, 1fr); } } .sous-portes[hidden] { display: none; }
+    .sous-portes { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; padding: 12px; border-radius: 14px; background: #ece4d6; }
+    a.appli.petite { min-height: 60px; padding: 10px 12px; } a.appli.petite i { width: 38px; height: 38px; font-size: 20px; }
+    footer { text-align: center; color: var(--gris); font-size: 12px; padding: 0 16px 30px; }
+  </style>
+</head>
+<body>
+  <header><small>{{NOM}}</small><h1 id="bonjour">Bonjour</h1><a class="aide" href="/caisse/aide/" aria-label="Mode d'emploi" title="Mode d'emploi">?</a></header>
+  <main>
+    <h2>Le service</h2>
+    <div class="grille" id="service">
+      <a class="appli" data-appli="pointeuse" href="/schedule/pointeuse.html"><i>P</i><div><b>Pointeuse</b><span>Arrivée et départ, sur la tablette</span></div></a>
+      <a class="appli" data-appli="hygiene" href="/caisse/hygiene/"><i>✓</i><div><b>À faire</b><span>Livraison, températures, nettoyage</span></div></a>
+    </div>
+    <h2>Le restaurant</h2>
+    <div class="grille" id="portes"></div>
+  </main>
+  <footer class="pied-bistrot" data-appli="accueil"></footer>
+  <script>
+    // Sans compte ouvert sur cet appareil : la page de présentation
+    try { if (!localStorage.getItem('schedule-session')) location.replace('/schedule/decouvrir.html'); } catch (e) { location.replace('/schedule/decouvrir.html'); }
+  </script>
+  <script type="module" src="/caisse/js/applis.js"></script>
+</body>
+</html>

@@ -8,7 +8,10 @@ import { envoyerEmail, erreursRecentes, appareil, ETAT_EMAIL } from '../js/signa
 import { FICHES as TOUTES_FICHES, APPLIS_AIDE } from './guide.js';
 
 // Une fiche rangée dans une appli inconnue ne doit jamais bloquer la recherche : on la range dans « Pour bien démarrer »
-const FICHES = TOUTES_FICHES.map(f => APPLIS_AIDE[f.appli] ? f : { ...f, appli: 'debuter' });
+// Suite vendue : seulement les fiches des modules vendus, et sans celles qui parlent de la caisse maison
+const VENDUES = ['debuter', 'brigade', 'carte', 'macom', 'hygiene', 'documents', 'schedule', 'copilote', 'primes'];
+if (CONFIG.suite) for (const k of Object.keys(APPLIS_AIDE)) if (!VENDUES.includes(k)) delete APPLIS_AIDE[k];
+const FICHES = (CONFIG.suite ? TOUTES_FICHES.filter(f => VENDUES.includes(f.appli) && !/bistrot|petits potins|supabase|espace gérant|\bla caisse\b|de caisse maison|tablette du/i.test(JSON.stringify(f))) : TOUTES_FICHES).map(f => APPLIS_AIDE[f.appli] ? f : { ...f, appli: 'debuter' });
 
 brancherMenuApplis('#logo-applis', 'aide');
 const $ = s => document.querySelector(s);
@@ -92,7 +95,7 @@ function consigne(question) {
   const fiches = (proches.length ? proches : FICHES.filter(f => f.appli === 'souci'))
     .map(f => `[${f.id}] ${APPLIS_AIDE[f.appli].nom} — ${f.titre} : ${f.etapes.join(' / ')}${f.astuce ? ' (astuce : ' + f.astuce + ')' : ''}`).join('\n');
   const d = details();
-  return `Tu es l'assistant du mode d'emploi des applis du restaurant Les Petits Potins (« Le Bistrot », Lyon) : Caisse, Espace gérant, Écran cuisine, Brigade, La Carte, Ma Com', Schedule et sa pointeuse, Les Fidèles du Bistrot.
+  return `Tu es l'assistant du mode d'emploi ${CONFIG.suite ? `de ${CONFIG.suite.nom}, une suite d'applis pour restaurants : Schedule et sa pointeuse, Hygiène, Brigade, Documents, La Carte, Ma Com'` : 'des applis du restaurant Les Petits Potins (« Le Bistrot », Lyon) : Caisse, Espace gérant, Écran cuisine, Brigade, La Carte, Ma Com\', Schedule et sa pointeuse, Les Fidèles du Bistrot'}.
 La personne (niveau : ${moi?.niveau || 'inconnu'}) écrit : « ${question} »
 ${depuis ? `Elle vient de l'appli : ${depuis}.` : ''}
 Fiches du mode d'emploi les plus proches (n'utilise que ces informations pour dire où toucher ; si elles ne suffisent pas, dis-le simplement) :
