@@ -5,11 +5,11 @@
   "support": "", "paiementAuto": true,
   "editeur": { "raison": "", "forme": "", "capital": "", "siege": "", "rcs": "", "tva": "", "directeur": "", "email": "", "telephone": "" },
   "modules": [
-    { "code": "schedule", "nom": "Schedule", "phrase": "Planning, pointeuse et relevés d'heures", "prix": 39 },
-    { "code": "hygiene", "nom": "Hygiène", "phrase": "Relevés, nettoyage, livraisons et étiquettes", "prix": null },
-    { "code": "brigade", "nom": "Brigade", "phrase": "Factures, fiches techniques et marges", "prix": null },
+    { "code": "schedule", "nom": "Schedule", "phrase": "Planning, pointeuse et relevés d'heures", "prix": 24.99 },
+    { "code": "hygiene", "nom": "Hygiène", "phrase": "Relevés, nettoyage, livraisons et étiquettes", "prix": 15 },
+    { "code": "brigade", "nom": "Brigade", "phrase": "Factures, fiches techniques, marges, avec Documents compris", "prix": 15 },
     { "code": "documents", "nom": "Documents", "phrase": "Factures rangées et échéances à payer", "prix": null },
-    { "code": "carte", "nom": "La Carte", "phrase": "Carte du restaurant et QR code", "prix": null },
-    { "code": "macom", "nom": "Ma Com'", "phrase": "Photos, publications et avis", "prix": null }
+    { "code": "carte", "nom": "La Carte", "phrase": "Carte du restaurant et QR code", "prix": 15 },
+    { "code": "macom", "nom": "Ma Com'", "phrase": "Photos, publications et avis", "prix": 15 }
   ]
 }

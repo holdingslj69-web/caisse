@@ -5,7 +5,7 @@ import { brancherMenuApplis } from '/caisse/js/applis.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const vue = $('#vue'), jour = d => new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
-const euros = n => `${Number(n).toLocaleString('fr-FR')} € HT par mois`;
+const euros = n => `${Number(n).toLocaleString('fr-FR', { minimumFractionDigits: Number.isInteger(Number(n)) ? 0 : 2 })} € HT par mois`;
 const APPLIS = [['hygiene', 'Hygiène', 'hygiene'], ['brigade', 'Brigade', 'brigade'], ['documents', 'Documents', 'documents'], ['carte', 'La Carte', 'carte'], ['macom', 'Ma Com\'', 'macom'], ['aide_ia', 'Assistant', null]];
 const NIVEAUX = { admin: 'Administrateur', manager: 'Manager', employe: 'Salarié' };
 brancherMenuApplis('#logo-applis', 'modules');
