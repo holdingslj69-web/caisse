@@ -72,6 +72,7 @@ async function demarrer() {
     return;
   }
   ecran('#ecran-app');
+  if (CONFIG.suite) { $('#etab').textContent = ''; try { $('#etab').textContent = (await rpc('caisse_infos_legales'))?.enseigne || ''; } catch { /* nom facultatif */ } }   // chaque client a le sien (registre, PDF)
   brancherMenuApplis('#logo-applis', 'hygiene');
   await toutCharger();
   allerA(location.hash.slice(1) || 'accueil');
@@ -485,7 +486,7 @@ function vueIntoxication(el) {
     <div class="carte urgence"><h3>Tout de suite</h3><ol>
       <li><b>Urgence médicale :</b> appeler le 15 (SAMU) ou le 112.</li>
       <li><b>Ne rien jeter :</b> garder les restes des plats servis, les produits entamés, leurs emballages et étiquettes, au froid, isolés et marqués « NE PAS UTILISER ».</li>
-      <li><b>Déclarer :</b> prévenir l'Agence régionale de santé (ARS) ou la direction départementale de la protection des populations. DDPP du Rhône : <a href="tel:${(D.pms?.contenu?.ddpp || CONTACTS.ddpp).replace(/[^\d+]/g, '')}">${esc(D.pms?.contenu?.ddpp || CONTACTS.ddpp)}</a>, <a href="mailto:${CONTACTS.ddpp_mail}">${CONTACTS.ddpp_mail}</a>. Alerte ARS, 24 h/24 (ligne des professionnels de santé) : <a href="tel:${(D.pms?.contenu?.ars || CONTACTS.ars).replace(/[^\d+]/g, '')}">${esc(D.pms?.contenu?.ars || CONTACTS.ars)}</a>.</li>
+      <li><b>Déclarer :</b> prévenir l'Agence régionale de santé (ARS) ou la direction départementale de la protection des populations. ${[['DDPP', D.pms?.contenu?.ddpp || CONTACTS.ddpp, CONTACTS.ddpp_mail], ['Alerte ARS, 24 h/24 (ligne des professionnels de santé)', D.pms?.contenu?.ars || CONTACTS.ars]].map(([n, t, m]) => t ? `${n} : <a href="tel:${t.replace(/[^\d+]/g, '')}">${esc(t)}</a>${m ? `, <a href="mailto:${m}">${m}</a>` : ''}.` : `<b>${n} : numéro pas encore noté.</b> Il est sur le site de ta préfecture ou de l'ARS de ta région ; garde-le dans Contrôle › Plan sanitaire.`).join(' ')}</li>
       <li><b>Noter :</b> la date et l'heure du repas, le menu servi, le nombre de clients, ce que les clients ont mangé, les symptômes rapportés.</li>
       <li><b>Garder les preuves :</b> registre de températures, réceptions et lots, nettoyage (onglet Registre, à imprimer pour les enquêteurs).</li>
       <li><b>Prévenir</b> ton assurance et, si besoin, les fournisseurs des produits suspects.</li></ol>
@@ -645,7 +646,7 @@ function vueReglages(el) {
     <div class="carte"><div class="titre-ligne"><h3>Plan de nettoyage</h3><button class="btn petit" id="ajout-tache">＋ Ajouter</button></div>
       <div class="liste">${D.taches.map(t => `<div class="element ${t.actif ? '' : 'passe'}"><div><b>${esc(t.libelle)}</b><small>${esc(t.zone)} · ${FREQ[t.frequence]}${t.actif ? '' : ' · retirée'}</small></div>
         <button class="btn petit" data-tache="${t.id}">Modifier</button></div>`).join('')}</div></div>
-    <p class="small muted">Qui a accès à Hygiène : Espace gérant de la caisse › Accès de l'équipe (case « Hygiène »). Par défaut, toute l'équipe.</p>
+    <p class="small muted">Qui a accès à Hygiène : ${CONFIG.suite ? 'Réglages' : 'Espace gérant de la caisse'} › Accès de l'équipe (case « Hygiène »). Par défaut, toute l'équipe.</p>
     <p>Connecté : <b>${esc(moi.nom)}</b></p>
     <button class="btn ghost" id="deconnexion">Me déconnecter</button>`;
   $('#deconnexion').onclick = async () => { await sb.auth.signOut(); location.reload(); };

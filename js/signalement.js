@@ -1,3 +1,4 @@
+import { CONFIG } from './config.js';
 // Signalement d'un problème à l'administrateur : e-mail gratuit, sans compte ni clé, par FormSubmit (formsubmit.co).
 // La toute première fois, FormSubmit envoie à l'administrateur un e-mail « Activate Form » : un clic, et les suivants arrivent.
 // Si l'e-mail ne part pas, rien n'est perdu : le problème est enregistré (Espace gérant › Problèmes)
@@ -21,6 +22,7 @@ export function appareil() {
 }
 
 export async function envoyerEmail(destinataire, s) {
+  if (CONFIG.suite) return 'non';   // suite vendue : aucun service d'e-mail extérieur
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(destinataire || '')) return 'non';
   const d = s.details || {};
   const corps = {

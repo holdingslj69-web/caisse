@@ -3,7 +3,7 @@ import { CONFIG } from './config.js';
 import { createClient } from './vendor/supabase.js';
 
 export const sb = createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey, {
-  auth: { persistSession: true, autoRefreshToken: true, storageKey: 'caisse-gerant', detectSessionInUrl: false },
+  auth: { persistSession: true, autoRefreshToken: true, storageKey: CONFIG.suite ? 'schedule-session' : 'caisse-gerant', detectSessionInUrl: false },
 });
 if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
 
@@ -12,7 +12,7 @@ export function traduire(msg = '') {
   if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) return 'Pas de connexion internet.';
   if (/Invalid login credentials/i.test(msg)) return 'Identifiant ou mot de passe incorrect.';
   if (/JWT|jwt expired/i.test(msg)) return 'Session expirée, reconnecte-toi.';
-  return msg.replace(/^(APPAREIL|SESSION|TABLES|SERVICE): /, '');
+  return msg.replace(/^(APPAREIL|SESSION|TABLES|SERVICE|ABONNEMENT|IA_LIMITE): /, '');
 }
 
 export class ErreurCaisse extends Error {

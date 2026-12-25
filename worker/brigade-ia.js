@@ -5,19 +5,22 @@
 // Installation (tableau de bord Cloudflare) : Workers & Pages › Créer › Worker « brigade-ia » › coller ce fichier ›
 // Paramètres › Liaisons › Ajouter › Workers AI, nom de variable « AI ».
 //
+// Version vendue : même fichier dans un AUTRE Worker, avec les variables SUPABASE_URL (projet des clients), SITES (adresses du site,
+// séparées par des virgules) et SUITE = "1" (compte les lectures par restaurant, limite dans supabase/suite_v1.sql). Prévoir l'offre Workers payante.
+//
 // Sécurité : le Worker ne répond qu'à l'appli (origine github.io) et vérifie auprès de Supabase que l'appelant
 // est le gérant ou un responsable (même contrôle que les autres fonctions). Rien n'est stocké.
 
 const SUPABASE = "https://hgxpvmviywaudtrhosdl.supabase.co";
-const ORIGINES = ["https://holdingslj69-web.github.io", "https://le-bistrot.pages.dev", "http://localhost:8765", "http://localhost:8766"];
+const SITES_BISTROT = ["https://holdingslj69-web.github.io", "https://le-bistrot.pages.dev", "http://localhost:8765", "http://localhost:8766"];
 const MODELES = ["@cf/meta/llama-4-scout-17b-16e-instruct", "@cf/mistralai/mistral-small-3.1-24b-instruct"];
 const TYPES_IMAGE = ["image/jpeg", "image/png", "image/gif", "image/webp"];
 const MAX_IMAGES = 6;
 const MAX_OCTETS = 20 * 1024 * 1024;
 const SYSTEME = "Tu travailles pour un restaurant français. Tu lis avec soin les documents en photo (factures, bons de livraison, relevés, tickets). Quand la consigne demande du JSON, réponds uniquement avec ce JSON, sans texte ni balises autour.";
 
-function cors(req) {
-  const o = req.headers.get("origin") || "";
+function cors(req, env) {
+  const o = req.headers.get("origin") || "", ORIGINES = env.SITES ? env.SITES.split(",").map(x => x.trim()) : SITES_BISTROT;
   return {
     "Access-Control-Allow-Origin": ORIGINES.includes(o) ? o : ORIGINES[0],
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -28,16 +31,16 @@ function cors(req) {
 
 export default {
   async fetch(req, env) {
-    const h = { ...cors(req), "Content-Type": "application/json" };
+    const h = { ...cors(req, env), "Content-Type": "application/json" };
     const rep = (status, body) => new Response(JSON.stringify(body), { status, headers: h });
-    if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
+    if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req, env) });
     if (req.method !== "POST") return rep(405, { erreur: "Méthode non autorisée." });
     if (!env.AI) return rep(503, { code: "not_configured", erreur: "Liaison Workers AI absente : Paramètres › Liaisons › Workers AI (nom AI)." });
 
     // Qui appelle ? Seuls le gérant et les responsables (contrôle fait par Supabase)
     const jeton = req.headers.get("authorization") || "", cle = req.headers.get("apikey") || "";
     if (!jeton || !cle) return rep(403, { code: "not_granted", erreur: "Réservé au gérant et aux responsables." });
-    const moi = await fetch(`${SUPABASE}/rest/v1/rpc/brigade_moi`, {
+    const moi = await fetch(`${env.SUPABASE_URL || SUPABASE}/rest/v1/rpc/brigade_moi`, {
       method: "POST", headers: { apikey: cle, Authorization: jeton, "Content-Type": "application/json" }, body: "{}",
     }).catch(() => null);
     if (!moi || !moi.ok) return rep(403, { code: "not_granted", erreur: "Réservé au gérant et aux responsables." });
@@ -58,6 +61,15 @@ export default {
       if (p && TYPES_IMAGE.includes(p.type)) contenu.push({ type: "image_url", image_url: { url: `data:${p.type};base64,${String(p.data)}` } });
     }
     const messages = [{ role: "system", content: SYSTEME }, { role: "user", content: contenu }];
+
+    // Version vendue : une lecture de plus au compteur du restaurant (module payé et limite du mois vérifiés par la base)
+    if (env.SUITE) {
+      const c = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/suite_ia_compter`, { method: "POST", headers: { apikey: cle, Authorization: jeton, "Content-Type": "application/json" }, body: "{}" }).catch(() => null);
+      if (!c || !c.ok) {
+        const m = c ? String((await c.json().catch(() => ({}))).message || "") : "";
+        return /^(IA_LIMITE|ABONNEMENT): /.test(m) ? rep(429, { code: "rate_limited", erreur: m.replace(/^[A-Z_]+: /, "") }) : rep(503, { erreur: "Lecture impossible pour le moment, réessaie." });
+      }
+    }
 
     let derniere = "";
     for (const modele of MODELES) {             // si un modèle échoue, on essaie le suivant
