@@ -448,3 +448,11 @@
 /* Les suites gardent toute leur hauteur même quand la note dépasse l'écran (sinon les noms étaient coupés) */
 .lignes2 { grid-auto-rows: max-content; }
 .lignes2 > .carte-suite { min-height: max-content; }
+
+/* v16.47 : avoirs d'une partie du ticket, paiement repris, articles à revoir */
+.liste-avoir { display: grid; gap: .4rem; max-height: 45vh; overflow: auto; margin: .4rem 0 .8rem; }
+.liste-avoir .e3-ligne { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .35rem .2rem; border-bottom: 1px solid rgba(0, 0, 0, .08); }
+.btn.large { width: 100%; min-height: 48px; }
+.bandeau-info.repris { margin: 0 0 .6rem; }
+.bandeau-reseau .btn { margin-left: auto; min-height: 44px; }
+#refus .ferm-alerte { margin-bottom: .8rem; }

@@ -64,7 +64,7 @@ export function docTicket(t, p, { repas = 0 } = {}) {
   const d = [...simulation(p), ...entete(p)];
   if (tc.message_haut) d.push(vide(), texte(tc.message_haut, { align: 'center' }));
   d.push(sep());
-  if (t.type === 'avoir') d.push(texte(`AVOIR - annule le ticket n°${t.origine}`, { align: 'center', gras: true }));
+  if (t.type === 'avoir') d.push(texte(`AVOIR - ${t.lignes.some(l => l.ligne_origine != null) ? 'sur une partie du' : 'annule le'} ticket n°${t.origine}`, { align: 'center', gras: true }));
   else d.push(texte('NOTE', { align: 'center', gras: true }));
   if (t.duplicata) d.push(texte(`DUPLICATA n°${t.duplicata}`, { align: 'center', gras: true }));
   d.push(cols(`Ticket n°${t.numero}`, dateHeure(t.date)));
@@ -87,7 +87,10 @@ export function docTicket(t, p, { repas = 0 } = {}) {
   for (const v of t.tva) d.push(cols(`${nb2(v.taux).replace(',00', '')} %`, `${nb2(v.ht).padStart(8)} ${nb2(v.tva).padStart(10)} ${nb2(v.ttc).padStart(10)}`));
   d.push(cols('Total', `${nb2(t.total_ht).padStart(8)} ${nb2(t.total_tva).padStart(10)} ${nb2(t.total_ttc).padStart(10)}`));
   d.push(sep());
-  for (const r of t.reglements) d.push(cols(MODES_LIB[r.mode] || r.mode, nb2(r.montant)));
+  for (const r of t.reglements) {
+    d.push(cols(MODES_LIB[r.mode] || r.mode, nb2(r.montant)));
+    if (Number(r.trop_percu)) d.push(texte(`  (titre de ${nb2(Number(r.montant) + Number(r.trop_percu))} € : pas de monnaie sur un titre)`));
+  }
   if (Number(t.rendu)) d.push(cols('Rendu monnaie', nb2(t.rendu)));
   if (t.motif) d.push(texte('Motif : ' + t.motif));
   d.push(sep());
@@ -203,13 +206,14 @@ export function docFermeture(f, p) {
   if (Number(t.avoirs_ttc)) d.push(cols('dont avoirs', nb2(t.avoirs_ttc)));
   if (Number(t.couverts)) d.push(cols('Ticket moyen / couvert', nb2(Number(t.total_ttc) / Number(t.couverts))));
   for (const v of t.tva || []) d.push(cols(`  TVA ${nb2(v.taux).replace(',00', '')} %`, `HT ${nb2(v.ht)}  TVA ${nb2(v.tva)}`));
-  d.push(sep(), texte('CONTRÔLE DES PAIEMENTS', { gras: true }), cols('', '  Attendu    Compté    Écart'));
+  if (t.service) d.push(sep(), cols('Ventes de ce service', nb2(t.service.total_ttc), { gras: true }), cols(`  depuis ${heure(t.service.depuis || f.cree_le)}`, `${t.service.nb_tickets} ticket(s)`));
+  d.push(sep(), texte(t.service ? 'CONTRÔLE DES PAIEMENTS DE CE SERVICE' : 'CONTRÔLE DES PAIEMENTS', { gras: true }), cols('', '  Attendu    Compté    Écart'));
   for (const m of ['especes', 'cb', 'titre_resto', 'cheque', 'autre']) {
     const a = Number(f.theorique?.[m] || 0), c = Number(f.compte?.[m] || 0), e = Number(f.ecarts?.[m] || 0);
     if (!a && !c) continue;
     d.push(cols(MODES_LIB[m] || m, `${nb2(a).padStart(8)} ${nb2(c).padStart(9)} ${(Math.abs(e) < 0.01 ? 'ok' : (e > 0 ? '+' : '') + nb2(e)).padStart(8)}`, { gras: Math.abs(e) >= 0.01 }));
   }
-  d.push(sep(), texte('ESPÈCES', { gras: true }), cols('Fond de caisse du matin', nb2(f.fond_initial)));
+  d.push(sep(), texte('ESPÈCES', { gras: true }), cols('Fond de caisse à l\'ouverture', nb2(f.fond_initial)));
   if (Number(f.sorties)) d.push(cols(`Sorties${f.sorties_libelle ? ' (' + f.sorties_libelle + ')' : ''}`, '-' + nb2(f.sorties)));
   const billets = Object.entries(f.billets || {}).sort((a, b) => Number(b[0]) - Number(a[0]));
   for (const [v, n] of billets) d.push(cols(`  ${n} x ${nb2(v).replace(',00', '')} €`, nb2(Number(v) * n)));

@@ -12,6 +12,8 @@ export function traduire(msg = '') {
   if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) return 'Pas de connexion internet.';
   if (/Invalid login credentials/i.test(msg)) return 'Identifiant ou mot de passe incorrect.';
   if (/JWT|jwt expired/i.test(msg)) return 'Session expirée, reconnecte-toi.';
+  if (/statement timeout/i.test(msg)) return 'La base a mis trop de temps à répondre : rien n\'a été enregistré, réessaie.';
+  if (/duplicate key|violates .*constraint/i.test(msg)) return 'Déjà fait sur un autre appareil : l\'écran se met à jour.';
   return msg.replace(/^(APPAREIL|SESSION|TABLES|SERVICE): /, '');
 }
 
@@ -30,6 +32,22 @@ export async function rpc(nom, params = {}) {
   }
   return res.data;
 }
+
+// Fonction pas encore dans la base (script SQL à exécuter) : l'appelant peut se rabattre sur l'ancienne
+export const fonctionAbsente = e => /Could not find the function/i.test(e?.message || '');
+export const nouvelleCle = () => crypto.randomUUID();
+
+// Boisson alcoolisée d'après la catégorie, puis le nom : sert à prévenir quand la TVA n'est pas à 20 % (art. 278-0 bis et 279 du CGI)
+const sansAccent = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const MOTS_ALCOOL = /\b(vins?|biere|bieres|pression|champagnes?|cremant|prosecco|cocktails?|spritz|aperitifs?|digestifs?|whisky|whiskies|rhums?|vodka|gins?|pastis|ricard|kir|calvados|cognac|armagnac|martini|porto|mojito|spiritueux|alcools?|chartreuse|genepi|limoncello|beaujolais|cotes du rhone|saint-joseph|crozes|macon|viognier|chardonnay|sauvignon|cidres?)\b/;
+export function boissonAlcoolisee(nom, categorie = '') {
+  const n = sansAccent(nom), c = sansAccent(categorie);
+  if (/sans alcool|mocktail|virgin|vinaigre/.test(n) || /soft|sans alcool|chaud/.test(c)) return false;
+  if (MOTS_ALCOOL.test(c) || /bouteilles/.test(c)) return true;
+  if (/plat|entree|dessert|fromage|formule|planche|cuisine|salade|snack/.test(c)) return false;
+  return MOTS_ALCOOL.test(n);
+}
+export const questionTvaAlcool = (nom, tva) => `« ${nom} » ressemble à une boisson alcoolisée, mais la TVA est à ${String(tva).replace('.', ',')} %. L'alcool est toujours à 20 %, même dans un restaurant. Garder ${String(tva).replace('.', ',')} % quand même ?`;
 
 const fmtEur = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
 export const eur = n => fmtEur.format(Number(n) || 0);

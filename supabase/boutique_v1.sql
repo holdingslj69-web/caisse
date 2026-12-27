@@ -270,6 +270,7 @@ begin
     insert into caisse_lignes (owner_id, commande_id, libelle, prix, tva, destination, quantite, employee_id)
     values (x.owner, cid, left(l->>'nom', 40), (l->>'prix')::numeric, (l->>'tva')::numeric, 'aucune', (l->>'quantite')::int, x.employee_id);
   end loop;
+  perform set_config('caisse.deja_paye', '1', true);   -- déjà payée en ligne : pas besoin du droit « encaisser » (caisse_v32.sql)
   r := caisse_encaisser_lignes(p_token, p_op, cid, jsonb_build_array(jsonb_build_object('mode', 'autre', 'montant', c.total)), null);
   select coalesce(nullif(trim(first_name || ' ' || left(coalesce(last_name, ''), 1)), ''), 'Équipe') into qui from employees where id = x.employee_id;
   update boutique_commandes set statut = 'remise', remise_le = now(), remise_par = coalesce(qui, 'Équipe'), age_verifie = case when c.contient_vin then true end,

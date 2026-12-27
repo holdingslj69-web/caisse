@@ -2,10 +2,10 @@
 // Même compte que Schedule (e-mail du gérant, ou identifiant d'un administrateur / manager).
 import { CONFIG } from './config.js';
 import { sb, rpc, traduire, eur, nb2, arrondi, dateHeure, dateCourte, isoJour, esc, html, brut, toast, modale, confirmer, demander,
-  telecharger, MODES, MODES_LIB, TVA, DESTINATIONS, enregistrerSW } from './outils.js';
+  telecharger, MODES, MODES_LIB, TVA, DESTINATIONS, enregistrerSW, fonctionAbsente, boissonAlcoolisee, questionTvaAlcool } from './outils.js';
 import { imprimer, docTicket, docRapport, versHtml } from './impression.js';
 import { editeurPlan } from './plan-editeur.js';
-import { telechargerDossierControle } from './dossier-controle.js';
+import { telechargerDossierControle, dossierParMorceaux, verifierParMorceaux } from './dossier-controle.js';
 import { memo } from './memo.js';
 import { menuParLogo, PAGE_LEGALE, APPLIS, applisMasquees, definirMasquees, activerKiosque, PAGE_KIOSQUE } from './applis.js';
 import { envoyerEmail, ETAT_EMAIL } from './signalement.js';
@@ -153,10 +153,12 @@ function vueCarte() {
         </tr>`)}</tbody>
       </table>
       ${arts.length ? '' : brut('<p class="muted">Aucun article ici pour l\'instant.</p>')}
+      ${tvaAVoir().length ? html`<p class="bandeau">⚠️ TVA à vérifier (l'alcool est à 20 %) : ${tvaAVoir().slice(0, 12).map(a => a.nom).join(', ')}${tvaAVoir().length > 12 ? '…' : ''}</p>` : ''}
       <p class="muted small">Chaque création ou changement de prix est tracé dans le journal de la caisse. Un article retiré de la vente reste dans l'historique des tickets.</p>
     </section>
   </div>`;
 }
+const tvaAVoir = () => G.arts.filter(a => a.actif && Number(a.tva) !== 20 && boissonAlcoolisee(a.nom, G.cats.find(c => c.id === a.categorie_id)?.nom));
 const dernierTaux = () => Number(G.arts.filter(a => a.categorie_id === G.catSel).slice(-1)[0]?.tva ?? 10);
 // Postes où un produit peut être envoyé (+ « Aucune ») ; garde le poste actuel même s'il a été retiré
 function destinations(actuel) {
@@ -174,6 +176,8 @@ async function majArticle(id, champ, valeur) {
   else if (champ === 'tva') patch.tva = Number(valeur);
   else if (champ === 'nom') { if (!valeur.trim()) return vueCarte(); patch.nom = valeur.trim(); }
   else patch[champ] = valeur;
+  const nv = { ...a, ...patch }, cat = G.cats.find(c => c.id === a.categorie_id)?.nom;
+  if (champ !== 'actif' && champ !== 'prix' && Number(nv.tva) !== 20 && boissonAlcoolisee(nv.nom, cat) && !(await confirmer(questionTvaAlcool(nv.nom, nv.tva), { ok: 'Garder quand même', danger: true }))) return vueCarte();
   try {
     const [r] = check(await sb.from('caisse_articles').update(patch).eq('id', id).select());
     Object.assign(a, r); toast('Enregistré ✓');
@@ -409,7 +413,8 @@ async function vueVentes() {
   } catch (e) { vue.innerHTML = html`<p class="erreur">${e.message}</p>`; return; }
   G.dernierRapport = r;
   const t = r.totaux;
-  const annules = new Set(tickets.filter(x => x.ticket_origine).map(x => x.ticket_origine));
+  const rendus = {}; tickets.forEach(x => { if (x.ticket_origine) rendus[x.ticket_origine] = arrondi((rendus[x.ticket_origine] || 0) - Number(x.total_ttc)); });
+  const annules = new Set(tickets.filter(x => rendus[x.id] != null && rendus[x.id] >= Number(x.total_ttc)).map(x => x.id));   // un avoir partiel n'annule pas le ticket
   const ventesValides = tickets.filter(x => x.type === 'vente' && !annules.has(x.id)).length;
   const panierMoyen = ventesValides ? t.total_ttc / ventesValides : 0;
   vue.innerHTML = html`<section class="bloc">
@@ -470,7 +475,10 @@ async function vueVentes() {
 async function voirTicketGestion(id) {
   const t0 = check(await sb.from('caisse_tickets').select('*').eq('id', id).single());
   const origine = t0.ticket_origine ? G.tickets?.find(x => x.id === t0.ticket_origine)?.numero : null;
-  const annule = G.tickets?.some(x => x.ticket_origine === id);
+  const avoirs = check(await sb.from('caisse_tickets').select('total_ttc,lignes').eq('ticket_origine', id));
+  const annule = avoirs.length && -avoirs.reduce((s, a) => s + Number(a.total_ttc), 0) >= Number(t0.total_ttc) - 0.001;
+  const dejaRendu = i => avoirs.reduce((s, a) => s - a.lignes.filter(l => l.ligne_origine === i).reduce((q, l) => q + l.quantite, 0), 0);
+  const reste = t0.lignes.map((l, n) => ({ n, libelle: l.libelle, quantite: l.quantite - dejaRendu(n) })).filter(l => l.quantite > 0);
   const t = { ...t0, date: t0.cree_le, serveur: t0.employe_nom, table: t0.table_nom, tva: t0.detail_tva, appareil: t0.appareil_nom, empreinte: t0.signature.slice(0, 8), origine };
   const m = modale(html`<div class="apercu">${brut(versHtml(docTicket(t, G.params)))}</div>
     <p class="muted small">Empreinte : ${t0.hash.slice(0, 16)}… · chaînée au ticket précédent</p>
@@ -479,9 +487,24 @@ async function voirTicketGestion(id) {
   m.querySelector('[data-avoir]')?.addEventListener('click', async () => {
     const motif = await demander(`Motif de l'annulation du ticket n°${t0.numero} ?`, { obligatoire: true });
     if (!motif) return;
-    const mode = t0.reglements[0]?.mode || 'especes';
-    if (!(await confirmer(`Créer un avoir de ${eur(-t0.total_ttc)} (remboursement : ${MODES_LIB[mode] || mode}) ?`, { ok: 'Créer l\'avoir', danger: true }))) return;
-    try { const a = await rpc('caisse_avoir_gerant', { p_ticket: id, p_motif: motif, p_mode: mode }); m.fermer(); toast(`Avoir n°${a.numero} créé`); vueVentes(); }
+    const moyens = t0.reglements.map(r => MODES_LIB[r.mode] || r.mode).join(' + ');
+    let lignes = null;
+    if (reste.reduce((s, l) => s + l.quantite, 0) > 1) {
+      lignes = await new Promise(resolve => {
+        const mm = modale(html`<h2>Que faut-il annuler ?</h2><p class="muted">Remboursement par le moyen de paiement du client : ${moyens}.</p>
+          <form>${reste.map(l => html`<label class="row"><span>${l.libelle} (${l.quantite} au plus)</span><input type="number" name="n${l.n}" min="0" max="${l.quantite}" value="${l.quantite}" inputmode="numeric"></label>`)}
+          <div class="actions"><button type="button" class="btn" data-fermer>Annuler</button><button class="btn danger">Créer l'avoir</button></div></form>`, { onClose: () => resolve(undefined) });
+        mm.querySelector('form').addEventListener('submit', ev => { ev.preventDefault(); const f = ev.target; resolve(reste.map(l => ({ n: l.n, quantite: Math.max(0, Math.min(l.quantite, Number(f['n' + l.n].value) || 0)) })).filter(l => l.quantite)); mm.closest('.modale-fond').remove(); });
+      });
+      if (!lignes) return;
+      if (!lignes.length) return toast('Choisis au moins un article.', 'err');
+      if (lignes.length === reste.length && lignes.every((l, i) => l.quantite === reste[i].quantite)) lignes = null;
+    } else if (!(await confirmer(`Créer un avoir pour le ticket n°${t0.numero} (remboursement : ${moyens}) ?`, { ok: 'Créer l\'avoir', danger: true }))) return;
+    try {
+      let a;
+      if (lignes) a = await rpc('caisse_avoir_lignes_gerant', { p_ticket: id, p_motif: motif, p_mode: 'origine', p_lignes: lignes });
+      else a = await rpc('caisse_avoir_gerant', { p_ticket: id, p_motif: motif, p_mode: 'origine' }).catch(e => {
+        if (/remboursement inconnu/i.test(e.message)) return rpc('caisse_avoir_gerant', { p_ticket: id, p_motif: motif, p_mode: t0.reglements[0]?.mode || 'especes' }); throw e; }); m.fermer(); toast(`Avoir n°${a.numero} créé`); vueVentes(); }
     catch (e) { toast(e.message, 'err'); }
   });
 }
@@ -495,10 +518,24 @@ function voirCloture(id) {
   m.querySelector('[data-imp]').onclick = async () => { const r = await imprimer('ticket', doc, G.params.imprimantes || {}); if (!r.ok) toast(r.message, 'err'); };
 }
 
+// L'API de la base ne rend jamais plus de 1 000 lignes à la fois : on lit page par page jusqu'au bout
+async function lireTout(requete, colonne = 'numero') {
+  const tout = [];
+  for (let dernier = null; ;) {
+    let r = requete(); if (dernier != null) r = r.gt(colonne, dernier);
+    const page = check(await r.order(colonne).limit(1000));
+    if (!page.length) return tout;
+    tout.push(...page); dernier = page[page.length - 1][colonne];
+  }
+}
+
 async function exporterCsv() {
   const [debut, fin] = [G.debut, G.fin];
   try {
-    const tickets = check(await sb.from('caisse_tickets').select('*').gte('jour', debut).lte('jour', fin).order('numero'));
+    const tickets = await lireTout(() => sb.from('caisse_tickets').select('*').gte('jour', debut).lte('jour', fin));
+    const numeros = Object.fromEntries(tickets.map(t => [t.id, t.numero]));
+    const manquants = [...new Set(tickets.filter(t => t.ticket_origine && !numeros[t.ticket_origine]).map(t => t.ticket_origine))];   // avoir d'une vente d'une autre période
+    for (let i = 0; i < manquants.length; i += 100) for (const o of check(await sb.from('caisse_tickets').select('id,numero').in('id', manquants.slice(i, i + 100)))) numeros[o.id] = o.numero;
     const taux = [...new Set(tickets.flatMap(t => t.detail_tva.map(d => Number(d.taux))))].sort((a, b) => a - b);
     const modes = Object.keys(MODES_LIB);
     const n = v => nb2(v);
@@ -509,7 +546,7 @@ async function exporterCsv() {
       const rg = {}; t.reglements.forEach(r => { rg[r.mode] = (rg[r.mode] || 0) + Number(r.montant); });
       return [t.numero, t.type, t.jour, dateHeure(t.cree_le), t.table_nom, t.employe_nom, n(t.total_ttc), n(t.total_ht), n(t.total_tva),
         ...taux.flatMap(x => [n(tv[x]?.ht || 0), n(tv[x]?.tva || 0)]), ...modes.map(m => n(rg[m] || 0)), n(t.rendu),
-        t.ticket_origine ? tickets.find(o => o.id === t.ticket_origine)?.numero ?? '' : '', t.hash.slice(0, 16)];
+        t.ticket_origine ? numeros[t.ticket_origine] ?? '' : '', t.hash.slice(0, 16)];
     });
     const csv = '﻿' + [entete, ...lignes].map(l => l.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
     telecharger(`ventes-${debut}-au-${fin}.csv`, csv, 'text/csv;charset=utf-8');
@@ -548,8 +585,12 @@ async function verifierSceaux(suivi) {
 async function verifier() {
   const m = modale(html`<h2>Vérification d'intégrité</h2><p class="muted" data-suivi>Recalcul de toutes les chaînes…</p><div class="spinner"></div>`, { large: true });
   try {
-    const r = await rpc('caisse_verifier');
     const suivi = m.querySelector('[data-suivi]');
+    let r;
+    try {
+      r = await verifierParMorceaux(p => rpc('caisse_dossier_partie', p), {}, t => { if (suivi) suivi.textContent = t; });
+      rpc('caisse_dossier_noter_gerant', { p_code: 'verification', p_infos: { tickets: r.tickets, ruptures: r.ruptures } }).catch(() => {});
+    } catch (e) { if (!fonctionAbsente(e)) throw e; r = await rpc('caisse_verifier'); }
     if (suivi) suivi.textContent = 'Contrôle des signatures ECDSA avec la clé publique…';
     const e = await verifierSceaux(n => { if (suivi) suivi.textContent = `Contrôle des signatures ECDSA… ${n}`; });
     rpc('caisse_verification_signatures', { p_valides: e.valides, p_invalides: e.invalides }).catch(() => {});
@@ -584,6 +625,7 @@ async function verifierFichiers(liste) {
 }
 
 async function archive() {
+  if ((new Date(G.fin) - new Date(G.debut)) / 86400000 > 93) return toast('Trois mois au plus par archive. Les mois et l\'année terminés sont déjà archivés tout seuls : « Archives conservées ».', 'err');
   try {
     const r = await rpc('caisse_archive', { p_debut: G.debut, p_fin: G.fin });
     telecharger(`archive-fiscale-n${r.numero}-${G.debut}-au-${G.fin}.json`, JSON.stringify(r, null, 1), 'application/json');
@@ -618,7 +660,12 @@ async function archivesConservees() {
 async function exportFiscal() {
   toast('Préparation de l\'export…');
   try {
-    const r = await rpc('caisse_export_fiscal', { p_debut: G.debut, p_fin: G.fin });
+    let r;
+    try {
+      const d = await dossierParMorceaux(p => rpc('caisse_dossier_partie', p), G.debut, G.fin, { archives: false, sceaux: false });
+      r = d.export;
+      await rpc('caisse_dossier_noter_gerant', { p_code: 'export_fiscal', p_infos: { debut: G.debut, fin: G.fin, tickets: r.tickets.length, ruptures: d.verification.ruptures } });
+    } catch (e) { if (!fonctionAbsente(e)) throw e; r = await rpc('caisse_export_fiscal', { p_debut: G.debut, p_fin: G.fin }); }
     telecharger(`export-administration-fiscale-${G.debut}-au-${G.fin}.json`, JSON.stringify(r, null, 1), 'application/json');
     toast(r.verification?.ok ? 'Export téléchargé · intégrité vérifiée ✓' : 'Export téléchargé · ATTENTION : la vérification signale des anomalies', r.verification?.ok ? '' : 'err');
   } catch (e) { toast(e.message, 'err'); }
@@ -652,6 +699,7 @@ async function dossierControle(bouton) {
   const texte = b?.innerHTML; if (b) { b.disabled = true; b.innerHTML = 'Préparation du dossier…'; }
   try {
     const r = await telechargerDossierControle((d, f) => rpc('caisse_dossier_controle', { p_debut: d, p_fin: f }), { debut, fin, enseigne: G.params?.enseigne,
+      morceau: p => rpc('caisse_dossier_partie', p), noter: (code, infos) => rpc('caisse_dossier_noter_gerant', { p_code: code, p_infos: infos }), suivi: t => { if (b) b.textContent = t; },
       sceller: (nom, empreinte, nb, d, f) => rpc('caisse_export_sceller', { p_nom: nom, p_empreinte: empreinte, p_fichiers: nb, p_debut: d, p_fin: f }),
       sceau: id => rpc('caisse_export_sceau', { p_export: id }) });
     toast(`Dossier téléchargé et scellé : ${r.nom} et son fichier de sceau (${r.sceau === 'ecdsa' ? 'signé ECDSA' : 'signature ECDSA en attente'})${r.ok ? '' : ' — attention : la vérification signale une anomalie'}`, r.ok ? '' : 'err');
@@ -1576,6 +1624,7 @@ vue.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target;
   const prix = lirePrix(f.prix.value);
   if (prix == null) return toast('Prix invalide', 'err');
+  if (Number(f.tva.value) !== 20 && boissonAlcoolisee(f.nom.value, G.cats.find(c => c.id === G.catSel)?.nom) && !(await confirmer(questionTvaAlcool(f.nom.value.trim(), f.tva.value), { ok: 'Garder quand même', danger: true }))) return;
   try {
     check(await sb.from('caisse_articles').insert({ categorie_id: G.catSel, nom: f.nom.value.trim(), prix, tva: Number(f.tva.value), destination: f.destination.value,
       ordre: G.arts.filter(a => a.categorie_id === G.catSel).length }));
@@ -1717,7 +1766,7 @@ async function vuePourboires() {
   const p = G.params?.pourboires || { proposer: false, taux: [5, 10, 15], rendre_especes: true };
   const auj = new Date(), debut = isoJour(new Date(auj.getFullYear(), auj.getMonth() - (G.pbMois || 0), 1)), fin = isoJour(new Date(auj.getFullYear(), auj.getMonth() - (G.pbMois || 0) + 1, 0));
   let liste = [];
-  try { liste = check(await sb.from('caisse_pourboires').select('*').gte('jour', debut).lte('jour', fin).order('cree_le', { ascending: false }).limit(2000)); }
+  try { liste = (await lireTout(() => sb.from('caisse_pourboires').select('*').gte('jour', debut).lte('jour', fin), 'cree_le')).reverse(); }
   catch (e) { vue.innerHTML = html`<section class="bloc"><h2>Pourboires</h2><p class="erreur">${/caisse_pourboires/.test(e.message) ? 'Mise à jour de la base à faire : exécuter supabase/caisse_v28.sql.' : e.message}</p></section>`; return; }
   const parSalarie = {};
   liste.forEach(x => { const k = x.beneficiaire_nom || 'Équipe'; (parSalarie[k] ||= { n: 0, total: 0 }); parSalarie[k].n++; parSalarie[k].total = arrondi(parSalarie[k].total + Number(x.montant)); });
