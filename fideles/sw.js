@@ -5,7 +5,7 @@ self.addEventListener("push", e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { corps: e.data ? e.data.text() : "" }; }
   e.waitUntil(self.registration.showNotification(d.titre || "Les Fidèles", {
-    body: d.corps || "", icon: "icone-192.png", badge: "icone-192.png", data: { url: d.url || "./" }
+    body: d.corps || "", icon: "icone-192.png", badge: "badge-96.png", data: { url: d.url || "./" }
   }));
 });
 self.addEventListener("notificationclick", e => {

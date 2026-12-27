@@ -614,7 +614,7 @@
 </main>
 
 <footer>
-  <span data-nom></span><span data-adresse></span><br>
+  <span data-nom></span><span data-adresse></span> · <span id="versionAppli"></span><br>
   <a href="#" class="lienReglement">Règlement</a> · <a href="#" class="lienConfid">Confidentialité</a>
   · <a href="#" class="lienCgv">CGV abonnement</a> · <a href='mentions-legales.html'>Mentions légales</a>
 </footer>
@@ -624,7 +624,13 @@ import { CONFIG } from "../js/config.js";
 // ====== Réglages ======
 // Base commune (même projet que Schedule et la caisse). Le restaurant est dans l'adresse : ?r=<code> ; sans rien, Le Bistrot.
 const SUPABASE_URL = CONFIG.supabaseUrl, SUPABASE_ANON_KEY = CONFIG.supabaseKey;
-const ETAB = (/^[a-z0-9-]{3,40}$/.exec(new URLSearchParams(location.search).get("r") || "") || [CONFIG.fidelesDefaut])[0];
+// L'appli installée sur un téléphone s'ouvre sans adresse complète : elle retrouve le dernier restaurant demandé.
+const ETAB = (() => {
+  const bon = x => /^[a-z0-9-]{3,40}$/.test(x || "") ? x : null, demande = bon(new URLSearchParams(location.search).get("r"));
+  try { if (demande) localStorage.setItem("fds_etab", demande); return demande || bon(localStorage.getItem("fds_etab")) || CONFIG.fidelesDefaut; }
+  catch (e) { return demande || CONFIG.fidelesDefaut; }
+})();
+if (ETAB !== CONFIG.fidelesDefaut) document.querySelector('link[rel="manifest"]')?.remove();   // iPhone : l'icône garde alors l'adresse du restaurant
 const ICI = location.origin + location.pathname.replace(/index\.html$/, "") + "?r=" + ETAB;
 let P = { nom: "Le Bistrot", programme: "Les Fidèles", adresse: "", email: "" };   // nom, programme et adresse du restaurant
 const URL_REGLEMENT = "reglement.html", URL_CONFID = "confidentialite.html", URL_CGV = "cgv.html";
@@ -1886,7 +1892,7 @@ if (pub) P = pub;
 document.querySelectorAll("[data-nom]").forEach(e => e.textContent = P.nom);
 document.querySelectorAll("[data-programme]").forEach(e => e.textContent = P.programme);
 document.querySelectorAll("[data-adresse]").forEach(e => e.textContent = P.adresse ? " · " + P.adresse : "");
-document.title = P.programme; $("aTitre").value = P.nom;
+document.title = P.programme; $("versionAppli").textContent = "v" + CONFIG.version; $("aTitre").value = P.nom;
 document.querySelectorAll('a[href$=".html"]').forEach(a => a.href = a.getAttribute("href") + "?r=" + ETAB);
 
 sb.auth.onAuthStateChange(ev => {
@@ -1894,7 +1900,7 @@ sb.auth.onAuthStateChange(ev => {
   if (modeRecup) { $("titreMdp").textContent = "Nouveau mot de passe"; return afficher("ecranMdp"); }
   if (ev === "SIGNED_IN") setTimeout(demarrer, 0);
 });
-if (!errPub && !pub) document.querySelector("main").innerHTML = "<h2>Programme introuvable</h2><p class='aide'>Vérifie l'adresse ou rescanne le QR code du restaurant.</p>";
+if (!errPub && !pub) { try { localStorage.removeItem("fds_etab"); } catch (e) {} document.querySelector("main").innerHTML = "<h2>Programme introuvable</h2><p class='aide'>Vérifie l'adresse ou rescanne le QR code du restaurant.</p>"; }
 else if (modeRecup) afficher("ecranMdp"); else demarrer();
 </script>
 </body>
