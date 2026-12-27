@@ -3,7 +3,7 @@
 Avant : projet Supabase « fideles-du-seze » + site fideles-du-seze.pages.dev (copie exacte du 27/12/2026 dans `docs/ancien-fideles/`, fonctions dans `supabase/fideles/`).
 Après : tables `fid_*` du projet « schedule », appli dans `fideles/` (adresse `/caisse/fideles/`, autre restaurant : `?r=<code>`).
 
-**Rien de ceci ne se fait sans l'accord de Yannis.** L'ancien projet reste intact jusqu'à la fin : retour arrière possible.
+**État au 27/12/2026 : étapes 1 à 7 faites avec l'accord de Yannis (1 client repris, 15 fiches d'essai laissées). Restent : envoi des e-mails aux clients (SMTP à régler dans Authentication › Emails, sinon Supabase n'écrit qu'aux membres du projet), clé Stripe dans « schedule » (étape 8), tablette (9), redirection de l'ancien site (10).** L'ancien projet reste intact jusqu'à la fin : retour arrière possible.
 
 1. Vérifier : région du projet « schedule » (Paris, vérifié le 27/12/2026), envoi des e-mails (modèle, limite d'envoi), adresse `…/caisse/fideles/**` dans Authentication › URL Configuration. Ne PAS rouvrir les inscriptions libres.
 2. Projet « schedule » › SQL Editor : `supabase/fideles_v1.sql`, puis `supabase/fideles_import.sql`.
