@@ -1,0 +1,2511 @@
+{
+ "tables": {
+  "abonnements": [
+   [
+    "id",
+    "uuid",
+    true,
+    "gen_random_uuid()",
+    ""
+   ],
+   [
+    "client_id",
+    "uuid",
+    true,
+    null,
+    ""
+   ],
+   [
+    "stripe_customer_id",
+    "text",
+    false,
+    null,
+    ""
+   ],
+   [
+    "stripe_subscription_id",
+    "text",
+    false,
+    null,
+    ""
+   ],
+   [
+    "statut",
+    "text",
+    true,
+    "'actif'::text",
+    ""
+   ],
+   [
+    "debut",
+    "date",
+    true,
+    null,
+    ""
+   ],
+   [
+    "fin_periode",
+    "date",
+    true,
+    null,
+    ""
+   ],
+   [
+    "resilie_le",
+    "timestamp with time zone",
+    false,
+    null,
+    ""
+   ],
+   [
+    "created_at",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "resiliation_demandee_le",
+    "timestamp with time zone",
+    false,
+    null,
+    ""
+   ],
+   [
+    "execution_immediate",
+    "boolean",
+    true,
+    "false",
+    ""
+   ],
+   [
+    "cgv_acceptees_le",
+    "timestamp with time zone",
+    false,
+    null,
+    ""
+   ]
+  ],
+  "annonces": [
+   [
+    "id",
+    "bigint",
+    true,
+    "nextval('annonces_id_seq'::regclass)",
+    ""
+   ],
+   [
+    "titre",
+    "text",
+    true,
+    null,
+    ""
+   ],
+   [
+    "texte",
+    "text",
+    true,
+    null,
+    ""
+   ],
+   [
+    "groupe",
+    "text",
+    true,
+    null,
+    ""
+   ],
+   [
+    "groupe_libelle",
+    "text",
+    true,
+    null,
+    ""
+   ],
+   [
+    "clients",
+    "integer",
+    true,
+    "0",
+    ""
+   ],
+   [
+    "appareils",
+    "integer",
+    true,
+    "0",
+    ""
+   ],
+   [
+    "envoye_le",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ]
+  ],
+  "annulations": [
+   [
+    "id",
+    "bigint",
+    true,
+    "nextval('annulations_id_seq'::regclass)",
+    ""
+   ],
+   [
+    "client_id",
+    "uuid",
+    false,
+    null,
+    ""
+   ],
+   [
+    "quoi",
+    "text",
+    true,
+    null,
+    ""
+   ],
+   [
+    "detail",
+    "text",
+    false,
+    null,
+    ""
+   ],
+   [
+    "annule_par",
+    "uuid",
+    false,
+    null,
+    ""
+   ],
+   [
+    "annule_le",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ]
+  ],
+  "bons_ticket": [
+   [
+    "code_hash",
+    "text",
+    true,
+    null,
+    ""
+   ],
+   [
+    "montant",
+    "numeric(12,2)",
+    true,
+    null,
+    ""
+   ],
+   [
+    "ref",
+    "text",
+    true,
+    "''::text",
+    ""
+   ],
+   [
+    "cree_le",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "expire_le",
+    "timestamp with time zone",
+    true,
+    null,
+    ""
+   ],
+   [
+    "utilise_le",
+    "timestamp with time zone",
+    false,
+    null,
+    ""
+   ],
+   [
+    "client_id",
+    "uuid",
+    false,
+    null,
+    ""
+   ],
+   [
+    "points",
+    "integer",
+    false,
+    null,
+    ""
+   ],
+   [
+    "annule_le",
+    "timestamp with time zone",
+    false,
+    null,
+    ""
+   ]
+  ],
+  "cadeaux": [
+   [
+    "id",
+    "integer",
+    true,
+    "nextval('cadeaux_id_seq'::regclass)",
+    ""
+   ],
+   [
+    "libelle",
+    "text",
+    true,
+    null,
+    ""
+   ],
+   [
+    "cout_points",
+    "integer",
+    true,
+    null,
+    ""
+   ],
+   [
+    "actif",
+    "boolean",
+    true,
+    "true",
+    ""
+   ],
+   [
+    "description",
+    "text",
+    false,
+    null,
+    ""
+   ]
+  ],
+  "cafes_abonnement": [
+   [
+    "id",
+    "uuid",
+    true,
+    "gen_random_uuid()",
+    ""
+   ],
+   [
+    "client_id",
+    "uuid",
+    true,
+    null,
+    ""
+   ],
+   [
+    "jour",
+    "date",
+    true,
+    null,
+    ""
+   ],
+   [
+    "boisson",
+    "text",
+    true,
+    null,
+    ""
+   ],
+   [
+    "servi_par",
+    "uuid",
+    false,
+    null,
+    ""
+   ],
+   [
+    "servi_le",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ]
+  ],
+  "changements_statut": [
+   [
+    "id",
+    "bigint",
+    true,
+    "nextval('changements_statut_id_seq'::regclass)",
+    ""
+   ],
+   [
+    "client_id",
+    "uuid",
+    true,
+    null,
+    ""
+   ],
+   [
+    "ancien",
+    "text",
+    false,
+    null,
+    ""
+   ],
+   [
+    "nouveau",
+    "text",
+    true,
+    null,
+    ""
+   ],
+   [
+    "sens",
+    "text",
+    true,
+    null,
+    ""
+   ],
+   [
+    "points",
+    "bigint",
+    false,
+    null,
+    ""
+   ],
+   [
+    "cree_le",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "vu",
+    "boolean",
+    true,
+    "false",
+    ""
+   ]
+  ],
+  "cles_push": [
+   [
+    "id",
+    "integer",
+    true,
+    "1",
+    ""
+   ],
+   [
+    "publique",
+    "text",
+    true,
+    null,
+    ""
+   ],
+   [
+    "privee",
+    "text",
+    true,
+    null,
+    ""
+   ],
+   [
+    "cree_le",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ]
+  ],
+  "clients": [
+   [
+    "id",
+    "uuid",
+    true,
+    null,
+    ""
+   ],
+   [
+    "prenom",
+    "text",
+    true,
+    null,
+    ""
+   ],
+   [
+    "nom",
+    "text",
+    false,
+    null,
+    ""
+   ],
+   [
+    "email",
+    "text",
+    true,
+    null,
+    ""
+   ],
+   [
+    "telephone",
+    "text",
+    false,
+    null,
+    ""
+   ],
+   [
+    "date_naissance",
+    "date",
+    false,
+    null,
+    ""
+   ],
+   [
+    "qr_token",
+    "text",
+    true,
+    "encode(gen_random_bytes(16), 'hex'::text)",
+    ""
+   ],
+   [
+    "statut",
+    "text",
+    true,
+    "'Habitué'::text",
+    ""
+   ],
+   [
+    "cgu_acceptees_le",
+    "timestamp with time zone",
+    true,
+    null,
+    ""
+   ],
+   [
+    "consent_sms_promo",
+    "boolean",
+    true,
+    "false",
+    ""
+   ],
+   [
+    "consent_sms_promo_le",
+    "timestamp with time zone",
+    false,
+    null,
+    ""
+   ],
+   [
+    "derniere_visite",
+    "timestamp with time zone",
+    false,
+    null,
+    ""
+   ],
+   [
+    "created_at",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "code_parrainage",
+    "text",
+    false,
+    "upper(substr(encode(gen_random_bytes(4), 'hex'::text), 1, 6))",
+    ""
+   ],
+   [
+    "parrain_id",
+    "uuid",
+    false,
+    null,
+    ""
+   ],
+   [
+    "parrainage_recompense",
+    "boolean",
+    true,
+    "false",
+    ""
+   ],
+   [
+    "consent_push_promo",
+    "boolean",
+    true,
+    "false",
+    ""
+   ],
+   [
+    "consent_push_promo_le",
+    "timestamp with time zone",
+    false,
+    null,
+    ""
+   ]
+  ],
+  "mouvements_points": [
+   [
+    "id",
+    "uuid",
+    true,
+    "gen_random_uuid()",
+    ""
+   ],
+   [
+    "client_id",
+    "uuid",
+    true,
+    null,
+    ""
+   ],
+   [
+    "points",
+    "integer",
+    true,
+    null,
+    ""
+   ],
+   [
+    "motif",
+    "text",
+    true,
+    null,
+    ""
+   ],
+   [
+    "montant_eur",
+    "numeric(8,2)",
+    false,
+    null,
+    ""
+   ],
+   [
+    "saisi_par",
+    "uuid",
+    false,
+    null,
+    ""
+   ],
+   [
+    "created_at",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "libelle",
+    "text",
+    false,
+    null,
+    ""
+   ]
+  ],
+  "notifications_envoyees": [
+   [
+    "id",
+    "bigint",
+    true,
+    "nextval('notifications_envoyees_id_seq'::regclass)",
+    ""
+   ],
+   [
+    "client_id",
+    "uuid",
+    false,
+    null,
+    ""
+   ],
+   [
+    "mode",
+    "text",
+    true,
+    null,
+    ""
+   ],
+   [
+    "texte",
+    "text",
+    true,
+    null,
+    ""
+   ],
+   [
+    "appareils",
+    "integer",
+    true,
+    "0",
+    ""
+   ],
+   [
+    "envoye_le",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ]
+  ],
+  "pont_caisse": [
+   [
+    "id",
+    "integer",
+    true,
+    "1",
+    ""
+   ],
+   [
+    "code_hash",
+    "text",
+    true,
+    null,
+    ""
+   ],
+   [
+    "cree_le",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ]
+  ],
+  "pre_inscriptions": [
+   [
+    "id",
+    "uuid",
+    true,
+    "gen_random_uuid()",
+    ""
+   ],
+   [
+    "telephone",
+    "text",
+    true,
+    null,
+    ""
+   ],
+   [
+    "jeton",
+    "text",
+    true,
+    "encode(gen_random_bytes(16), 'hex'::text)",
+    ""
+   ],
+   [
+    "cree_le",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "cree_par",
+    "uuid",
+    false,
+    null,
+    ""
+   ],
+   [
+    "relance_le",
+    "timestamp with time zone",
+    false,
+    null,
+    ""
+   ]
+  ],
+  "proximite_statut": [
+   [
+    "client_id",
+    "uuid",
+    true,
+    null,
+    ""
+   ],
+   [
+    "statut_vise",
+    "text",
+    true,
+    null,
+    ""
+   ],
+   [
+    "depuis",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "notifie_le",
+    "timestamp with time zone",
+    false,
+    null,
+    ""
+   ]
+  ],
+  "push_abonnements": [
+   [
+    "id",
+    "bigint",
+    true,
+    "nextval('push_abonnements_id_seq'::regclass)",
+    ""
+   ],
+   [
+    "client_id",
+    "uuid",
+    true,
+    null,
+    ""
+   ],
+   [
+    "endpoint",
+    "text",
+    true,
+    null,
+    ""
+   ],
+   [
+    "p256dh",
+    "text",
+    true,
+    null,
+    ""
+   ],
+   [
+    "auth",
+    "text",
+    true,
+    null,
+    ""
+   ],
+   [
+    "cree_le",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ]
+  ],
+  "reglages": [
+   [
+    "id",
+    "integer",
+    true,
+    "1",
+    ""
+   ],
+   [
+    "programme_actif",
+    "boolean",
+    true,
+    "true",
+    ""
+   ],
+   [
+    "points_par_euro",
+    "numeric(6,2)",
+    true,
+    "1",
+    ""
+   ],
+   [
+    "points_par_visite",
+    "integer",
+    true,
+    "0",
+    ""
+   ],
+   [
+    "statut_1_nom",
+    "text",
+    true,
+    "'Habitué'::text",
+    ""
+   ],
+   [
+    "statut_2_nom",
+    "text",
+    true,
+    "'Fidèle'::text",
+    ""
+   ],
+   [
+    "statut_2_seuil",
+    "integer",
+    true,
+    "300",
+    ""
+   ],
+   [
+    "statut_3_nom",
+    "text",
+    true,
+    "'Pilier du Bistrot'::text",
+    ""
+   ],
+   [
+    "statut_3_seuil",
+    "integer",
+    true,
+    "1000",
+    ""
+   ],
+   [
+    "abonnement_actif",
+    "boolean",
+    true,
+    "true",
+    ""
+   ],
+   [
+    "abonnement_prix",
+    "numeric(6,2)",
+    true,
+    "20",
+    ""
+   ],
+   [
+    "abonnement_boissons",
+    "text[]",
+    true,
+    "ARRAY['espresso'::text, 'allonge'::text, 'noisette'::text]",
+    ""
+   ],
+   [
+    "creneau1_debut",
+    "time without time zone",
+    true,
+    "'08:00:00'::time without time zone",
+    ""
+   ],
+   [
+    "creneau1_fin",
+    "time without time zone",
+    true,
+    "'10:00:00'::time without time zone",
+    ""
+   ],
+   [
+    "creneau2_actif",
+    "boolean",
+    true,
+    "true",
+    ""
+   ],
+   [
+    "creneau2_debut",
+    "time without time zone",
+    true,
+    "'15:00:00'::time without time zone",
+    ""
+   ],
+   [
+    "creneau2_fin",
+    "time without time zone",
+    true,
+    "'17:00:00'::time without time zone",
+    ""
+   ],
+   [
+    "points_prorata_jour",
+    "integer",
+    true,
+    "10",
+    ""
+   ],
+   [
+    "anniversaire_actif",
+    "boolean",
+    true,
+    "true",
+    ""
+   ],
+   [
+    "anniversaire_offre",
+    "text",
+    true,
+    "'Une boisson offerte le jour de ton anniversaire'::text",
+    ""
+   ],
+   [
+    "email_contact",
+    "text",
+    true,
+    "'contact@lespetitspotins.fr'::text",
+    ""
+   ],
+   [
+    "updated_at",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "alerte_points_avant_statut",
+    "integer",
+    true,
+    "50",
+    ""
+   ],
+   [
+    "happy_actif",
+    "boolean",
+    true,
+    "false",
+    ""
+   ],
+   [
+    "happy_debut",
+    "time without time zone",
+    true,
+    "'15:00:00'::time without time zone",
+    ""
+   ],
+   [
+    "happy_fin",
+    "time without time zone",
+    true,
+    "'17:00:00'::time without time zone",
+    ""
+   ],
+   [
+    "happy_jours",
+    "integer[]",
+    true,
+    "ARRAY[1, 2, 3, 4, 5]",
+    ""
+   ],
+   [
+    "happy_multiplicateur",
+    "numeric(4,2)",
+    true,
+    "2",
+    ""
+   ],
+   [
+    "parrainage_actif",
+    "boolean",
+    true,
+    "true",
+    ""
+   ],
+   [
+    "parrainage_points_parrain",
+    "integer",
+    true,
+    "50",
+    ""
+   ],
+   [
+    "parrainage_points_filleul",
+    "integer",
+    true,
+    "50",
+    ""
+   ],
+   [
+    "relance_jours",
+    "integer",
+    true,
+    "30",
+    ""
+   ],
+   [
+    "relance_message",
+    "text",
+    true,
+    "'Bonjour {prenom}, ça fait longtemps ! Ton café t''attend au Bistrot, 10 rue de Sèze. À très vite ! Le Bistrot — STOP pour ne plus recevoir nos SMS'::text",
+    ""
+   ],
+   [
+    "notif_auto_actif",
+    "boolean",
+    true,
+    "true",
+    ""
+   ],
+   [
+    "notif_seuil_points",
+    "integer",
+    true,
+    "30",
+    ""
+   ],
+   [
+    "notif_delai_heures",
+    "integer",
+    true,
+    "24",
+    ""
+   ]
+  ],
+  "reglages_prives": [
+   [
+    "id",
+    "integer",
+    true,
+    "1",
+    ""
+   ],
+   [
+    "appareil_maitre_empreinte",
+    "text",
+    false,
+    null,
+    ""
+   ],
+   [
+    "appareil_maitre_nom",
+    "text",
+    false,
+    null,
+    ""
+   ],
+   [
+    "appareil_maitre_depuis",
+    "timestamp with time zone",
+    false,
+    null,
+    ""
+   ],
+   [
+    "gestion_maitre_seulement",
+    "boolean",
+    true,
+    "false",
+    ""
+   ],
+   [
+    "code_verrou_empreinte",
+    "text",
+    false,
+    null,
+    ""
+   ],
+   [
+    "comptoir_user",
+    "uuid",
+    false,
+    null,
+    ""
+   ],
+   [
+    "comptoir_empreinte",
+    "text",
+    false,
+    null,
+    ""
+   ]
+  ],
+  "staff": [
+   [
+    "user_id",
+    "uuid",
+    true,
+    null,
+    ""
+   ],
+   [
+    "prenom",
+    "text",
+    true,
+    null,
+    ""
+   ],
+   [
+    "role",
+    "text",
+    true,
+    "'serveur'::text",
+    ""
+   ],
+   [
+    "created_at",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ],
+   [
+    "compte_technique",
+    "boolean",
+    true,
+    "false",
+    ""
+   ]
+  ],
+  "staff_autorises": [
+   [
+    "email",
+    "text",
+    true,
+    null,
+    ""
+   ],
+   [
+    "prenom",
+    "text",
+    true,
+    null,
+    ""
+   ],
+   [
+    "role",
+    "text",
+    true,
+    "'serveur'::text",
+    ""
+   ]
+  ],
+  "statuts": [
+   [
+    "id",
+    "integer",
+    true,
+    "nextval('statuts_id_seq'::regclass)",
+    ""
+   ],
+   [
+    "nom",
+    "text",
+    true,
+    null,
+    ""
+   ],
+   [
+    "seuil",
+    "integer",
+    true,
+    null,
+    ""
+   ],
+   [
+    "avantage",
+    "text",
+    false,
+    null,
+    ""
+   ],
+   [
+    "couleur",
+    "text",
+    true,
+    "'#c8a45c'::text",
+    ""
+   ],
+   [
+    "created_at",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ]
+  ],
+  "stripe_config": [
+   [
+    "id",
+    "integer",
+    true,
+    "1",
+    ""
+   ],
+   [
+    "webhook_id",
+    "text",
+    false,
+    null,
+    ""
+   ],
+   [
+    "webhook_secret",
+    "text",
+    false,
+    null,
+    ""
+   ],
+   [
+    "mode",
+    "text",
+    false,
+    null,
+    ""
+   ],
+   [
+    "cree_le",
+    "timestamp with time zone",
+    true,
+    "now()",
+    ""
+   ]
+  ]
+ },
+ "rls": {
+  "stripe_config": true,
+  "bons_ticket": true,
+  "annulations": true,
+  "pont_caisse": true,
+  "cadeaux": true,
+  "staff": true,
+  "abonnements": true,
+  "mouvements_points": true,
+  "staff_autorises": true,
+  "cafes_abonnement": true,
+  "clients": true,
+  "cles_push": true,
+  "changements_statut": true,
+  "reglages": true,
+  "statuts": true,
+  "reglages_prives": true,
+  "push_abonnements": true,
+  "pre_inscriptions": true,
+  "proximite_statut": true,
+  "notifications_envoyees": true,
+  "annonces": true
+ },
+ "vues": {
+  "soldes_points": {
+   "def": " SELECT client_id,\n    COALESCE(sum(points), (0)::bigint) AS solde\n   FROM mouvements_points\n  GROUP BY client_id;",
+   "opt": [
+    "security_invoker=true"
+   ]
+  }
+ },
+ "contraintes": [
+  [
+   "clients",
+   "clients_qr_token_key",
+   "UNIQUE (qr_token)"
+  ],
+  [
+   "clients",
+   "clients_id_fkey",
+   "FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE"
+  ],
+  [
+   "notifications_envoyees",
+   "notifications_envoyees_client_id_fkey",
+   "FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE"
+  ],
+  [
+   "annonces",
+   "annonces_pkey",
+   "PRIMARY KEY (id)"
+  ],
+  [
+   "notifications_envoyees",
+   "notifications_envoyees_mode_check",
+   "CHECK ((mode = ANY (ARRAY['auto'::text, 'manuel'::text, 'annonce'::text])))"
+  ],
+  [
+   "staff",
+   "staff_role_check",
+   "CHECK ((role = ANY (ARRAY['gerant'::text, 'serveur'::text])))"
+  ],
+  [
+   "staff",
+   "staff_pkey",
+   "PRIMARY KEY (user_id)"
+  ],
+  [
+   "staff",
+   "staff_user_id_fkey",
+   "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+  ],
+  [
+   "clients",
+   "clients_pkey",
+   "PRIMARY KEY (id)"
+  ],
+  [
+   "abonnements",
+   "abonnements_pkey",
+   "PRIMARY KEY (id)"
+  ],
+  [
+   "abonnements",
+   "abonnements_stripe_subscription_id_key",
+   "UNIQUE (stripe_subscription_id)"
+  ],
+  [
+   "abonnements",
+   "abonnements_client_id_fkey",
+   "FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE"
+  ],
+  [
+   "cafes_abonnement",
+   "cafes_abonnement_pkey",
+   "PRIMARY KEY (id)"
+  ],
+  [
+   "cafes_abonnement",
+   "cafes_abonnement_client_id_jour_key",
+   "UNIQUE (client_id, jour)"
+  ],
+  [
+   "cafes_abonnement",
+   "cafes_abonnement_client_id_fkey",
+   "FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE"
+  ],
+  [
+   "mouvements_points",
+   "mouvements_points_pkey",
+   "PRIMARY KEY (id)"
+  ],
+  [
+   "mouvements_points",
+   "mouvements_points_client_id_fkey",
+   "FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE"
+  ],
+  [
+   "cadeaux",
+   "cadeaux_cout_points_check",
+   "CHECK ((cout_points > 0))"
+  ],
+  [
+   "cadeaux",
+   "cadeaux_pkey",
+   "PRIMARY KEY (id)"
+  ],
+  [
+   "staff_autorises",
+   "staff_autorises_role_check",
+   "CHECK ((role = ANY (ARRAY['gerant'::text, 'serveur'::text])))"
+  ],
+  [
+   "staff_autorises",
+   "staff_autorises_pkey",
+   "PRIMARY KEY (email)"
+  ],
+  [
+   "reglages",
+   "reglages_id_check",
+   "CHECK ((id = 1))"
+  ],
+  [
+   "reglages",
+   "reglages_points_par_euro_check",
+   "CHECK ((points_par_euro >= (0)::numeric))"
+  ],
+  [
+   "reglages",
+   "reglages_points_par_visite_check",
+   "CHECK ((points_par_visite >= 0))"
+  ],
+  [
+   "reglages",
+   "reglages_statut_2_seuil_check",
+   "CHECK ((statut_2_seuil > 0))"
+  ],
+  [
+   "reglages",
+   "reglages_abonnement_prix_check",
+   "CHECK ((abonnement_prix >= (0)::numeric))"
+  ],
+  [
+   "reglages",
+   "reglages_points_prorata_jour_check",
+   "CHECK ((points_prorata_jour >= 0))"
+  ],
+  [
+   "reglages",
+   "seuils_ordonnes",
+   "CHECK ((statut_3_seuil > statut_2_seuil))"
+  ],
+  [
+   "reglages",
+   "reglages_pkey",
+   "PRIMARY KEY (id)"
+  ],
+  [
+   "statuts",
+   "statuts_seuil_check",
+   "CHECK ((seuil >= 0))"
+  ],
+  [
+   "statuts",
+   "statuts_pkey",
+   "PRIMARY KEY (id)"
+  ],
+  [
+   "statuts",
+   "statuts_nom_key",
+   "UNIQUE (nom)"
+  ],
+  [
+   "statuts",
+   "statuts_seuil_key",
+   "UNIQUE (seuil)"
+  ],
+  [
+   "changements_statut",
+   "changements_statut_sens_check",
+   "CHECK ((sens = ANY (ARRAY['hausse'::text, 'baisse'::text, 'renommage'::text])))"
+  ],
+  [
+   "changements_statut",
+   "changements_statut_pkey",
+   "PRIMARY KEY (id)"
+  ],
+  [
+   "changements_statut",
+   "changements_statut_client_id_fkey",
+   "FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE"
+  ],
+  [
+   "mouvements_points",
+   "mouvements_points_motif_check",
+   "CHECK ((motif = ANY (ARRAY['achat'::text, 'visite'::text, 'prorata_abonnement'::text, 'cadeau'::text, 'correction'::text, 'parrainage'::text, 'happy_hour'::text])))"
+  ],
+  [
+   "reglages",
+   "reglages_happy_multiplicateur_check",
+   "CHECK ((happy_multiplicateur >= (1)::numeric))"
+  ],
+  [
+   "reglages",
+   "reglages_parrainage_points_parrain_check",
+   "CHECK ((parrainage_points_parrain >= 0))"
+  ],
+  [
+   "reglages",
+   "reglages_parrainage_points_filleul_check",
+   "CHECK ((parrainage_points_filleul >= 0))"
+  ],
+  [
+   "reglages",
+   "reglages_relance_jours_check",
+   "CHECK ((relance_jours > 0))"
+  ],
+  [
+   "clients",
+   "clients_parrain_id_fkey",
+   "FOREIGN KEY (parrain_id) REFERENCES clients(id) ON DELETE SET NULL"
+  ],
+  [
+   "reglages_prives",
+   "reglages_prives_id_check",
+   "CHECK ((id = 1))"
+  ],
+  [
+   "reglages_prives",
+   "reglages_prives_pkey",
+   "PRIMARY KEY (id)"
+  ],
+  [
+   "cles_push",
+   "cles_push_id_check",
+   "CHECK ((id = 1))"
+  ],
+  [
+   "cles_push",
+   "cles_push_pkey",
+   "PRIMARY KEY (id)"
+  ],
+  [
+   "push_abonnements",
+   "push_abonnements_pkey",
+   "PRIMARY KEY (id)"
+  ],
+  [
+   "push_abonnements",
+   "push_abonnements_endpoint_key",
+   "UNIQUE (endpoint)"
+  ],
+  [
+   "push_abonnements",
+   "push_abonnements_client_id_fkey",
+   "FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE"
+  ],
+  [
+   "proximite_statut",
+   "proximite_statut_pkey",
+   "PRIMARY KEY (client_id)"
+  ],
+  [
+   "proximite_statut",
+   "proximite_statut_client_id_fkey",
+   "FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE"
+  ],
+  [
+   "notifications_envoyees",
+   "notifications_envoyees_pkey",
+   "PRIMARY KEY (id)"
+  ],
+  [
+   "abonnements",
+   "abonnements_statut_check",
+   "CHECK ((statut = ANY (ARRAY['actif'::text, 'resilie'::text, 'impaye'::text])))"
+  ],
+  [
+   "stripe_config",
+   "stripe_config_id_check",
+   "CHECK ((id = 1))"
+  ],
+  [
+   "stripe_config",
+   "stripe_config_pkey",
+   "PRIMARY KEY (id)"
+  ],
+  [
+   "cafes_abonnement",
+   "cafes_abonnement_servi_par_fkey",
+   "FOREIGN KEY (servi_par) REFERENCES staff(user_id) ON DELETE SET NULL"
+  ],
+  [
+   "mouvements_points",
+   "mouvements_points_saisi_par_fkey",
+   "FOREIGN KEY (saisi_par) REFERENCES staff(user_id) ON DELETE SET NULL"
+  ],
+  [
+   "annulations",
+   "annulations_pkey",
+   "PRIMARY KEY (id)"
+  ],
+  [
+   "annulations",
+   "annulations_client_id_fkey",
+   "FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE"
+  ],
+  [
+   "annulations",
+   "annulations_annule_par_fkey",
+   "FOREIGN KEY (annule_par) REFERENCES staff(user_id) ON DELETE SET NULL"
+  ],
+  [
+   "pont_caisse",
+   "pont_caisse_id_check",
+   "CHECK ((id = 1))"
+  ],
+  [
+   "pont_caisse",
+   "pont_caisse_pkey",
+   "PRIMARY KEY (id)"
+  ],
+  [
+   "pre_inscriptions",
+   "pre_inscriptions_pkey",
+   "PRIMARY KEY (id)"
+  ],
+  [
+   "pre_inscriptions",
+   "pre_inscriptions_jeton_key",
+   "UNIQUE (jeton)"
+  ],
+  [
+   "bons_ticket",
+   "bons_ticket_montant_check",
+   "CHECK ((montant > (0)::numeric))"
+  ],
+  [
+   "bons_ticket",
+   "bons_ticket_pkey",
+   "PRIMARY KEY (code_hash)"
+  ]
+ ],
+ "index": [
+  "CREATE UNIQUE INDEX stripe_config_pkey ON public.stripe_config USING btree (id)",
+  "CREATE UNIQUE INDEX bons_ticket_pkey ON public.bons_ticket USING btree (code_hash)",
+  "CREATE UNIQUE INDEX annulations_pkey ON public.annulations USING btree (id)",
+  "CREATE UNIQUE INDEX pont_caisse_pkey ON public.pont_caisse USING btree (id)",
+  "CREATE UNIQUE INDEX cadeaux_pkey ON public.cadeaux USING btree (id)",
+  "CREATE UNIQUE INDEX staff_pkey ON public.staff USING btree (user_id)",
+  "CREATE UNIQUE INDEX abonnements_pkey ON public.abonnements USING btree (id)",
+  "CREATE UNIQUE INDEX abonnements_stripe_subscription_id_key ON public.abonnements USING btree (stripe_subscription_id)",
+  "CREATE UNIQUE INDEX mouvements_points_pkey ON public.mouvements_points USING btree (id)",
+  "CREATE UNIQUE INDEX staff_autorises_pkey ON public.staff_autorises USING btree (email)",
+  "CREATE UNIQUE INDEX cafes_abonnement_client_id_jour_key ON public.cafes_abonnement USING btree (client_id, jour)",
+  "CREATE UNIQUE INDEX cafes_abonnement_pkey ON public.cafes_abonnement USING btree (id)",
+  "CREATE UNIQUE INDEX clients_pkey ON public.clients USING btree (id)",
+  "CREATE UNIQUE INDEX clients_qr_token_key ON public.clients USING btree (qr_token)",
+  "CREATE UNIQUE INDEX clients_code_parrainage ON public.clients USING btree (code_parrainage)",
+  "CREATE UNIQUE INDEX clients_telephone_unique ON public.clients USING btree (tel_normalise(telephone)) WHERE ((telephone IS NOT NULL) AND (btrim(telephone) <> ''::text))",
+  "CREATE UNIQUE INDEX cles_push_pkey ON public.cles_push USING btree (id)",
+  "CREATE UNIQUE INDEX changements_statut_pkey ON public.changements_statut USING btree (id)",
+  "CREATE INDEX changements_statut_vu ON public.changements_statut USING btree (vu, cree_le DESC)",
+  "CREATE UNIQUE INDEX reglages_pkey ON public.reglages USING btree (id)",
+  "CREATE UNIQUE INDEX statuts_pkey ON public.statuts USING btree (id)",
+  "CREATE UNIQUE INDEX statuts_nom_key ON public.statuts USING btree (nom)",
+  "CREATE UNIQUE INDEX statuts_seuil_key ON public.statuts USING btree (seuil)",
+  "CREATE UNIQUE INDEX reglages_prives_pkey ON public.reglages_prives USING btree (id)",
+  "CREATE UNIQUE INDEX push_abonnements_pkey ON public.push_abonnements USING btree (id)",
+  "CREATE UNIQUE INDEX push_abonnements_endpoint_key ON public.push_abonnements USING btree (endpoint)",
+  "CREATE UNIQUE INDEX pre_inscriptions_pkey ON public.pre_inscriptions USING btree (id)",
+  "CREATE UNIQUE INDEX pre_inscriptions_jeton_key ON public.pre_inscriptions USING btree (jeton)",
+  "CREATE UNIQUE INDEX pre_inscriptions_telephone_unique ON public.pre_inscriptions USING btree (tel_normalise(telephone))",
+  "CREATE UNIQUE INDEX proximite_statut_pkey ON public.proximite_statut USING btree (client_id)",
+  "CREATE UNIQUE INDEX notifications_envoyees_pkey ON public.notifications_envoyees USING btree (id)",
+  "CREATE UNIQUE INDEX annonces_pkey ON public.annonces USING btree (id)"
+ ],
+ "politiques": [
+  [
+   "annulations",
+   "annulations_gerant",
+   "SELECT",
+   [
+    "authenticated"
+   ],
+   "is_gerant()",
+   null
+  ],
+  [
+   "cadeaux",
+   "gerant_gere_cadeaux",
+   "ALL",
+   [
+    "public"
+   ],
+   "is_gerant()",
+   "is_gerant()"
+  ],
+  [
+   "cadeaux",
+   "tout_le_monde_voit_cadeaux",
+   "SELECT",
+   [
+    "public"
+   ],
+   "true",
+   null
+  ],
+  [
+   "staff",
+   "staff_se_voit",
+   "SELECT",
+   [
+    "public"
+   ],
+   "(user_id = auth.uid())",
+   null
+  ],
+  [
+   "abonnements",
+   "lecture_abonnements",
+   "SELECT",
+   [
+    "public"
+   ],
+   "((client_id = auth.uid()) OR is_staff())",
+   null
+  ],
+  [
+   "mouvements_points",
+   "equipe_saisit_points",
+   "INSERT",
+   [
+    "public"
+   ],
+   null,
+   "is_staff()"
+  ],
+  [
+   "mouvements_points",
+   "lecture_points",
+   "SELECT",
+   [
+    "public"
+   ],
+   "((client_id = auth.uid()) OR is_staff())",
+   null
+  ],
+  [
+   "cafes_abonnement",
+   "lecture_cafes",
+   "SELECT",
+   [
+    "public"
+   ],
+   "((client_id = auth.uid()) OR is_staff())",
+   null
+  ],
+  [
+   "clients",
+   "client_cree_sa_fiche",
+   "INSERT",
+   [
+    "public"
+   ],
+   null,
+   "(id = auth.uid())"
+  ],
+  [
+   "clients",
+   "client_lit_sa_fiche",
+   "SELECT",
+   [
+    "public"
+   ],
+   "((id = auth.uid()) OR is_staff())",
+   null
+  ],
+  [
+   "clients",
+   "client_modifie_sa_fiche",
+   "UPDATE",
+   [
+    "public"
+   ],
+   "(id = auth.uid())",
+   "(id = auth.uid())"
+  ],
+  [
+   "changements_statut",
+   "gerant_lit_changements",
+   "SELECT",
+   [
+    "public"
+   ],
+   "(is_gerant() OR (client_id = auth.uid()))",
+   null
+  ],
+  [
+   "changements_statut",
+   "gerant_marque_vu",
+   "UPDATE",
+   [
+    "public"
+   ],
+   "is_gerant()",
+   "is_gerant()"
+  ],
+  [
+   "reglages",
+   "gerant_modifie_reglages",
+   "UPDATE",
+   [
+    "public"
+   ],
+   "is_gerant()",
+   "is_gerant()"
+  ],
+  [
+   "reglages",
+   "tout_le_monde_lit_reglages",
+   "SELECT",
+   [
+    "public"
+   ],
+   "true",
+   null
+  ],
+  [
+   "statuts",
+   "gerant_gere_statuts",
+   "ALL",
+   [
+    "public"
+   ],
+   "is_gerant()",
+   "is_gerant()"
+  ],
+  [
+   "statuts",
+   "tout_le_monde_lit_statuts",
+   "SELECT",
+   [
+    "public"
+   ],
+   "true",
+   null
+  ],
+  [
+   "reglages_prives",
+   "gerant_reglages_prives",
+   "ALL",
+   [
+    "public"
+   ],
+   "is_gerant()",
+   "is_gerant()"
+  ],
+  [
+   "push_abonnements",
+   "push_lecture_soi",
+   "SELECT",
+   [
+    "authenticated"
+   ],
+   "(client_id = auth.uid())",
+   null
+  ],
+  [
+   "proximite_statut",
+   "proximite_gerant",
+   "SELECT",
+   [
+    "authenticated"
+   ],
+   "is_gerant()",
+   null
+  ],
+  [
+   "notifications_envoyees",
+   "notifs_gerant",
+   "SELECT",
+   [
+    "authenticated"
+   ],
+   "is_gerant()",
+   null
+  ],
+  [
+   "annonces",
+   "annonces_gerant",
+   "SELECT",
+   [
+    "authenticated"
+   ],
+   "is_gerant()",
+   null
+  ]
+ ],
+ "declencheurs": [
+  "CREATE TRIGGER trg_ajouter_staff AFTER INSERT ON auth.users FOR EACH ROW EXECUTE FUNCTION ajouter_staff_si_autorise()",
+  "CREATE TRIGGER trg_maj_statut AFTER INSERT OR DELETE OR UPDATE ON public.mouvements_points FOR EACH ROW EXECUTE FUNCTION maj_statut_client()",
+  "CREATE TRIGGER trg_reglages_horodatage BEFORE UPDATE ON public.reglages FOR EACH ROW EXECUTE FUNCTION reglages_horodatage()",
+  "CREATE TRIGGER trg_reglages_statuts AFTER UPDATE ON public.reglages FOR EACH ROW EXECUTE FUNCTION maj_tous_statuts()",
+  "CREATE TRIGGER trg_statuts_recalcul AFTER INSERT OR DELETE OR UPDATE ON public.statuts FOR EACH STATEMENT EXECUTE FUNCTION maj_tous_statuts()",
+  "CREATE TRIGGER trg_journal_statut AFTER UPDATE OF statut ON public.clients FOR EACH ROW EXECUTE FUNCTION journaliser_statut()",
+  "CREATE TRIGGER trg_pre_inscription_terminee AFTER INSERT OR UPDATE OF telephone ON public.clients FOR EACH ROW WHEN ((new.telephone IS NOT NULL)) EXECUTE FUNCTION pre_inscription_terminee()"
+ ],
+ "fonctions": [
+  [
+   "ajouter_membre(text,text,text)",
+   "CREATE OR REPLACE FUNCTION public.ajouter_membre(p_email text, p_prenom text, p_role text)\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\ndeclare v_email text := lower(trim(p_email)); v_user uuid;\nbegin\n  if not public.is_gerant() then raise exception 'Réservé au gérant'; end if;\n  if v_email !~ '^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$' then return 'Email invalide'; end if;\n  if coalesce(trim(p_prenom), '') = '' then return 'Prénom obligatoire'; end if;\n  if p_role not in ('serveur','gerant') then return 'Rôle invalide'; end if;\n  insert into public.staff_autorises (email, prenom, role) values (v_email, trim(p_prenom), p_role)\n  on conflict (email) do update set prenom = excluded.prenom, role = excluded.role;\n  select id into v_user from auth.users where lower(email) = v_email;\n  if v_user is not null then\n    insert into public.staff (user_id, prenom, role) values (v_user, trim(p_prenom), p_role)\n    on conflict (user_id) do update set prenom = excluded.prenom, role = excluded.role;\n  end if;\n  return 'OK';\nend; $function$\n",
+   "{postgres=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "ajouter_staff_si_autorise()",
+   "CREATE OR REPLACE FUNCTION public.ajouter_staff_si_autorise()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\nbegin\n  insert into public.staff (user_id, prenom, role)\n  select new.id, a.prenom, a.role from public.staff_autorises a\n  where lower(a.email) = lower(new.email)\n  on conflict (user_id) do nothing;\n  return new;\nend;\n$function$\n",
+   null
+  ],
+  [
+   "alertes_statuts()",
+   "CREATE OR REPLACE FUNCTION public.alertes_statuts()\n RETURNS TABLE(type text, client_id uuid, prenom text, nom text, telephone text, ancien text, nouveau text, points bigint, manque bigint, quand timestamp with time zone, vu boolean, alerte_id bigint, notif boolean, sms_ok boolean, prevenu_le timestamp with time zone)\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\n#variable_conflict use_column\ndeclare v_marge int;\nbegin\n  if not public.is_gerant() then raise exception 'Réservé au gérant'; end if;\n  select greatest(alerte_points_avant_statut, notif_seuil_points) into v_marge from public.reglages where id = 1;\n\n  return query\n  select 'changement'::text, cs.client_id, c.prenom, c.nom, c.telephone,\n         cs.ancien, cs.nouveau, cs.points, null::bigint, cs.cree_le, cs.vu, cs.id,\n         exists (select 1 from public.push_abonnements a where a.client_id = c.id),\n         (c.consent_sms_promo and c.telephone is not null), null::timestamptz\n    from public.changements_statut cs join public.clients c on c.id = cs.client_id\n   where cs.cree_le > now() - interval '60 days'\n  union all\n  select 'bientot'::text, x.id, x.prenom, x.nom, x.telephone,\n         x.statut, s.nom, x.cumul, s.seuil - x.cumul, null::timestamptz, null::boolean, null::bigint,\n         exists (select 1 from public.push_abonnements a where a.client_id = x.id),\n         (x.consent_sms_promo and x.telephone is not null),\n         (select p.notifie_le from public.proximite_statut p where p.client_id = x.id and p.statut_vise = s.nom)\n    from (select c.id, c.prenom, c.nom, c.telephone, c.statut, c.consent_sms_promo, public.points_cumules(c.id) as cumul\n            from public.clients c) x\n    cross join lateral (select nom, seuil from public.statuts st\n                         where st.seuil > x.cumul order by st.seuil asc limit 1) s\n   where s.seuil - x.cumul <= v_marge;\nend; $function$\n",
+   "{postgres=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "annuler_derniere_operation(text)",
+   "CREATE OR REPLACE FUNCTION public.annuler_derniere_operation(p_qr text)\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\ndeclare v_client uuid; v_op json; v_quand timestamptz; v_parr int;\nbegin\n  if not public.is_staff() then raise exception 'Accès réservé à l''équipe'; end if;\n  v_op := public.derniere_operation(p_qr);\n  if v_op is null then return 'Rien à annuler (15 minutes maximum)'; end if;\n  select id into v_client from public.clients where qr_token = p_qr;\n  v_quand := (v_op->>'quand')::timestamptz;\n  perform set_config('fds.silence', 'on', true);   -- pas d'alerte de statut pour une correction\n  if v_op->>'type' = 'cafe' then\n    delete from public.cafes_abonnement where client_id = v_client and servi_le = v_quand;\n  else\n    -- annule aussi les points de parrainage donnés lors du même achat (filleul et parrain)\n    v_parr := (select count(*) from public.mouvements_points where client_id = v_client and created_at = v_quand and motif = 'parrainage');\n    if v_parr > 0 then\n      delete from public.mouvements_points\n       where created_at = v_quand and motif = 'parrainage' and client_id <> v_client\n         and libelle = 'Parrainage de ' || (select prenom from public.clients where id = v_client);\n      update public.clients set parrainage_recompense = false where id = v_client;\n    end if;\n    delete from public.mouvements_points where client_id = v_client and created_at = v_quand;\n  end if;\n  perform set_config('fds.silence', 'off', true);\n  insert into public.annulations (client_id, quoi, detail, annule_par) values (v_client, v_op->>'type', v_op->>'texte', auth.uid());\n  return 'OK';\nend; $function$\n",
+   "{postgres=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "apercu_annonce(text,text)",
+   "CREATE OR REPLACE FUNCTION public.apercu_annonce(p_groupe text, p_statut text DEFAULT NULL::text)\n RETURNS json\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\nbegin\n  if not public.is_gerant() then raise exception 'Réservé au gérant'; end if;\n  return json_build_object(\n    'membres', (select count(*) from public.membres_groupe(p_groupe, p_statut)),\n    'destinataires', (select count(*) from public.destinataires_annonce(p_groupe, p_statut)),\n    'derniere_annonce', (select max(envoye_le) from public.annonces));\nend; $function$\n",
+   "{postgres=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "appliquer_parrainage(text)",
+   "CREATE OR REPLACE FUNCTION public.appliquer_parrainage(p_code text)\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\ndeclare v_parrain uuid; r public.reglages;\nbegin\n  select * into r from public.reglages where id = 1;\n  if not r.parrainage_actif then return 'Le parrainage est en pause'; end if;\n  if auth.uid() is null then return 'Non connecté'; end if;\n  if exists (select 1 from public.clients where id = auth.uid() and parrain_id is not null) then return 'Tu as déjà un parrain'; end if;\n  if exists (select 1 from public.mouvements_points where client_id = auth.uid() and motif = 'achat') then\n    return 'Le code doit être saisi avant le premier achat';\n  end if;\n  select id into v_parrain from public.clients where code_parrainage = upper(trim(p_code));\n  if v_parrain is null then return 'Code inconnu'; end if;\n  if v_parrain = auth.uid() then return 'Tu ne peux pas te parrainer toi-même'; end if;\n  update public.clients set parrain_id = v_parrain where id = auth.uid();\n  return 'OK';\nend;\n$function$\n",
+   "{postgres=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "bon_ticket_agir_gerant()",
+   "CREATE OR REPLACE FUNCTION public.bon_ticket_agir_gerant()\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'extensions'\nAS $function$\ndeclare u uuid;\nbegin\n  select user_id into u from staff where role = 'gerant' order by created_at limit 1;\n  if u is null then raise exception 'Aucun compte gérant dans l''appli fidélité.'; end if;\n  perform set_config('request.jwt.claim.sub', u::text, true);\n  perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);\n  return u;\nend $function$\n",
+   "{postgres=X/postgres}"
+  ],
+  [
+   "bon_ticket_info(text)",
+   "CREATE OR REPLACE FUNCTION public.bon_ticket_info(p_hash text)\n RETURNS json\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\ndeclare b bons_ticket; r reglages;\nbegin\n  select * into b from bons_ticket where code_hash = p_hash;\n  select * into r from reglages where id = 1;\n  return json_build_object(\n    'etat', case when b.code_hash is null then 'inconnu' when b.annule_le is not null then 'annule'\n                 when b.utilise_le is not null then 'utilise' when b.expire_le < now() then 'expire' else 'ok' end,\n    'montant', b.montant, 'expire_le', b.expire_le,\n    'programme_actif', coalesce(r.programme_actif, false), 'points_par_euro', r.points_par_euro);\nend $function$\n",
+   "{postgres=X/postgres,service_role=X/postgres}"
+  ],
+  [
+   "bon_ticket_utiliser(text,text)",
+   "CREATE OR REPLACE FUNCTION public.bon_ticket_utiliser(p_hash text, p_jeton text)\n RETURNS json\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'extensions'\nAS $function$\ndeclare b bons_ticket; cid uuid; pts int;\nbegin\n  select * into b from bons_ticket where code_hash = p_hash for update;\n  if b.code_hash is null then raise exception 'Ce QR code n''est pas reconnu.'; end if;\n  if b.annule_le is not null then raise exception 'Ce ticket a été annulé.'; end if;\n  if b.utilise_le is not null then raise exception 'Les points de ce ticket ont déjà été crédités.'; end if;\n  if b.expire_le < now() then raise exception 'Ce QR code a expiré.'; end if;\n  select id into cid from clients where qr_token = p_jeton;\n  if cid is null then raise exception 'Carte inconnue.'; end if;\n  perform bon_ticket_agir_gerant();\n  pts := crediter_achat(p_jeton, b.montant);\n  update mouvements_points set libelle = left('QR ticket · ' || b.ref, 80)\n    where client_id = cid and motif = 'achat' and libelle is null and created_at >= now();  -- now() = début de cette transaction\n  update bons_ticket set utilise_le = now(), client_id = cid, points = coalesce(pts, 0) where code_hash = p_hash;\n  return json_build_object('ok', true, 'points', coalesce(pts, 0),\n    'solde', (select coalesce(sum(points), 0) from mouvements_points where client_id = cid));\nend $function$\n",
+   "{postgres=X/postgres,service_role=X/postgres}"
+  ],
+  [
+   "caisse_bon_annuler(text,text,text)",
+   "CREATE OR REPLACE FUNCTION public.caisse_bon_annuler(p_code text, p_hash text, p_ref text)\n RETURNS json\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'extensions'\nAS $function$\ndeclare u uuid; b bons_ticket;\nbegin\n  u := pont_caisse_verifier(p_code);\n  select * into b from bons_ticket where code_hash = p_hash for update;\n  if b.code_hash is null or b.annule_le is not null then return json_build_object('ok', true, 'points', 0); end if;\n  update bons_ticket set annule_le = now() where code_hash = p_hash;\n  if b.utilise_le is not null and coalesce(b.points, 0) > 0 and b.client_id is not null then\n    insert into mouvements_points (client_id, points, motif, libelle, saisi_par)\n    values (b.client_id, -b.points, 'correction', left('Avoir caisse · ' || coalesce(p_ref, b.ref), 80), u);\n    return json_build_object('ok', true, 'points', -b.points);\n  end if;\n  return json_build_object('ok', true, 'points', 0);\nend $function$\n",
+   "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "caisse_bon_creer(text,text,numeric,text,integer)",
+   "CREATE OR REPLACE FUNCTION public.caisse_bon_creer(p_code text, p_hash text, p_montant numeric, p_ref text, p_jours integer)\n RETURNS json\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'extensions'\nAS $function$\nbegin\n  perform pont_caisse_verifier(p_code);\n  if coalesce(p_hash, '') !~ '^[0-9a-f]{64}$' then raise exception 'Bon invalide.'; end if;\n  if coalesce(p_montant, 0) <= 0 then raise exception 'Montant invalide.'; end if;\n  insert into bons_ticket (code_hash, montant, ref, expire_le)\n  values (p_hash, p_montant, left(coalesce(p_ref, ''), 60), now() + make_interval(days => greatest(1, least(30, coalesce(p_jours, 7)))))\n  on conflict (code_hash) do nothing;\n  return json_build_object('ok', true, 'expire_le', (select expire_le from bons_ticket where code_hash = p_hash));\nend $function$\n",
+   "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "caisse_cadeau(text,text,integer)",
+   "CREATE OR REPLACE FUNCTION public.caisse_cadeau(p_code text, p_qr text, p_cadeau integer)\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'extensions'\nAS $function$\nbegin\n  perform pont_caisse_verifier(p_code);\n  return utiliser_cadeau(pont_caisse_jeton(p_qr), p_cadeau);\nend $function$\n",
+   "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "caisse_cafe(text,text,text)",
+   "CREATE OR REPLACE FUNCTION public.caisse_cafe(p_code text, p_qr text, p_boisson text)\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'extensions'\nAS $function$\nbegin\n  perform pont_caisse_verifier(p_code);\n  return valider_cafe(pont_caisse_jeton(p_qr), p_boisson);\nend $function$\n",
+   "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "caisse_crediter(text,text,numeric,text)",
+   "CREATE OR REPLACE FUNCTION public.caisse_crediter(p_code text, p_qr text, p_montant numeric, p_ref text)\n RETURNS json\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'extensions'\nAS $function$\ndeclare j text := pont_caisse_jeton(p_qr); pts int; cid uuid;\nbegin\n  perform pont_caisse_verifier(p_code);\n  pts := crediter_achat(j, p_montant);\n  select id into cid from clients where qr_token = j;\n  update mouvements_points set libelle = left('Caisse · ' || coalesce(p_ref, ''), 80)\n    where client_id = cid and motif = 'achat' and libelle is null and created_at >= now();\n  return json_build_object('ok', true, 'points', pts, 'solde', (select coalesce(sum(points), 0) from mouvements_points where client_id = cid),\n    'statut', (select statut from clients where id = cid));\nend $function$\n",
+   "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "caisse_crediter_une_fois(text,text,numeric,text)",
+   "CREATE OR REPLACE FUNCTION public.caisse_crediter_une_fois(p_code text, p_qr text, p_montant numeric, p_ref text)\n RETURNS json\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'extensions'\nAS $function$\ndeclare cid uuid; deja int; etiquette text := left('Caisse · ' || coalesce(p_ref, ''), 80);\nbegin\n  perform pont_caisse_verifier(p_code);\n  if coalesce(trim(p_ref), '') = '' then raise exception 'Numéro de ticket manquant.'; end if;\n  select id into cid from clients where qr_token = pont_caisse_jeton(p_qr);\n  if cid is null then raise exception 'Carte inconnue.'; end if;\n  perform pg_advisory_xact_lock(hashtext(cid::text || etiquette));   -- deux envois au même instant passent l'un après l'autre\n  select points into deja from mouvements_points where client_id = cid and motif = 'achat' and libelle = etiquette order by created_at limit 1;\n  if found then\n    return json_build_object('ok', true, 'deja', true, 'points', deja, 'solde', (select coalesce(sum(points), 0) from mouvements_points where client_id = cid),\n      'statut', (select statut from clients where id = cid));\n  end if;\n  return caisse_crediter(p_code, p_qr, p_montant, p_ref);\nend $function$\n",
+   "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "caisse_debiter(text,text,integer,text)",
+   "CREATE OR REPLACE FUNCTION public.caisse_debiter(p_code text, p_qr text, p_points integer, p_ref text)\n RETURNS json\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'extensions'\nAS $function$\ndeclare u uuid; cid uuid;\nbegin\n  u := pont_caisse_verifier(p_code);\n  select id into cid from clients where qr_token = pont_caisse_jeton(p_qr);\n  if cid is null then return json_build_object('ok', false, 'message', 'Carte inconnue.'); end if;\n  if coalesce(p_points, 0) <= 0 then return json_build_object('ok', true, 'points', 0); end if;\n  insert into mouvements_points (client_id, points, motif, libelle, saisi_par) values (cid, -p_points, 'correction', left('Avoir caisse · ' || coalesce(p_ref, ''), 80), u);\n  return json_build_object('ok', true, 'points', -p_points);\nend $function$\n",
+   "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "caisse_fiche(text,text)",
+   "CREATE OR REPLACE FUNCTION public.caisse_fiche(p_code text, p_qr text)\n RETURNS json\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'extensions'\nAS $function$\ndeclare r reglages; c clients; solde bigint; maintenant timestamp := now() at time zone 'Europe/Paris'; h time := (now() at time zone 'Europe/Paris')::time;\n  prochain statuts;\nbegin\n  perform pont_caisse_verifier(p_code);\n  select * into r from reglages where id = 1;\n  select * into c from clients where qr_token = pont_caisse_jeton(p_qr);\n  if c.id is null then return json_build_object('ok', false, 'message', 'Carte inconnue.'); end if;\n  select coalesce(sum(points), 0) into solde from mouvements_points where client_id = c.id;\n  select * into prochain from statuts where seuil > points_cumules(c.id) order by seuil limit 1;\n  return json_build_object('ok', true, 'jeton', c.qr_token, 'prenom', c.prenom, 'initiale', left(coalesce(c.nom, ''), 1),\n    'statut', c.statut, 'points', solde,\n    'prochain_statut', prochain.nom, 'manque', case when prochain.id is not null then prochain.seuil - points_cumules(c.id) end,\n    'programme_actif', r.programme_actif, 'points_par_euro', r.points_par_euro,\n    'abonnement', json_build_object(\n      'actif', exists (select 1 from abonnements where client_id = c.id and statut = 'actif' and maintenant::date between debut and fin_periode),\n      'cafe_pris', exists (select 1 from cafes_abonnement where client_id = c.id and jour = maintenant::date),\n      'boissons', r.abonnement_boissons,\n      'creneau', (h >= r.creneau1_debut and h < r.creneau1_fin) or (r.creneau2_actif and h >= r.creneau2_debut and h < r.creneau2_fin),\n      'creneaux', to_char(r.creneau1_debut, 'HH24\"h\"MI') || '–' || to_char(r.creneau1_fin, 'HH24\"h\"MI')\n        || case when r.creneau2_actif then ' / ' || to_char(r.creneau2_debut, 'HH24\"h\"MI') || '–' || to_char(r.creneau2_fin, 'HH24\"h\"MI') else '' end),\n    'anniversaire', case when r.anniversaire_actif and c.date_naissance is not null\n        and to_char(c.date_naissance, 'MMDD') = to_char(maintenant, 'MMDD') then coalesce(r.anniversaire_offre, 'Anniversaire') end,\n    'cadeaux', (select coalesce(json_agg(json_build_object('id', id, 'libelle', libelle, 'cout', cout_points, 'possible', cout_points <= solde) order by cout_points), '[]'::json)\n      from cadeaux where actif));\nend $function$\n",
+   "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "caisse_ping(text)",
+   "CREATE OR REPLACE FUNCTION public.caisse_ping(p_code text)\n RETURNS json\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'extensions'\nAS $function$\ndeclare r reglages;\nbegin\n  perform pont_caisse_verifier(p_code);\n  select * into r from reglages where id = 1;\n  return json_build_object('ok', true, 'programme_actif', r.programme_actif, 'points_par_euro', r.points_par_euro,\n    'points_par_visite', r.points_par_visite, 'abonnement_actif', r.abonnement_actif, 'clients', (select count(*) from clients));\nend $function$\n",
+   "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "choisir_annonces(boolean)",
+   "CREATE OR REPLACE FUNCTION public.choisir_annonces(p_oui boolean)\n RETURNS void\n LANGUAGE sql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\n  update public.clients set consent_push_promo = p_oui, consent_push_promo_le = case when p_oui then now() end\n   where id = auth.uid();\n$function$\n",
+   "{postgres=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "clients_a_relancer()",
+   "CREATE OR REPLACE FUNCTION public.clients_a_relancer()\n RETURNS TABLE(id uuid, prenom text, nom text, telephone text, derniere_venue date)\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\n#variable_conflict use_column\ndeclare v_jours int;\nbegin\n  if not public.is_gerant() then raise exception 'Réservé au gérant'; end if;\n  select relance_jours into v_jours from public.reglages where id = 1;\n  return query\n  with venues as (\n    select client_id, jour from public.cafes_abonnement\n    union\n    select client_id, (created_at at time zone 'Europe/Paris')::date from public.mouvements_points where motif = 'achat'\n  )\n  select c.id, c.prenom, c.nom, c.telephone, max(v.jour)\n    from public.clients c left join venues v on v.client_id = c.id\n   where c.consent_sms_promo and c.telephone is not null and c.telephone <> ''\n   group by c.id, c.prenom, c.nom, c.telephone\n  having max(v.jour) is null or max(v.jour) < (now() at time zone 'Europe/Paris')::date - v_jours\n   order by max(v.jour) nulls first;\nend;\n$function$\n",
+   "{postgres=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "crediter_achat(text,numeric)",
+   "CREATE OR REPLACE FUNCTION public.crediter_achat(p_qr text, p_montant numeric)\n RETURNS integer\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\ndeclare\n  v_client uuid; v_parrain uuid; v_deja boolean; v_points int; v_bonus int := 0; r public.reglages;\n  v_now timestamp := now() at time zone 'Europe/Paris';\nbegin\n  if not public.is_staff() then raise exception 'Accès réservé à l''équipe'; end if;\n  if p_montant is null or p_montant <= 0 or p_montant > 10000 then raise exception 'Montant invalide'; end if;\n  select * into r from public.reglages where id = 1;\n  if not r.programme_actif then raise exception 'Programme en pause'; end if;\n  select id, parrain_id, parrainage_recompense into v_client, v_parrain, v_deja from public.clients where qr_token = p_qr;\n  if v_client is null then raise exception 'Carte inconnue'; end if;\n\n  v_points := floor(p_montant * r.points_par_euro)::int;\n  insert into public.mouvements_points (client_id, points, motif, montant_eur, saisi_par)\n  values (v_client, v_points, 'achat', p_montant, auth.uid());\n\n  if r.happy_actif and extract(isodow from v_now)::int = any(r.happy_jours)\n     and v_now::time >= r.happy_debut and v_now::time < r.happy_fin then\n    v_bonus := floor(v_points * (r.happy_multiplicateur - 1))::int;\n    if v_bonus > 0 then\n      insert into public.mouvements_points (client_id, points, motif, libelle, saisi_par)\n      values (v_client, v_bonus, 'happy_hour', 'Happy hour ×' || trim(to_char(r.happy_multiplicateur, 'FM90.##')), auth.uid());\n      v_points := v_points + v_bonus;\n    end if;\n  end if;\n\n  if r.points_par_visite > 0 and not exists (\n      select 1 from public.mouvements_points where client_id = v_client and motif = 'visite'\n         and (created_at at time zone 'Europe/Paris')::date = v_now::date) then\n    insert into public.mouvements_points (client_id, points, motif, saisi_par)\n    values (v_client, r.points_par_visite, 'visite', auth.uid());\n    v_points := v_points + r.points_par_visite;\n  end if;\n\n  if r.parrainage_actif and v_parrain is not null and not v_deja then\n    if r.parrainage_points_filleul > 0 then\n      insert into public.mouvements_points (client_id, points, motif, libelle, saisi_par)\n      values (v_client, r.parrainage_points_filleul, 'parrainage', 'Bienvenue (parrainage)', auth.uid());\n      v_points := v_points + r.parrainage_points_filleul;\n    end if;\n    if r.parrainage_points_parrain > 0 then\n      insert into public.mouvements_points (client_id, points, motif, libelle, saisi_par)\n      select v_parrain, r.parrainage_points_parrain, 'parrainage', 'Parrainage de ' || prenom, auth.uid()\n        from public.clients where id = v_client;\n    end if;\n    update public.clients set parrainage_recompense = true where id = v_client;\n  end if;\n\n  update public.clients set derniere_visite = now() where id = v_client;\n  return v_points;\nend;\n$function$\n",
+   "{postgres=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "creer_client_rapide(text)",
+   "CREATE OR REPLACE FUNCTION public.creer_client_rapide(p_tel text)\n RETURNS json\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'extensions'\nAS $function$\ndeclare\n  v_tel text := public.tel_normalise(p_tel);\n  c public.clients;\n  p public.pre_inscriptions;\nbegin\n  if not (public.is_staff() or public.is_gerant()) then\n    raise exception 'Réservé à l''équipe';\n  end if;\n  if v_tel is null or v_tel !~ '^0[1-9][0-9]{8}$' then\n    return json_build_object('ok', false, 'message', 'Numéro invalide (10 chiffres, ex. 06 12 34 56 78).');\n  end if;\n  select * into c from public.clients where public.tel_normalise(telephone) = v_tel limit 1;\n  if c.id is not null then\n    return json_build_object('ok', true, 'etat', 'existe', 'client_id', c.id,\n      'prenom', c.prenom, 'nom', c.nom, 'qr', c.qr_token);\n  end if;\n  select * into p from public.pre_inscriptions where public.tel_normalise(telephone) = v_tel;\n  if p.id is not null then\n    return json_build_object('ok', true, 'etat', 'en_attente', 'jeton', p.jeton, 'telephone', v_tel, 'cree_le', p.cree_le);\n  end if;\n  insert into public.pre_inscriptions (telephone, cree_par) values (v_tel, auth.uid()) returning * into p;\n  return json_build_object('ok', true, 'etat', 'cree', 'jeton', p.jeton, 'telephone', v_tel);\nend $function$\n",
+   "{postgres=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "demarrer_abonnement(uuid,text,text,boolean)",
+   "CREATE OR REPLACE FUNCTION public.demarrer_abonnement(p_client uuid, p_customer text, p_subscription text, p_execution_immediate boolean)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\ndeclare v_auj date := (now() at time zone 'Europe/Paris')::date; v_pts int; v_jours int;\nbegin\n  if exists (select 1 from public.abonnements where stripe_subscription_id = p_subscription) then return; end if;\n  insert into public.abonnements (client_id, stripe_customer_id, stripe_subscription_id, statut, debut, fin_periode,\n                                  execution_immediate, cgv_acceptees_le)\n  -- sans demande expresse, le service ne démarre qu'après le délai de rétractation de 14 jours (art. L221-25)\n  values (p_client, p_customer, p_subscription, 'actif', case when p_execution_immediate then v_auj else v_auj + 14 end,\n          (date_trunc('month', v_auj) + interval '1 month - 1 day')::date, p_execution_immediate, now());\n  -- Points pour les jours déjà écoulés du mois (CGV art. 4)\n  select points_prorata_jour into v_pts from public.reglages where id = 1;\n  v_jours := extract(day from v_auj)::int - 1;\n  if coalesce(v_pts, 0) > 0 and v_jours > 0 then\n    insert into public.mouvements_points (client_id, points, motif, libelle)\n    values (p_client, v_pts * v_jours, 'prorata_abonnement', v_jours || ' jour' || case when v_jours > 1 then 's' else '' end || ' déjà écoulé' || case when v_jours > 1 then 's' else '' end);\n  end if;\nend; $function$\n",
+   "{postgres=X/postgres,service_role=X/postgres}"
+  ],
+  [
+   "derniere_operation(text)",
+   "CREATE OR REPLACE FUNCTION public.derniere_operation(p_qr text)\n RETURNS json\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\ndeclare v_client uuid; v_mvt timestamptz; v_cafe timestamptz; v_pts int; v_eur numeric; v_motifs text; v_boisson text;\nbegin\n  if not public.is_staff() then raise exception 'Accès réservé à l''équipe'; end if;\n  select id into v_client from public.clients where qr_token = p_qr;\n  if v_client is null then return null; end if;\n  select max(created_at) into v_mvt from public.mouvements_points\n   where client_id = v_client and motif in ('achat','visite','happy_hour','parrainage','cadeau') and created_at > now() - interval '15 minutes';\n  select max(servi_le) into v_cafe from public.cafes_abonnement where client_id = v_client and servi_le > now() - interval '15 minutes';\n  if v_mvt is null and v_cafe is null then return null; end if;\n  if v_cafe is not null and (v_mvt is null or v_cafe > v_mvt) then\n    select boisson into v_boisson from public.cafes_abonnement where client_id = v_client and servi_le = v_cafe;\n    return json_build_object('type', 'cafe', 'quand', v_cafe, 'texte', 'Café de l''abonnement (' || v_boisson || ')');\n  end if;\n  select sum(points), max(montant_eur), string_agg(distinct motif, ',') into v_pts, v_eur, v_motifs\n    from public.mouvements_points where client_id = v_client and created_at = v_mvt;\n  return json_build_object('type', 'points', 'quand', v_mvt,\n    'texte', case when v_motifs like '%cadeau%' then 'Cadeau échangé (' || v_pts || ' pts)'\n                  else 'Achat' || coalesce(' de ' || replace(to_char(v_eur, 'FM99990.00'), '.', ',') || ' €', '') || ' (+' || v_pts || ' pts)' end);\nend; $function$\n",
+   "{postgres=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "destinataires_annonce(text,text)",
+   "CREATE OR REPLACE FUNCTION public.destinataires_annonce(p_groupe text, p_statut text DEFAULT NULL::text)\n RETURNS TABLE(client_id uuid)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\n  select g.client_id from public.membres_groupe(p_groupe, p_statut) g\n    join public.clients c on c.id = g.client_id\n   where c.consent_push_promo\n     and exists (select 1 from public.push_abonnements a where a.client_id = c.id);\n$function$\n",
+   "{postgres=X/postgres,service_role=X/postgres}"
+  ],
+  [
+   "dossiers_a_completer()",
+   "CREATE OR REPLACE FUNCTION public.dossiers_a_completer()\n RETURNS TABLE(id uuid, telephone text, jeton text, cree_le timestamp with time zone, relance_le timestamp with time zone)\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\n#variable_conflict use_column\nbegin\n  if not public.is_gerant() then raise exception 'Réservé au gérant'; end if;\n  return query\n    select p.id, p.telephone, p.jeton, p.cree_le, p.relance_le\n    from public.pre_inscriptions p\n    where p.cree_le < now() - interval '2 days'\n    order by p.relance_le nulls first, p.cree_le;\nend $function$\n",
+   "{postgres=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "enregistrer_push(text,text,text)",
+   "CREATE OR REPLACE FUNCTION public.enregistrer_push(p_endpoint text, p_p256dh text, p_auth text)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\nbegin\n  if not exists (select 1 from public.clients where id = auth.uid()) then raise exception 'Pas de carte'; end if;\n  delete from public.push_abonnements where endpoint = p_endpoint;\n  insert into public.push_abonnements (client_id, endpoint, p256dh, auth) values (auth.uid(), p_endpoint, p_p256dh, p_auth);\nend; $function$\n",
+   "{postgres=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "enregistrer_statuts(jsonb)",
+   "CREATE OR REPLACE FUNCTION public.enregistrer_statuts(p_statuts jsonb)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\ndeclare x jsonb;\nbegin\n  if not public.is_gerant() then raise exception 'Réservé au gérant'; end if;\n  if jsonb_array_length(p_statuts) = 0 then raise exception 'Il faut au moins un statut'; end if;\n  if not exists (select 1 from jsonb_array_elements(p_statuts) e where (e->>'seuil')::int = 0) then\n    raise exception 'Le premier statut doit commencer à 0 point';\n  end if;\n  perform set_config('fds.silence', 'on', true);\n  delete from public.statuts\n   where id not in (select (e->>'id')::int from jsonb_array_elements(p_statuts) e where e ? 'id' and e->>'id' is not null);\n  update public.statuts set nom = '~' || id || '~' || nom, seuil = 1000000 + id\n   where id in (select (e->>'id')::int from jsonb_array_elements(p_statuts) e where e->>'id' is not null);\n  for x in select * from jsonb_array_elements(p_statuts) loop\n    if x->>'id' is not null then\n      update public.statuts set nom = x->>'nom', seuil = (x->>'seuil')::int, avantage = nullif(x->>'avantage','')\n       where id = (x->>'id')::int;\n    else\n      insert into public.statuts (nom, seuil, avantage) values (x->>'nom', (x->>'seuil')::int, nullif(x->>'avantage',''));\n    end if;\n  end loop;\n  update public.clients c set statut = public.statut_pour(public.points_cumules(c.id)) where c.id is not null;\n  perform set_config('fds.silence', 'off', true);\nend;\n$function$\n",
+   "{postgres=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "etat_notif_client(uuid)",
+   "CREATE OR REPLACE FUNCTION public.etat_notif_client(p_client uuid)\n RETURNS json\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\nbegin\n  if not public.is_gerant() then raise exception 'Réservé au gérant'; end if;\n  return json_build_object(\n    'notif', exists (select 1 from public.push_abonnements where client_id = p_client),\n    'annonces', coalesce((select consent_push_promo from public.clients where id = p_client), false),\n    'derniere', (select max(envoye_le) from public.notifications_envoyees where client_id = p_client));\nend; $function$\n",
+   "{postgres=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "fidele_carte_par_email(text)",
+   "CREATE OR REPLACE FUNCTION public.fidele_carte_par_email(p_email text)\n RETURNS json\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\n  select json_build_object('prenom', prenom, 'qr', qr_token) from clients where email = lower(trim(p_email)) limit 1;\n$function$\n",
+   "{postgres=X/postgres,service_role=X/postgres}"
+  ],
+  [
+   "fidele_creer_carte(uuid,text,text,text,text,date,boolean)",
+   "CREATE OR REPLACE FUNCTION public.fidele_creer_carte(p_id uuid, p_email text, p_prenom text, p_nom text, p_tel text, p_naissance date, p_sms boolean)\n RETURNS json\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'extensions'\nAS $function$\ndeclare c clients;\nbegin\n  insert into clients (id, email, prenom, nom, telephone, date_naissance, cgu_acceptees_le, consent_sms_promo, consent_sms_promo_le)\n  values (p_id, lower(trim(p_email)), trim(p_prenom), nullif(trim(coalesce(p_nom, '')), ''), nullif(trim(coalesce(p_tel, '')), ''), p_naissance,\n          now(), coalesce(p_sms, false), case when coalesce(p_sms, false) then now() end)\n  returning * into c;\n  return json_build_object('prenom', c.prenom, 'qr', c.qr_token);\nend $function$\n",
+   "{postgres=X/postgres,service_role=X/postgres}"
+  ],
+  [
+   "fidele_est_staff(uuid)",
+   "CREATE OR REPLACE FUNCTION public.fidele_est_staff(p_user uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$ select exists (select 1 from staff where user_id = p_user); $function$\n",
+   "{postgres=X/postgres,service_role=X/postgres}"
+  ],
+  [
+   "historique_client(uuid)",
+   "CREATE OR REPLACE FUNCTION public.historique_client(p_client uuid)\n RETURNS TABLE(quand timestamp with time zone, quoi text, detail text, points integer)\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\n#variable_conflict use_column\nbegin\n  if not public.is_gerant() then raise exception 'Réservé au gérant'; end if;\n  return query\n  select * from (\n    select m.created_at, m.motif,\n           coalesce(m.libelle, case when m.montant_eur is not null then to_char(m.montant_eur, 'FM999990.00') || ' €' else '' end),\n           m.points\n      from public.mouvements_points m where m.client_id = p_client\n    union all\n    select ca.servi_le, 'cafe_abonnement', ca.boisson, 0\n      from public.cafes_abonnement ca where ca.client_id = p_client\n  ) h order by 1 desc limit 50;\nend;\n$function$\n",
+   "{postgres=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "is_gerant()",
+   "CREATE OR REPLACE FUNCTION public.is_gerant()\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\n  select exists (select 1 from public.staff where user_id = auth.uid() and role = 'gerant');\n$function$\n",
+   "{=X/postgres,postgres=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "is_staff()",
+   "CREATE OR REPLACE FUNCTION public.is_staff()\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\n  select exists (select 1 from public.staff where user_id = auth.uid());\n$function$\n",
+   "{=X/postgres,postgres=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "journaliser_statut()",
+   "CREATE OR REPLACE FUNCTION public.journaliser_statut()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\ndeclare v_anc int; v_nouv int; v_sens text;\nbegin\n  if coalesce(current_setting('fds.silence', true), '') = 'on' then return null; end if;\n  if new.statut is distinct from old.statut then\n    select seuil into v_anc  from public.statuts where nom = old.statut;\n    select seuil into v_nouv from public.statuts where nom = new.statut;\n    v_sens := case when v_anc is null or v_nouv is null then 'renommage'\n                   when v_nouv > v_anc then 'hausse' else 'baisse' end;\n    if v_sens <> 'renommage' then\n      insert into public.changements_statut (client_id, ancien, nouveau, sens, points)\n      values (new.id, old.statut, new.statut, v_sens, public.points_cumules(new.id));\n    end if;\n  end if;\n  return null;\nend;\n$function$\n",
+   null
+  ],
+  [
+   "liste_clients()",
+   "CREATE OR REPLACE FUNCTION public.liste_clients()\n RETURNS TABLE(id uuid, prenom text, nom text, email text, telephone text, date_naissance date, statut text, consent_sms_promo boolean, inscrit_le timestamp with time zone, points bigint, abonnement text, abonnement_fin date, nb_venues bigint, derniere_venue date, cafes_ce_mois bigint, depense_totale numeric)\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\n#variable_conflict use_column\nbegin\n  if not public.is_gerant() then\n    raise exception 'Réservé au gérant';\n  end if;\n\n  return query\n  with venues as (\n    select client_id, jour from cafes_abonnement\n    union\n    select client_id, (created_at at time zone 'Europe/Paris')::date\n      from mouvements_points where motif in ('achat','visite')\n  ),\n  dernier_abo as (\n    select distinct on (client_id) client_id, statut, fin_periode\n    from abonnements order by client_id, created_at desc\n  )\n  select c.id, c.prenom, c.nom, c.email, c.telephone,\n         c.date_naissance, c.statut, c.consent_sms_promo, c.created_at,\n         coalesce((select sum(m.points) from mouvements_points m where m.client_id = c.id), 0)::bigint,\n         case when a.statut = 'actif'\n                   and a.fin_periode >= (now() at time zone 'Europe/Paris')::date then 'actif'\n              when a.statut is null then 'aucun'\n              else a.statut end,\n         a.fin_periode,\n         (select count(*) from venues v where v.client_id = c.id),\n         (select max(v.jour) from venues v where v.client_id = c.id),\n         (select count(*) from cafes_abonnement ca where ca.client_id = c.id\n            and date_trunc('month', ca.jour) = date_trunc('month', (now() at time zone 'Europe/Paris')::date)),\n         coalesce((select sum(m.montant_eur) from mouvements_points m\n                    where m.client_id = c.id and m.motif = 'achat'), 0)\n  from clients c\n  left join dernier_abo a on a.client_id = c.id\n  order by c.prenom;\nend;\n$function$\n",
+   "{postgres=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "liste_equipe()",
+   "CREATE OR REPLACE FUNCTION public.liste_equipe()\n RETURNS TABLE(email text, prenom text, role text, connecte boolean, moi boolean)\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\n#variable_conflict use_column\nbegin\n  if not public.is_gerant() then raise exception 'Réservé au gérant'; end if;\n  return query\n    select a.email, coalesce(s.prenom, a.prenom), coalesce(s.role, a.role), s.user_id is not null, s.user_id = auth.uid()\n      from public.staff_autorises a\n      left join auth.users u on lower(u.email) = lower(a.email)\n      left join public.staff s on s.user_id = u.id\n     order by (coalesce(s.role, a.role) = 'gerant') desc, 2;\nend; $function$\n",
+   "{postgres=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "liste_groupe_annonce(text,text)",
+   "CREATE OR REPLACE FUNCTION public.liste_groupe_annonce(p_groupe text, p_statut text DEFAULT NULL::text)\n RETURNS TABLE(client_id uuid, prenom text, nom text, statut text, notif boolean, annonces boolean)\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\n#variable_conflict use_column\nbegin\n  if not public.is_gerant() then raise exception 'Réservé au gérant'; end if;\n  return query\n    select c.id, c.prenom, c.nom, c.statut,\n           exists (select 1 from public.push_abonnements a where a.client_id = c.id),\n           c.consent_push_promo\n      from public.membres_groupe(p_groupe, p_statut) g join public.clients c on c.id = g.client_id\n     order by c.prenom, c.nom;\nend; $function$\n",
+   "{postgres=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "maj_statut_client()",
+   "CREATE OR REPLACE FUNCTION public.maj_statut_client()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\ndeclare v_client uuid := coalesce(new.client_id, old.client_id);\nbegin\n  update public.clients\n     set statut = public.statut_pour(public.points_cumules(v_client))\n   where id = v_client;\n  return null;\nend;\n$function$\n",
+   null
+  ],
+  [
+   "maj_tous_statuts()",
+   "CREATE OR REPLACE FUNCTION public.maj_tous_statuts()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\nbegin\n  update public.clients c\n     set statut = public.statut_pour(public.points_cumules(c.id))\n   where c.id is not null;\n  return null;\nend;\n$function$\n",
+   null
+  ],
+  [
+   "marquer_dossier_relance(uuid)",
+   "CREATE OR REPLACE FUNCTION public.marquer_dossier_relance(p_id uuid)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\nbegin\n  if not public.is_gerant() then raise exception 'Réservé au gérant'; end if;\n  update public.pre_inscriptions set relance_le = now() where id = p_id;\nend $function$\n",
+   "{postgres=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "marquer_prevenu(uuid,text)",
+   "CREATE OR REPLACE FUNCTION public.marquer_prevenu(p_client uuid, p_statut text)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\nbegin\n  if not public.is_gerant() then raise exception 'Réservé au gérant'; end if;\n  insert into public.proximite_statut (client_id, statut_vise, depuis, notifie_le) values (p_client, p_statut, now(), now())\n  on conflict (client_id) do update set statut_vise = excluded.statut_vise, notifie_le = now();\nend; $function$\n",
+   "{postgres=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "membres_groupe(text,text)",
+   "CREATE OR REPLACE FUNCTION public.membres_groupe(p_groupe text, p_statut text DEFAULT NULL::text)\n RETURNS TABLE(client_id uuid)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\n  with auj as (select (now() at time zone 'Europe/Paris')::date as d),\n  venues as (\n    select client_id, jour from public.cafes_abonnement\n    union\n    select client_id, (created_at at time zone 'Europe/Paris')::date from public.mouvements_points where motif in ('achat','visite')\n  ),\n  abonnes as (\n    select distinct a.client_id from public.abonnements a, auj\n     where a.statut = 'actif' and a.fin_periode >= auj.d\n  )\n  select c.id from public.clients c, auj\n   where case p_groupe\n     when 'tous'        then true\n     when 'abonnes'     then c.id in (select client_id from abonnes)\n     when 'non_abonnes' then c.id not in (select client_id from abonnes)\n     when 'statut'      then c.statut = p_statut\n     when 'anniv_mois'  then extract(month from c.date_naissance) = extract(month from auj.d)\n     when 'nouveaux'    then c.created_at > now() - interval '30 days'\n     when 'inactifs'    then coalesce((select max(v.jour) from venues v where v.client_id = c.id), c.created_at::date)\n                             < auj.d - (select relance_jours from public.reglages where id = 1)\n     else false end;\n$function$\n",
+   "{postgres=X/postgres,service_role=X/postgres}"
+  ],
+  [
+   "points_cumules(uuid)",
+   "CREATE OR REPLACE FUNCTION public.points_cumules(p_client uuid)\n RETURNS bigint\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\n  select coalesce(sum(points) filter (where points > 0), 0) from public.mouvements_points where client_id = p_client;\n$function$\n",
+   "{postgres=X/postgres,service_role=X/postgres}"
+  ],
+  [
+   "pont_caisse_code_ok(text)",
+   "CREATE OR REPLACE FUNCTION public.pont_caisse_code_ok(p_code text)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public', 'extensions'\nAS $function$\n  select exists (select 1 from pont_caisse where code_hash = encode(digest(coalesce(p_code, ''), 'sha256'), 'hex'));\n$function$\n",
+   "{postgres=X/postgres,service_role=X/postgres}"
+  ],
+  [
+   "pont_caisse_jeton(text)",
+   "CREATE OR REPLACE FUNCTION public.pont_caisse_jeton(p_qr text)\n RETURNS text\n LANGUAGE sql\n IMMUTABLE\nAS $function$ select lower(substring(coalesce(p_qr, '') from '([0-9a-fA-F]{32})')); $function$\n",
+   null
+  ],
+  [
+   "pont_caisse_nouveau_code()",
+   "CREATE OR REPLACE FUNCTION public.pont_caisse_nouveau_code()\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'extensions'\nAS $function$\ndeclare code text := encode(gen_random_bytes(24), 'hex');\nbegin\n  insert into pont_caisse (id, code_hash) values (1, encode(digest(code, 'sha256'), 'hex'))\n  on conflict (id) do update set code_hash = excluded.code_hash, cree_le = now();\n  return code;\nend $function$\n",
+   "{postgres=X/postgres}"
+  ],
+  [
+   "pont_caisse_verifier(text)",
+   "CREATE OR REPLACE FUNCTION public.pont_caisse_verifier(p_code text)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'extensions'\nAS $function$\ndeclare u uuid;\nbegin\n  if not exists (select 1 from pont_caisse where code_hash = encode(digest(coalesce(p_code, ''), 'sha256'), 'hex')) then\n    raise exception 'Liaison caisse refusée (code de liaison incorrect).';\n  end if;\n  select user_id into u from staff where role = 'gerant' order by created_at limit 1;\n  if u is null then raise exception 'Aucun compte gérant dans l''appli fidélité.'; end if;\n  perform set_config('request.jwt.claim.sub', u::text, true);\n  perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);\n  return u;\nend $function$\n",
+   "{postgres=X/postgres}"
+  ],
+  [
+   "pre_inscription_infos(text)",
+   "CREATE OR REPLACE FUNCTION public.pre_inscription_infos(p_jeton text)\n RETURNS json\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\n  select coalesce(\n    (select json_build_object('ok', true, 'telephone', telephone) from public.pre_inscriptions where jeton = p_jeton),\n    json_build_object('ok', false, 'message', 'Lien expiré ou déjà utilisé.'));\n$function$\n",
+   "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "pre_inscription_terminee()",
+   "CREATE OR REPLACE FUNCTION public.pre_inscription_terminee()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\nbegin\n  delete from public.pre_inscriptions\n  where public.tel_normalise(telephone) = public.tel_normalise(new.telephone);\n  return new;\nend $function$\n",
+   null
+  ],
+  [
+   "preparer_notifs_auto()",
+   "CREATE OR REPLACE FUNCTION public.preparer_notifs_auto()\n RETURNS TABLE(client_id uuid, prenom text, statut_vise text, manque bigint)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\n#variable_conflict use_column\ndeclare v_actif boolean; v_seuil int; v_delai int; v_heure int;\nbegin\n  select notif_auto_actif, notif_seuil_points, notif_delai_heures into v_actif, v_seuil, v_delai\n    from public.reglages where id = 1;\n  drop table if exists _proches;\n  create temp table _proches on commit drop as\n    select x.id, x.prenom, s.nom as vise, (s.seuil - x.cumul)::bigint as manque\n      from (select c.id, c.prenom, public.points_cumules(c.id) as cumul from public.clients c) x\n      cross join lateral (select nom, seuil from public.statuts st where st.seuil > x.cumul order by st.seuil limit 1) s\n     where s.seuil - x.cumul <= v_seuil;\n  delete from public.proximite_statut p\n   where not exists (select 1 from _proches q where q.id = p.client_id and q.vise = p.statut_vise);\n  insert into public.proximite_statut (client_id, statut_vise, depuis)\n    select id, vise, now() from _proches on conflict (client_id) do nothing;\n\n  -- envois seulement entre 10 h et 20 h (heure de Paris)\n  v_heure := extract(hour from now() at time zone 'Europe/Paris');\n  if not v_actif or v_heure < 10 or v_heure >= 20 then return; end if;\n\n  return query\n    select q.id, q.prenom, q.vise, q.manque\n      from _proches q join public.proximite_statut p on p.client_id = q.id\n     where p.notifie_le is null\n       and p.depuis <= now() - make_interval(hours => v_delai)\n       and exists (select 1 from public.push_abonnements a where a.client_id = q.id);\nend; $function$\n",
+   "{postgres=X/postgres,service_role=X/postgres}"
+  ],
+  [
+   "reglages_horodatage()",
+   "CREATE OR REPLACE FUNCTION public.reglages_horodatage()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nbegin new.updated_at := now(); return new; end;\n$function$\n",
+   null
+  ],
+  [
+   "retirer_membre(text)",
+   "CREATE OR REPLACE FUNCTION public.retirer_membre(p_email text)\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\ndeclare v_email text := lower(trim(p_email)); v_user uuid;\nbegin\n  if not public.is_gerant() then raise exception 'Réservé au gérant'; end if;\n  select id into v_user from auth.users where lower(email) = v_email;\n  if v_user = auth.uid() then return 'Tu ne peux pas te retirer toi-même'; end if;\n  delete from public.staff_autorises where lower(email) = v_email;\n  if v_user is not null then delete from public.staff where user_id = v_user; end if;\n  return 'OK';\nend; $function$\n",
+   "{postgres=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "statistiques()",
+   "CREATE OR REPLACE FUNCTION public.statistiques()\n RETURNS json\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\ndeclare r public.reglages; v json;\nbegin\n  if not public.is_gerant() then raise exception 'Réservé au gérant'; end if;\n  select * into r from public.reglages where id = 1;\n  with venues as (\n    select client_id, jour from public.cafes_abonnement\n    union\n    select client_id, (created_at at time zone 'Europe/Paris')::date from public.mouvements_points where motif = 'achat'\n  ),\n  achats as (select * from public.mouvements_points where motif = 'achat'),\n  abonnes as (\n    select distinct client_id from public.abonnements\n     where statut = 'actif' and (now() at time zone 'Europe/Paris')::date between debut and fin_periode\n  ),\n  derniere as (select client_id, max(jour) as d from venues group by client_id)\n  select json_build_object(\n    'clients',            (select count(*) from public.clients),\n    'nouveaux_30j',       (select count(*) from public.clients where created_at > now() - interval '30 days'),\n    'abonnes',            (select count(*) from abonnes),\n    'ca_abonnement_mois', (select count(*) from abonnes) * r.abonnement_prix,\n    'visites_30j',        (select count(*) from venues where jour > (now() at time zone 'Europe/Paris')::date - 30),\n    'achats_30j',         (select count(*) from achats where created_at > now() - interval '30 days'),\n    'ca_membres_30j',     (select coalesce(sum(montant_eur), 0) from achats where created_at > now() - interval '30 days'),\n    'panier_moyen_30j',   (select coalesce(round(avg(montant_eur), 2), 0) from achats where created_at > now() - interval '30 days'),\n    'points_gagnes_30j',  (select coalesce(sum(points), 0) from public.mouvements_points where points > 0 and created_at > now() - interval '30 days'),\n    'points_utilises_30j',(select coalesce(-sum(points), 0) from public.mouvements_points where points < 0 and created_at > now() - interval '30 days'),\n    'cadeaux_30j',        (select count(*) from public.mouvements_points where motif = 'cadeau' and created_at > now() - interval '30 days'),\n    'cafes_30j',          (select count(*) from public.cafes_abonnement where jour > (now() at time zone 'Europe/Paris')::date - 30),\n    'parrainages',        (select count(*) from public.clients where parrain_id is not null),\n    'inactifs',           (select count(*) from public.clients c left join derniere d on d.client_id = c.id\n                            where d.d is null or d.d < (now() at time zone 'Europe/Paris')::date - r.relance_jours),\n    'top',                (select coalesce(json_agg(t), '[]') from (\n                             select c.prenom, c.nom, sum(a.montant_eur) as depense, count(*) as achats\n                               from achats a join public.clients c on c.id = a.client_id\n                              where a.created_at > now() - interval '90 days'\n                              group by c.id, c.prenom, c.nom order by depense desc limit 5) t),\n    'semaines',           (select coalesce(json_agg(w order by w.debut), '[]') from (\n                             select g::date as debut,\n                                    (select count(*) from venues v where v.jour >= g::date and v.jour < g::date + 7) as visites,\n                                    (select coalesce(sum(montant_eur), 0) from achats a\n                                      where (a.created_at at time zone 'Europe/Paris')::date >= g::date\n                                        and (a.created_at at time zone 'Europe/Paris')::date < g::date + 7) as ca\n                               from generate_series(date_trunc('week', now() at time zone 'Europe/Paris') - interval '7 weeks',\n                                                    date_trunc('week', now() at time zone 'Europe/Paris'), interval '1 week') g) w)\n  ) into v;\n  return v;\nend;\n$function$\n",
+   "{postgres=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "statut_pour(bigint)",
+   "CREATE OR REPLACE FUNCTION public.statut_pour(p_points bigint)\n RETURNS text\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\n  select coalesce(\n    (select nom from public.statuts where seuil <= p_points order by seuil desc limit 1),\n    (select nom from public.statuts order by seuil asc limit 1),\n    'Membre');\n$function$\n",
+   null
+  ],
+  [
+   "supprimer_dossier_a_completer(uuid)",
+   "CREATE OR REPLACE FUNCTION public.supprimer_dossier_a_completer(p_id uuid)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\nbegin\n  if not public.is_gerant() then raise exception 'Réservé au gérant'; end if;\n  delete from public.pre_inscriptions where id = p_id;\nend $function$\n",
+   "{postgres=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "supprimer_mon_compte()",
+   "CREATE OR REPLACE FUNCTION public.supprimer_mon_compte()\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'auth'\nAS $function$\nbegin\n  if auth.uid() is null then return 'Non connecté'; end if;\n  if public.is_staff() then return 'Compte de l''équipe : demande au gérant'; end if;\n  if exists (select 1 from public.abonnements where client_id = auth.uid() and statut in ('actif','impaye')\n              and resiliation_demandee_le is null) then\n    return 'Résilie d''abord ton abonnement café';\n  end if;\n  delete from auth.users where id = auth.uid();   -- la carte et tout l'historique suivent (cascade)\n  return 'OK';\nend; $function$\n",
+   "{postgres=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "supprimer_push(text)",
+   "CREATE OR REPLACE FUNCTION public.supprimer_push(p_endpoint text)\n RETURNS void\n LANGUAGE sql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\n  delete from public.push_abonnements where endpoint = p_endpoint and client_id = auth.uid();\n$function$\n",
+   "{postgres=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "tel_normalise(text)",
+   "CREATE OR REPLACE FUNCTION public.tel_normalise(t text)\n RETURNS text\n LANGUAGE sql\n IMMUTABLE\nAS $function$\n  select case\n    when t is null or btrim(t) = '' then null\n    else (\n      select case\n        when d like '0033%' then '0' || substr(d, 5)\n        when d like '33%' and length(d) = 11 then '0' || substr(d, 3)\n        else d end\n      from (select regexp_replace(t, '[^0-9]', '', 'g') as d) x)\n  end\n$function$\n",
+   null
+  ],
+  [
+   "utiliser_cadeau(text,integer)",
+   "CREATE OR REPLACE FUNCTION public.utiliser_cadeau(p_qr text, p_cadeau integer)\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\ndeclare v_client uuid; v_solde bigint; c public.cadeaux;\nbegin\n  if not public.is_staff() then raise exception 'Accès réservé à l''équipe'; end if;\n  select id into v_client from public.clients where qr_token = p_qr;\n  if v_client is null then return 'Carte inconnue'; end if;\n  select * into c from public.cadeaux where id = p_cadeau and actif;\n  if c.id is null then return 'Cadeau indisponible'; end if;\n  perform 1 from public.clients where id = v_client for update;\n  select coalesce(sum(points), 0) into v_solde from public.mouvements_points where client_id = v_client;\n  if v_solde < c.cout_points then return 'Pas assez de points (' || v_solde || ' / ' || c.cout_points || ')'; end if;\n  insert into public.mouvements_points (client_id, points, motif, libelle, saisi_par)\n  values (v_client, -c.cout_points, 'cadeau', c.libelle, auth.uid());\n  return 'OK';\nend;\n$function$\n",
+   "{postgres=X/postgres,authenticated=X/postgres}"
+  ],
+  [
+   "valider_cafe(text,text)",
+   "CREATE OR REPLACE FUNCTION public.valider_cafe(p_qr text, p_boisson text)\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\ndeclare\n  v_client uuid;\n  v_now    timestamp := now() at time zone 'Europe/Paris';\n  v_heure  time := v_now::time;\n  r public.reglages;\nbegin\n  if not public.is_staff() then raise exception 'Accès réservé à l''équipe'; end if;\n  select * into r from public.reglages where id = 1;\n  if not r.abonnement_actif then return 'Abonnement café en pause'; end if;\n  if not (p_boisson = any(r.abonnement_boissons)) then return 'Boisson non incluse'; end if;\n\n  select id into v_client from clients where qr_token = p_qr;\n  if v_client is null then return 'Carte inconnue'; end if;\n\n  if not exists (select 1 from abonnements\n                 where client_id = v_client and statut = 'actif'\n                   and v_now::date between debut and fin_periode) then\n    return 'Pas d''abonnement actif';\n  end if;\n\n  if not ((v_heure >= r.creneau1_debut and v_heure < r.creneau1_fin)\n       or (r.creneau2_actif and v_heure >= r.creneau2_debut and v_heure < r.creneau2_fin)) then\n    return 'Hors créneau (' || to_char(r.creneau1_debut,'HH24\"h\"MI') || '–' || to_char(r.creneau1_fin,'HH24\"h\"MI')\n           || case when r.creneau2_actif then ' / ' || to_char(r.creneau2_debut,'HH24\"h\"MI') || '–' || to_char(r.creneau2_fin,'HH24\"h\"MI') else '' end || ')';\n  end if;\n\n  begin\n    insert into cafes_abonnement (client_id, jour, boisson, servi_par)\n    values (v_client, v_now::date, p_boisson, auth.uid());\n  exception when unique_violation then\n    return 'Café du jour déjà pris';\n  end;\n\n  update clients set derniere_visite = now() where id = v_client;\n  return 'OK';\nend;\n$function$\n",
+   "{postgres=X/postgres,authenticated=X/postgres}"
+  ]
+ ],
+ "droits": [
+  [
+   "abonnements",
+   "anon",
+   "REFERENCES,TRIGGER,TRUNCATE"
+  ],
+  [
+   "abonnements",
+   "authenticated",
+   "REFERENCES,SELECT,TRIGGER,TRUNCATE"
+  ],
+  [
+   "annonces",
+   "anon",
+   "REFERENCES,TRIGGER,TRUNCATE"
+  ],
+  [
+   "annonces",
+   "authenticated",
+   "REFERENCES,SELECT,TRIGGER,TRUNCATE"
+  ],
+  [
+   "annulations",
+   "anon",
+   "REFERENCES,TRIGGER,TRUNCATE"
+  ],
+  [
+   "annulations",
+   "authenticated",
+   "REFERENCES,SELECT,TRIGGER,TRUNCATE"
+  ],
+  [
+   "cadeaux",
+   "anon",
+   "REFERENCES,SELECT,TRIGGER,TRUNCATE"
+  ],
+  [
+   "cadeaux",
+   "authenticated",
+   "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+  ],
+  [
+   "cafes_abonnement",
+   "anon",
+   "REFERENCES,TRIGGER,TRUNCATE"
+  ],
+  [
+   "cafes_abonnement",
+   "authenticated",
+   "REFERENCES,SELECT,TRIGGER,TRUNCATE"
+  ],
+  [
+   "changements_statut",
+   "anon",
+   "REFERENCES,TRIGGER,TRUNCATE"
+  ],
+  [
+   "changements_statut",
+   "authenticated",
+   "REFERENCES,SELECT,TRIGGER,TRUNCATE"
+  ],
+  [
+   "cles_push",
+   "anon",
+   "REFERENCES,TRIGGER,TRUNCATE"
+  ],
+  [
+   "cles_push",
+   "authenticated",
+   "REFERENCES,TRIGGER,TRUNCATE"
+  ],
+  [
+   "clients",
+   "anon",
+   "REFERENCES,TRIGGER,TRUNCATE"
+  ],
+  [
+   "clients",
+   "authenticated",
+   "REFERENCES,SELECT,TRIGGER,TRUNCATE"
+  ],
+  [
+   "mouvements_points",
+   "anon",
+   "REFERENCES,TRIGGER,TRUNCATE"
+  ],
+  [
+   "mouvements_points",
+   "authenticated",
+   "INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE"
+  ],
+  [
+   "notifications_envoyees",
+   "anon",
+   "REFERENCES,TRIGGER,TRUNCATE"
+  ],
+  [
+   "notifications_envoyees",
+   "authenticated",
+   "REFERENCES,SELECT,TRIGGER,TRUNCATE"
+  ],
+  [
+   "pre_inscriptions",
+   "anon",
+   "REFERENCES,TRIGGER,TRUNCATE"
+  ],
+  [
+   "pre_inscriptions",
+   "authenticated",
+   "REFERENCES,TRIGGER,TRUNCATE"
+  ],
+  [
+   "proximite_statut",
+   "anon",
+   "REFERENCES,TRIGGER,TRUNCATE"
+  ],
+  [
+   "proximite_statut",
+   "authenticated",
+   "REFERENCES,SELECT,TRIGGER,TRUNCATE"
+  ],
+  [
+   "push_abonnements",
+   "anon",
+   "REFERENCES,TRIGGER,TRUNCATE"
+  ],
+  [
+   "push_abonnements",
+   "authenticated",
+   "REFERENCES,SELECT,TRIGGER,TRUNCATE"
+  ],
+  [
+   "reglages",
+   "anon",
+   "REFERENCES,SELECT,TRIGGER,TRUNCATE"
+  ],
+  [
+   "reglages",
+   "authenticated",
+   "REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+  ],
+  [
+   "reglages_prives",
+   "anon",
+   "REFERENCES,TRIGGER,TRUNCATE"
+  ],
+  [
+   "reglages_prives",
+   "authenticated",
+   "REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+  ],
+  [
+   "soldes_points",
+   "anon",
+   "REFERENCES,TRIGGER,TRUNCATE"
+  ],
+  [
+   "soldes_points",
+   "authenticated",
+   "REFERENCES,SELECT,TRIGGER,TRUNCATE"
+  ],
+  [
+   "staff",
+   "anon",
+   "REFERENCES,TRIGGER,TRUNCATE"
+  ],
+  [
+   "staff",
+   "authenticated",
+   "REFERENCES,SELECT,TRIGGER,TRUNCATE"
+  ],
+  [
+   "staff_autorises",
+   "anon",
+   "REFERENCES,TRIGGER,TRUNCATE"
+  ],
+  [
+   "staff_autorises",
+   "authenticated",
+   "REFERENCES,TRIGGER,TRUNCATE"
+  ],
+  [
+   "statuts",
+   "anon",
+   "REFERENCES,SELECT,TRIGGER,TRUNCATE"
+  ],
+  [
+   "statuts",
+   "authenticated",
+   "DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+  ],
+  [
+   "stripe_config",
+   "anon",
+   "REFERENCES,TRIGGER,TRUNCATE"
+  ],
+  [
+   "stripe_config",
+   "authenticated",
+   "REFERENCES,TRIGGER,TRUNCATE"
+  ]
+ ],
+ "droits_colonnes": [
+  [
+   "clients",
+   "cgu_acceptees_le",
+   "authenticated",
+   "INSERT"
+  ],
+  [
+   "clients",
+   "consent_sms_promo",
+   "authenticated",
+   "INSERT"
+  ],
+  [
+   "clients",
+   "consent_sms_promo",
+   "authenticated",
+   "UPDATE"
+  ],
+  [
+   "clients",
+   "consent_sms_promo_le",
+   "authenticated",
+   "INSERT"
+  ],
+  [
+   "clients",
+   "consent_sms_promo_le",
+   "authenticated",
+   "UPDATE"
+  ],
+  [
+   "clients",
+   "date_naissance",
+   "authenticated",
+   "INSERT"
+  ],
+  [
+   "clients",
+   "date_naissance",
+   "authenticated",
+   "UPDATE"
+  ],
+  [
+   "clients",
+   "email",
+   "authenticated",
+   "INSERT"
+  ],
+  [
+   "clients",
+   "id",
+   "authenticated",
+   "INSERT"
+  ],
+  [
+   "clients",
+   "nom",
+   "authenticated",
+   "INSERT"
+  ],
+  [
+   "clients",
+   "nom",
+   "authenticated",
+   "UPDATE"
+  ],
+  [
+   "clients",
+   "prenom",
+   "authenticated",
+   "INSERT"
+  ],
+  [
+   "clients",
+   "prenom",
+   "authenticated",
+   "UPDATE"
+  ],
+  [
+   "clients",
+   "telephone",
+   "authenticated",
+   "INSERT"
+  ],
+  [
+   "clients",
+   "telephone",
+   "authenticated",
+   "UPDATE"
+  ],
+  [
+   "changements_statut",
+   "vu",
+   "authenticated",
+   "UPDATE"
+  ]
+ ],
+ "extensions": [
+  "plpgsql",
+  "pg_stat_statements",
+  "uuid-ossp",
+  "pgcrypto",
+  "supabase_vault",
+  "pg_net",
+  "pg_cron"
+ ],
+ "crons": [
+  [
+   "fds-notifs-auto",
+   "7 * * * *",
+   "\n  select net.http_post(\n    url := 'https://***/functions/v1/notifier',\n    headers := '{\"Content-Type\":\"application/json\"}'::jsonb,\n    body := '{\"mode\":\"auto\"}'::jsonb)\n"
+  ],
+  [
+   "purge_pre_inscriptions",
+   "0 3 * * *",
+   "delete from public.pre_inscriptions where cree_le < now() - interval '30 days'"
+  ]
+ ]
+}

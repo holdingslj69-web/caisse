@@ -8,6 +8,7 @@ import { ic } from './icones.js';
 import { payerAuTerminal } from './paiement.js';
 import { menuParLogo, piedDePage } from './applis.js';
 import { telechargerDossierControle } from './dossier-controle.js';
+import { envoyerLien } from './fidele-lien.js';
 import { imprimer, ouvrirTiroir, docTicket, docBon, docAnnulation, docAnnulationSignee, docFermeture, docOuverture, VALEURS_ESPECES, docRapport, docAddition, nomSuite, versHtml } from './impression.js';
 
 const app = document.getElementById('app');
@@ -3422,6 +3423,7 @@ async function nouveauFidele() {
         prenom: f.prenom.value.trim(), email: f.email.value.trim(), telephone: f.telephone.value.trim(), date_naissance: f.date_naissance.value,
         majeur: f.majeur.checked, cgu: f.cgu.checked, consent_sms: f.consent_sms.checked } });
       m.fermer(); toast(r.message || 'Carte créée ✓');
+      if (r.email) envoyerLien(r.email, r.etab).then(ok => toast(ok ? 'Le client reçoit un e-mail pour ouvrir sa carte.' : 'E-mail non parti : le client peut ouvrir sa carte depuis le site des Fidèles.', ok ? undefined : 'err'));
       if (r.commande) { majCommande(r.commande); ficheClient(r.fiche); }
     } catch (ex) { err.textContent = ex.message; bouton.disabled = false; bouton.textContent = 'Créer la carte'; }
   };

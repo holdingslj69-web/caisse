@@ -30,7 +30,7 @@ export const FICHES = [
   { id: 'adresses', appli: 'debuter', titre: 'Où trouver les applis ?', mots: 'adresse site lien accueil applis page',
     etapes: ['Toutes les applis sont sur un seul site : le-bistrot.pages.dev. La page d\'accueil les montre toutes.',
       'Dans chaque appli, touche le logo en haut à gauche : la liste des applis s\'ouvre pour passer de l\'une à l\'autre.',
-      'Les Fidèles du Bistrot ont leur propre adresse : fideles-du-seze.pages.dev.'] },
+      'Les Fidèles du Bistrot s\'ouvrent depuis l\'accueil › Clients, avec le même mot de passe que les autres applis.'] },
   { id: 'installer', appli: 'debuter', titre: 'Installer une appli sur l\'écran d\'accueil (iPhone, iPad)', mots: 'installer icone ecran accueil raccourci pwa safari ajouter',
     etapes: ['Ouvre l\'appli dans Safari (sur iPhone ou iPad) ou dans Chrome (Android).',
       'iPhone et iPad : touche le bouton Partager (carré avec une flèche), puis « Sur l\'écran d\'accueil ».',

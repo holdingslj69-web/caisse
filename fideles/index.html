@@ -1,0 +1,1907 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f2a24">
+<title>Les Fidèles</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icone-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Les Fidèles">
+<script src="vendor/supabase.js"></script>
+<script src="vendor/qrcode.min.js"></script>
+<script src="vendor/html5-qrcode.min.js"></script>
+<style>
+  :root { --vert:#1f2a24; --creme:#f5efe4; --or:#c8a45c; --gris:#5a6660; --ok:#2e7d4f; --ko:#b3402e; }
+  * { box-sizing:border-box; margin:0; }
+  [hidden] { display:none !important; }   /* un bouton caché reste caché, même avec la classe .btn */
+  body { font-family: system-ui, -apple-system, sans-serif; background:var(--creme); color:var(--vert); min-height:100vh; }
+  header { background:var(--vert); color:var(--creme); padding:20px 18px 16px; text-align:center; }
+  header .sur { font-size:12px; letter-spacing:2px; text-transform:uppercase; color:var(--or); }
+  header h1 { font-family: Georgia, serif; font-size:26px; font-weight:400; margin-top:4px; }
+  nav { display:none; gap:6px; justify-content:center; margin-top:14px; flex-wrap:wrap; }
+  .pastille { display:inline-block; min-width:18px; padding:1px 5px; border-radius:9px; background:var(--ko); color:#fff; font-size:11px; margin-left:2px; }
+  nav.visible { display:flex; }
+  nav button { background:none; border:1px solid var(--or); color:var(--or); padding:8px 16px;
+               border-radius:20px; font-size:14px; font-weight:600; }
+  nav button.actif { background:var(--or); color:var(--vert); }
+  main { padding:18px; max-width:460px; margin:0 auto; }
+  .ecran { display:none; } .ecran.actif { display:block; }
+  h2 { font-size:20px; margin:18px 0 8px; }
+  p.aide { color:var(--gris); margin-bottom:14px; font-size:15px; line-height:1.4; }
+  label.champ { display:block; font-size:14px; color:var(--gris); margin-bottom:4px; }
+  input[type=text], input[type=email], input[type=tel], input[type=date], input[type=number], input[type=password] {
+    width:100%; padding:13px; font-size:16px; border:1px solid #cfc6b6; border-radius:10px; margin-bottom:12px; background:#fff; }
+  .case { display:flex; gap:10px; align-items:flex-start; font-size:14px; line-height:1.4; margin-bottom:12px; }
+  .case input { margin-top:3px; width:20px; height:20px; flex:none; }
+  .btn { display:block; width:100%; padding:16px; font-size:17px; font-weight:600; border:none; border-radius:12px;
+         background:var(--vert); color:var(--creme); margin-bottom:10px; text-align:center; }
+  .btn.or { background:var(--or); color:var(--vert); }
+  .btn.sec { background:#fff; color:var(--vert); border:1px solid #cfc6b6; }
+  .lien { background:none; border:none; color:var(--gris); text-decoration:underline; font-size:14px; padding:8px 0; }
+  .carte { background:var(--vert); color:var(--creme); border-radius:18px; padding:20px; text-align:center;
+           box-shadow:0 8px 24px rgba(31,42,36,.25); }
+  .carte .prenom { font-family: Georgia, serif; font-size:24px; }
+  .carte .statut { color:var(--or); font-size:13px; letter-spacing:1.5px; text-transform:uppercase; margin-top:2px; }
+  #qr { background:#fff; padding:14px; border-radius:12px; display:inline-block; margin:16px 0 8px; }
+  #qr img, #qr canvas { display:block; }
+  .carte .consigne { font-size:13px; opacity:.8; }
+  .bloc { background:#fff; border-radius:14px; padding:16px; margin-top:14px; }
+  .points { font-size:40px; font-weight:700; }
+  .barre { height:8px; background:#ece5d8; border-radius:4px; overflow:hidden; margin-top:10px; }
+  .barre div { height:100%; background:var(--or); }
+  .ligne { display:flex; justify-content:space-between; padding:9px 0; border-bottom:1px solid #f0ebe1; font-size:15px; }
+  .ligne:last-child { border-bottom:none; }
+  .plus { color:var(--ok); font-weight:600; } .moins { color:var(--ko); font-weight:600; }
+  .petit { font-size:13px; color:var(--gris); margin-top:8px; line-height:1.4; }
+  .badge { display:inline-block; padding:4px 10px; border-radius:20px; font-size:13px; font-weight:600; background:#e3efe7; color:var(--ok); }
+  .badge.non { background:#f3e6e3; color:var(--ko); }
+  /* Comptoir */
+  #lecteur { border-radius:14px; overflow:hidden; background:#000; margin-bottom:14px; }
+  .grille { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-bottom:16px; }
+  .grille .btn { margin:0; padding:20px 4px; font-size:16px; }
+  .fiche { background:#fff; border-radius:14px; padding:16px; border-left:5px solid var(--or); }
+  .fiche .nom { font-size:22px; font-weight:700; }
+  .fiche .info { color:var(--gris); margin-top:4px; }
+  .resultat { text-align:center; padding:50px 20px; border-radius:16px; color:#fff; margin-top:10px; }
+  .resultat.ok { background:var(--ok); } .resultat.ko { background:var(--ko); }
+  .resultat .icone { font-size:64px; line-height:1; }
+  .resultat .texte { font-size:24px; font-weight:700; margin-top:14px; }
+  details summary { color:var(--gris); font-size:14px; padding:8px 0; }
+  /* Gérant */
+  .kpis { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:6px 0 12px; }
+  .kpi { background:#fff; border-radius:12px; padding:10px 6px; text-align:center; }
+  .kpi b { display:block; font-size:22px; } .kpi span { font-size:11px; color:var(--gris); }
+  .filtres { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+  .filtres button { border:1px solid #cfc6b6; background:#fff; color:var(--vert); padding:7px 12px; border-radius:18px; font-size:13px; }
+  .filtres button.actif { background:var(--vert); color:var(--creme); border-color:var(--vert); }
+  .ligneClient { background:#fff; border-radius:12px; padding:12px 14px; margin-bottom:8px; display:flex;
+                 justify-content:space-between; align-items:center; gap:8px; }
+  .ligneClient .n { font-weight:700; } .ligneClient .s { font-size:13px; color:var(--gris); margin-top:2px; }
+  .ligneClient .p { text-align:right; font-weight:700; white-space:nowrap; }
+  .tag { display:inline-block; font-size:11px; padding:2px 8px; border-radius:10px; background:#e3efe7; color:var(--ok); margin-left:4px; font-weight:600; }
+  .tag.anniv { background:#f6ecd6; color:#8a6a22; }
+  .infos div { display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #f0ebe1; font-size:15px; gap:10px; }
+  .infos div:last-child { border-bottom:none; } .infos span:first-child { color:var(--gris); }
+  /* Réglages */
+  .reg h3 { font-size:16px; margin:0 0 10px; }
+  .reg label.champ { margin-top:2px; }
+  .reg .deux { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .reg input[type=time] { width:100%; padding:12px; font-size:16px; border:1px solid #cfc6b6; border-radius:10px; margin-bottom:12px; background:#fff; }
+  .reg .note { font-size:12px; color:#8a6a22; background:#f6ecd6; border-radius:8px; padding:8px 10px; margin:-4px 0 12px; line-height:1.4; }
+  .cadeau { display:flex; gap:8px; align-items:center; padding:8px 0; border-bottom:1px solid #f0ebe1; }
+  .cadeau:last-child { border-bottom:none; }
+  .cadeau .lib { flex:1; } .cadeau .pts { white-space:nowrap; font-weight:600; }
+  .mini { border:1px solid #cfc6b6; background:#fff; border-radius:8px; padding:6px 9px; font-size:13px; color:var(--vert); }
+  .enregistrer { position:sticky; bottom:10px; box-shadow:0 6px 18px rgba(31,42,36,.25); }
+  .ligneStatut { display:grid; grid-template-columns:1fr 84px 34px; gap:6px; align-items:start; padding-top:8px; border-top:1px solid #f0ebe1; }
+  .ligneStatut:first-child { border-top:none; padding-top:0; }
+  .ligneStatut input { margin-bottom:6px; }
+  .ligneStatut .avantage { grid-column:1 / 3; }
+  .alerte { background:#fff; border-radius:12px; padding:12px 14px; margin-bottom:8px; border-left:5px solid var(--or); }
+  .alerte.nonlue { border-left-color:var(--ko); }
+  .alerte .t { font-weight:700; } .alerte .s { font-size:13px; color:var(--gris); margin-top:3px; }
+  .bravo { background:#f6ecd6; color:#5c4615; border-radius:12px; padding:12px 14px; margin-top:12px; font-size:15px; }
+  .avantageStatut { font-size:13px; margin-top:6px; color:var(--creme); opacity:.9; }
+  .kpis.quatre { grid-template-columns:repeat(2,1fr); }
+  .barres { display:flex; align-items:flex-end; gap:6px; height:110px; margin-top:8px; }
+  .barres div { flex:1; background:var(--or); border-radius:4px 4px 0 0; position:relative; min-height:2px; }
+  .barres span { position:absolute; bottom:-18px; left:0; right:0; text-align:center; font-size:10px; color:var(--gris); }
+  .jours { display:flex; gap:4px; flex-wrap:wrap; margin-bottom:12px; }
+  .jours label { border:1px solid #cfc6b6; border-radius:8px; padding:6px 8px; font-size:13px; background:#fff; }
+  .jours input { margin-right:4px; }
+  .cadeauComptoir { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid #f0ebe1; }
+  .cadeauComptoir:last-child { border-bottom:none; }
+  .cadeauComptoir button:disabled { opacity:.4; }
+  .codeParrain { font-family: ui-monospace, Menlo, monospace; font-size:22px; letter-spacing:3px; font-weight:700; }
+  .happy { background:#e3efe7; color:var(--ok); border-radius:10px; padding:10px 12px; font-size:14px; margin-top:12px; }
+  .btnSms { display:inline-block; text-decoration:none; border:1px solid var(--vert); color:var(--vert); border-radius:8px; padding:6px 10px; font-size:13px; margin-top:6px; }
+  textarea { width:100%; padding:13px; font-size:16px; border:1px solid #cfc6b6; border-radius:10px; margin-bottom:6px; background:#fff; font-family:inherit; resize:vertical; }
+  select { width:100%; padding:13px; font-size:16px; border:1px solid #cfc6b6; border-radius:10px; margin-bottom:12px; background:#fff; color:var(--vert); }
+  .apercuNotif { background:#fff; border-radius:14px; padding:12px 14px; box-shadow:0 2px 10px rgba(0,0,0,.08); display:flex; gap:10px; margin:6px 0 12px; }
+  .apercuNotif img { width:38px; height:38px; border-radius:8px; }
+  .apercuNotif b { display:block; font-size:14px; } .apercuNotif span { font-size:14px; color:#333; white-space:pre-wrap; }
+  .echelle { margin-top:12px; }
+  .palier { display:flex; gap:10px; align-items:flex-start; padding:8px 0; border-top:1px solid #f0ebe1; }
+  .palier .rond { flex:none; width:26px; height:26px; border-radius:50%; border:2px solid #cfc6b6; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; color:#fff; }
+  .palier.atteint .rond { background:var(--or); border-color:var(--or); }
+  .palier.actuel .rond { background:var(--vert); border-color:var(--vert); }
+  .palier .nomP { font-weight:700; } .palier .sous { font-size:13px; color:var(--gris); }
+  .palier.actuel .nomP::after { content:" · ton statut"; font-weight:400; color:var(--gris); font-size:13px; }
+  details.plus { margin-top:14px; }
+  details.plus > summary { list-style:none; text-align:center; padding:12px; background:#fff; border-radius:12px; font-weight:600; color:var(--vert); cursor:pointer; }
+  details.plus > summary::-webkit-details-marker { display:none; }
+  details.plus[open] > summary { margin-bottom:-4px; }
+  .recap div { display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-bottom:1px solid #f0ebe1; font-size:15px; }
+  .recap div:last-child { border-bottom:none; }
+  .derniereOp { background:#fff; border-radius:12px; padding:12px 14px; margin:14px 0 10px; display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:14px; }
+  .membre { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:9px 0; border-bottom:1px solid #f0ebe1; font-size:15px; }
+  .membre:last-child { border-bottom:none; }
+  .qrLien { background:#fff; padding:14px; border-radius:12px; display:inline-block; margin:12px 0 6px; }
+  .qrLien img, .qrLien canvas { display:block; }
+  .deuxBtn { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .deuxBtn .btn { margin:0; padding:13px 6px; font-size:15px; text-decoration:none; }
+  footer { text-align:center; padding:24px 18px 40px; font-size:12px; color:var(--gris); }
+  footer a { color:var(--gris); }
+</style>
+</head>
+<body>
+<header>
+  <div class="sur" data-nom>&nbsp;</div>
+  <h1 data-programme>Les Fidèles</h1>
+  <nav id="nav">
+    <button id="ongletComptoir">Comptoir</button>
+    <button id="ongletClients" hidden>Clients</button>
+    <button id="ongletAlertes" hidden>Alertes <span id="badgeAlertes" class="pastille" hidden></span></button>
+    <button id="ongletAnnonces" hidden>Annonces</button>
+    <button id="ongletStats" hidden>Stats</button>
+    <button id="ongletReglages" hidden>Réglages</button>
+    <button id="btnVerrou" hidden title="Verrouiller la gestion">🔒</button>
+  </nav>
+</header>
+
+<main>
+  <!-- ===== Connexion (tout le monde) ===== -->
+  <section id="ecranConnexion" class="ecran">
+    <h2>Connexion</h2>
+    <input id="email" type="email" placeholder="ton@email.fr" autocomplete="username">
+    <input id="mdp" type="password" placeholder="Mot de passe" autocomplete="current-password">
+    <button class="btn" id="btnMdp">Se connecter</button>
+    <button class="lien" id="btnOubli">Mot de passe oublié ?</button>
+    <div class="bloc" style="margin-top:18px">
+      <strong>Pas de mot de passe ?</strong>
+      <p class="petit">Reçois un lien de connexion par email (clients et première connexion).</p>
+      <button class="btn sec" id="btnLien" style="margin-top:10px;margin-bottom:0">Recevoir un lien par email</button>
+    </div>
+    <p class="petit" id="msgConnexion"></p>
+    <button class="btn sec" id="btnRetourComptoir" hidden style="margin-top:14px">← Retour au comptoir</button>
+  </section>
+
+  <section id="ecranInvitation" class="ecran">
+    <h2>Bienvenue : <span data-programme>Les Fidèles</span> !</h2>
+    <p class="aide">Plus qu'une étape pour avoir ta carte : entre ton email, tu reçois un lien de connexion,
+      puis tu complètes ta fiche (1 minute).</p>
+    <input id="emailInvitation" type="email" placeholder="ton@email.fr" autocomplete="email">
+    <button class="btn" id="btnInvitation">Recevoir mon lien</button>
+    <p class="petit" id="msgInvitation"></p>
+    <p class="petit">Ton numéro de téléphone a été noté au comptoir pour t'envoyer ce lien. Si tu ne complètes pas ta fiche,
+      il est effacé automatiquement au bout de 30 jours.</p>
+  </section>
+
+  <section id="ecranMdp" class="ecran">
+    <h2 id="titreMdp">Choisir mon mot de passe</h2>
+    <p class="aide">8 caractères minimum. Tu restes connecté sur cet appareil ; si un jour tu es déconnecté,
+      il suffira de taper ce mot de passe (ton email est mémorisé).</p>
+    <input id="nouveauMdp" type="password" placeholder="Nouveau mot de passe" autocomplete="new-password">
+    <button class="btn" id="btnEnregistrerMdp">Enregistrer</button>
+    <button class="lien" id="btnPasMaintenant">Plus tard</button>
+    <p class="petit" id="msgMdp"></p>
+  </section>
+
+  <!-- ===== Client : inscription ===== -->
+  <section id="ecranInscription" class="ecran">
+    <h2>Créer ma carte</h2>
+    <p class="aide">Quelques infos pour créer ta carte de fidèle.</p>
+    <label class="champ">Prénom *</label>
+    <input id="prenom" type="text" autocomplete="given-name">
+    <label class="champ">Nom</label>
+    <input id="nom" type="text" autocomplete="family-name">
+    <label class="champ">Téléphone (pour les SMS, facultatif)</label>
+    <input id="tel" type="tel" autocomplete="tel">
+    <label class="champ" id="labelNaissance">Date de naissance (facultatif)</label>
+    <input id="naissance" type="date">
+    <label class="champ">Code de parrainage d'un ami (facultatif)</label>
+    <input id="codeParrainSaisi" type="text" autocomplete="off" style="text-transform:uppercase">
+    <label class="case"><input type="checkbox" id="majeur"><span>Je confirme avoir 18 ans ou plus. *</span></label>
+    <label class="case"><input type="checkbox" id="cgu">
+      <span>J'accepte le <a href="#" class="lienReglement">règlement du programme</a> et la
+      <a href="#" class="lienConfid">politique de confidentialité</a>. *</span></label>
+    <label class="case"><input type="checkbox" id="sms">
+      <span>J'accepte de recevoir par SMS les offres et nouveautés du restaurant <span data-nom></span>.
+      Je peux me désinscrire à tout moment.</span></label>
+    <button class="btn" id="btnCreer">Créer ma carte</button>
+    <p class="petit" id="msgInscription"></p>
+  </section>
+
+  <!-- ===== Client : ma carte ===== -->
+  <section id="ecranCarte" class="ecran">
+    <div class="carte">
+      <div class="prenom" id="cPrenom"></div>
+      <div class="statut" id="cStatut"></div>
+      <div class="avantageStatut" id="cAvantage"></div>
+      <div id="qr"></div>
+      <div class="consigne">Présente ce code au comptoir</div>
+    </div>
+    <div class="bravo" id="cBravo" hidden></div>
+    <button class="btn sec" id="btnGoogleWallet" hidden style="margin-top:12px">Ajouter à Google Wallet</button>
+    <p class="petit" id="msgWallet" style="text-align:center"></p>
+    <div class="bloc">
+      <div class="petit" style="margin-top:0">Mes points</div>
+      <div class="points" id="cPoints">0</div>
+      <div class="barre"><div id="cBarre" style="width:0%"></div></div>
+      <div class="petit" id="cProchain"></div>
+      <div class="echelle" id="cEchelle"></div>
+    </div>
+    <div class="bloc" id="blocAbo">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <strong>Abonnement café</strong><span class="badge non" id="cAbo">Inactif</span>
+      </div>
+      <p class="petit" id="cAboTexte"></p>
+      <button class="btn or" id="btnAbonner" style="margin-top:12px">S'abonner</button>
+      <button class="btn sec" id="btnReprendre" hidden style="margin-top:12px">Garder mon abonnement</button>
+      <button class="btn sec" id="btnResilier" hidden style="margin-top:12px;margin-bottom:0">Résilier mon abonnement</button>
+    </div>
+    <details class="plus" id="plusClient">
+      <summary>Plus : cadeaux, historique, réglages…</summary>
+      <div class="happy" id="cHappy" hidden></div>
+      <div class="bloc" id="blocCadeauxClient" hidden><strong>Mes cadeaux possibles</strong><div id="cCadeaux" style="margin-top:6px"></div></div>
+      <div class="bloc" id="blocParrain" hidden>
+        <strong>Parraine un ami</strong>
+        <p class="petit" id="txtParrain"></p>
+        <div class="codeParrain" id="cCode"></div>
+        <button class="btn sec" id="btnPartager" style="margin-top:10px;margin-bottom:0">Partager mon code</button>
+      </div>
+      <div class="bloc"><strong>Historique</strong><div id="cHisto" style="margin-top:6px"></div></div>
+      <div class="bloc" id="blocNotif" hidden>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <strong>Notifications</strong><span class="badge non" id="etatNotif">Désactivées</span>
+        </div>
+        <p class="petit" id="txtNotif">Reçois une notification quand tu approches d'un nouveau statut. Tu peux les couper à tout moment.</p>
+        <button class="btn sec" id="btnNotif" style="margin-top:10px;margin-bottom:0">Activer les notifications</button>
+        <label class="case" id="caseAnnonces" style="margin-top:12px" hidden><input type="checkbox" id="prefAnnonces">
+          <span>Recevoir aussi les annonces du restaurant (nouveautés, promos, événements). Je peux arrêter à tout moment.</span></label>
+      </div>
+      <div class="bloc">
+        <strong>Mes préférences</strong>
+        <label class="case" style="margin-top:10px"><input type="checkbox" id="smsPref">
+          <span>Recevoir les offres par SMS</span></label>
+        <a class="lien" id="lienDonnees" href="#">Recevoir une copie de mes données</a><br>
+        <button class="lien btnDeconnexion">Me déconnecter</button><br>
+        <button class="lien" id="btnSupprCompte" style="color:var(--ko)">Supprimer mon compte</button>
+        <p class="petit" id="msgSuppr"></p>
+      </div>
+    </details>
+  </section>
+
+  <section id="ecranAbonner" class="ecran">
+    <h2>S'abonner au café</h2>
+    <div class="bloc recap" id="recapAbo" style="margin-top:0"></div>
+    <label class="case" style="margin-top:14px"><input type="checkbox" id="aboCgv">
+      <span>J'ai lu et j'accepte les <a href='cgv.html' target='_blank'>conditions générales de vente</a> de l'abonnement. *</span></label>
+    <label class="case"><input type="checkbox" id="aboImmediat">
+      <span>Je veux profiter de mon café <b>dès aujourd'hui</b>, sans attendre la fin de mon délai de rétractation de 14 jours.
+      Si je me rétracte, je paierai les jours déjà passés.</span></label>
+    <p class="petit" style="margin-top:-4px">Sans cette case, ton café commence dans 14 jours (le premier mois reste payé).</p>
+    <button class="btn or" id="btnPayer" style="margin-top:12px">Commander et payer</button>
+    <button class="btn sec" id="btnRetourAbo">Retour</button>
+    <p class="petit" id="msgAbonner" style="text-align:center"></p>
+    <p class="petit" style="text-align:center">Paiement sécurisé par Stripe. Nous ne voyons jamais ta carte bancaire.</p>
+  </section>
+
+  <section id="ecranResilier" class="ecran">
+    <h2>Résilier mon abonnement</h2>
+    <div class="bloc" style="margin-top:0">
+      <p style="font-size:15px;line-height:1.5" id="txtResilier"></p>
+    </div>
+    <button class="btn" id="btnConfirmerResiliation" style="margin-top:14px;background:var(--ko)">Confirmer la résiliation</button>
+    <button class="btn sec" id="btnRetourResil">Je garde mon abonnement</button>
+    <p class="petit" id="msgResilier" style="text-align:center"></p>
+  </section>
+
+  <!-- ===== Équipe : scan ===== -->
+  <section id="ecranScan" class="ecran">
+    <h2>Scanner la carte</h2>
+    <p class="aide">Présente le QR code du client devant la caméra.</p>
+    <div id="lecteur"></div>
+    <button class="btn or" id="btnNouveauClient">+ Nouveau client</button>
+    <details>
+      <summary>Le QR ne passe pas ? Saisir le code</summary>
+      <input id="codeManuel" type="text" placeholder="Code de la carte">
+      <button class="btn sec" id="btnCodeManuel">Valider le code</button>
+    </details>
+    <div id="liensCompte">
+      <button class="lien" id="btnChangerMdp">Changer mon mot de passe</button><br>
+      <button class="lien btnDeconnexion">Me déconnecter</button>
+    </div>
+    <button class="lien" id="btnConnexionGerant" hidden>Connexion gérant</button>
+  </section>
+
+  <!-- ===== Équipe : nouveau client express ===== -->
+  <section id="ecranNouveauClient" class="ecran">
+    <h2>Nouveau client</h2>
+    <p class="aide">Tape seulement son numéro de portable. Le client complète sa fiche lui-même avec le QR code.</p>
+    <input id="telNouveau" type="tel" inputmode="tel" placeholder="06 12 34 56 78" autocomplete="off">
+    <label class="case"><input type="checkbox" id="accordNouveau">
+      <span>Le client est d'accord pour recevoir son lien d'inscription.</span></label>
+    <button class="btn" id="btnCreerRapide">Créer</button>
+    <p class="petit" id="msgNouveau"></p>
+    <button class="btn sec" id="btnRetourNouveau">Retour au scan</button>
+  </section>
+
+  <section id="ecranLienClient" class="ecran" style="text-align:center">
+    <h2 id="titreLien">Client créé ✓</h2>
+    <p class="aide" id="txtLien">Le client scanne ce code avec l'appareil photo de son téléphone pour compléter sa fiche.</p>
+    <div class="qrLien" id="qrLien"></div>
+    <p class="petit" id="telLien"></p>
+    <p class="petit" style="margin-bottom:8px">Il ne peut pas scanner ? Envoie-lui le lien :</p>
+    <div class="deuxBtn"><a class="btn sec" id="btnLienWhatsapp" target="_blank" rel="noopener">WhatsApp</a><a class="btn sec" id="btnLienSms">SMS</a></div>
+    <button class="btn" id="btnFinLien" style="margin-top:12px">Terminé</button>
+  </section>
+
+  <!-- ===== Équipe : fiche client scannée ===== -->
+  <section id="ecranClient" class="ecran">
+    <div class="fiche"><div class="nom" id="fNom"></div><div class="info" id="fInfo"></div></div>
+    <h2>Café de l'abonnement</h2>
+    <div class="grille" id="grilleBoissons"></div>
+    <h2>Ajouter un achat</h2>
+    <input id="montant" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Montant de l'addition (€)">
+    <button class="btn or" id="btnAchat">Créditer les points</button>
+    <div id="blocCadeauxComptoir" hidden>
+      <h2>Échanger un cadeau</h2>
+      <div class="bloc" style="margin-top:0" id="listeCadeauxComptoir"></div>
+    </div>
+    <div class="derniereOp" id="blocDerniereOp" hidden><span id="txtDerniereOp"></span>
+      <button class="mini" id="btnAnnulerOp">↶ Annuler</button></div>
+    <button class="btn sec" id="btnAnnuler">Retour au scan</button>
+  </section>
+
+  <!-- ===== Équipe : résultat ===== -->
+  <section id="ecranClients" class="ecran">
+    <div class="kpis">
+      <div class="kpi"><b id="kTotal">–</b><span>clients</span></div>
+      <div class="kpi"><b id="kAbonnes">–</b><span>abonnés actifs</span></div>
+      <div class="kpi"><b id="kAnniv">–</b><span>anniv. 7 jours</span></div>
+    </div>
+    <input id="recherche" type="text" placeholder="Rechercher un nom, un email, un téléphone">
+    <div class="filtres">
+      <button data-filtre="tous" class="actif">Tous</button>
+      <button data-filtre="abonnes">Abonnés</button>
+      <button data-filtre="anniv">Anniversaires du mois</button>
+      <button data-filtre="sms">Acceptent les SMS</button>
+      <button data-filtre="inactifs">Pas venus depuis 30 j</button>
+    </div>
+    <div id="listeClients"></div>
+    <button class="btn sec" id="btnExport" style="margin-top:10px">Exporter la liste (tableur CSV)</button>
+    <p class="petit">Le fichier contient des données personnelles : garde-le pour toi et supprime-le quand il ne sert plus.</p>
+  </section>
+
+  <section id="ecranFicheGerant" class="ecran">
+    <button class="lien" id="btnRetourListe">← Tous les clients</button>
+    <div class="fiche"><div class="nom" id="gNom"></div><div class="info" id="gSous"></div></div>
+    <div class="bloc infos" id="gInfos"></div>
+    <div id="gSms"></div>
+    <div class="bloc" id="gNotif">
+      <strong>Envoyer une notification</strong>
+      <p class="petit" id="gNotifEtat"></p>
+      <div id="gNotifForm" hidden>
+        <textarea id="gNotifTexte" rows="3" maxlength="300" placeholder="Ex. : Ta commande de gâteau est prête !" style="margin-top:8px"></textarea>
+        <label class="case" id="gNotifCaseInfo" hidden><input type="checkbox" id="gNotifInfo">
+          <span>Ce message est une information pour ce client (commande, objet oublié, réservation…), pas une promotion.</span></label>
+        <button class="btn sec" id="btnNotifClient" style="margin-bottom:0">Envoyer</button>
+        <p class="petit" id="msgNotifClient"></p>
+      </div>
+    </div>
+    <div class="bloc"><strong>Historique</strong><div id="gHisto" style="margin-top:6px"></div></div>
+  </section>
+
+  <section id="ecranAlertes" class="ecran">
+    <h2>Changements de statut</h2>
+    <button class="lien" id="btnToutLu">Tout marquer comme vu</button>
+    <div id="listeChangements"></div>
+    <h2>Bientôt un nouveau statut</h2>
+    <p class="petit" style="margin-top:0">Clients à qui il manque peu de points : le moment de leur dire !</p>
+    <div id="listeBientot"></div>
+    <h2>Fiches à compléter</h2>
+    <p class="petit" style="margin-top:0">Nouveaux clients créés au comptoir il y a plus de 2 jours, qui n'ont pas encore complété leur fiche.
+      Supprimées automatiquement au bout de 30 jours.</p>
+    <div id="listeDossiers"></div>
+    <h2>À relancer</h2>
+    <p class="petit" style="margin-top:0" id="txtRelance">Clients absents depuis longtemps et d'accord pour recevoir des SMS.</p>
+    <div id="listeRelance"></div>
+  </section>
+
+  <section id="ecranAnnonces" class="ecran">
+    <h2>Envoyer une annonce</h2>
+    <p class="petit" style="margin-top:0">Une notification sur le téléphone des clients du groupe choisi, s'ils ont activé les notifications
+      et accepté les annonces.</p>
+    <label class="champ">Groupe</label>
+    <select id="aGroupe">
+      <option value="tous">Tous les clients</option>
+      <option value="abonnes">Abonnés café</option>
+      <option value="non_abonnes">Non abonnés</option>
+      <option value="statut">Un statut…</option>
+      <option value="anniv_mois">Anniversaire ce mois-ci</option>
+      <option value="nouveaux">Nouveaux (inscrits depuis 30 jours)</option>
+      <option value="inactifs">Clients inactifs</option>
+    </select>
+    <select id="aStatut" hidden></select>
+    <div class="bloc" style="margin:0 0 12px" id="aCompte">…</div>
+    <details class="plus" id="aDetails" style="margin:-4px 0 14px">
+      <summary id="aDetailsTitre">Voir et choisir les destinataires</summary>
+      <div class="bloc" style="margin-top:8px">
+        <div style="display:flex;gap:8px;margin-bottom:6px">
+          <button class="mini" id="aToutCocher">Tout cocher</button><button class="mini" id="aToutDecocher">Tout décocher</button>
+        </div>
+        <div id="aListe"></div>
+      </div>
+    </details>
+    <label class="champ">Titre (60 caractères max)</label>
+    <input id="aTitre" type="text" maxlength="60" value="">
+    <label class="champ">Message (300 caractères max)</label>
+    <textarea id="aTexte" rows="4" maxlength="300" placeholder="Ex. : Nouvelle tarte aux pralines cette semaine ! Venez la goûter 😉"></textarea>
+    <p class="petit" style="margin:0 0 10px;text-align:right" id="aCompteur">0 / 300</p>
+    <label class="champ">Aperçu</label>
+    <div class="apercuNotif"><img src="icone-192.png" alt=""><div><b id="aApTitre"></b><span id="aApTexte">…</span></div></div>
+    <p class="note" style="font-size:12px;color:#8a6a22;background:#f6ecd6;border-radius:8px;padding:8px 10px;margin:0 0 12px;line-height:1.4">
+      Loi Évin : pas de promotion d'alcool par notification (vin, bière, cocktail, apéro…) — l'appli bloque ces messages.
+      Évite aussi d'envoyer plus d'une ou deux annonces par semaine : au-delà, les clients coupent les notifications.</p>
+    <button class="btn or" id="btnEnvoyerAnnonce">Envoyer</button>
+    <p class="petit" id="msgAnnonce" style="text-align:center"></p>
+    <h2>Annonces envoyées</h2>
+    <div id="listeAnnonces"></div>
+  </section>
+
+  <section id="ecranStats" class="ecran">
+    <h2>Statistiques</h2>
+    <div class="kpis quatre" id="statsKpis"></div>
+    <div class="bloc"><strong>Visites et chiffre des membres, 8 dernières semaines</strong>
+      <div class="barres" id="statsBarres"></div><div style="height:20px"></div>
+      <p class="petit" id="statsLegende"></p></div>
+    <div class="bloc"><strong>Meilleurs clients (90 jours)</strong><div id="statsTop" style="margin-top:6px"></div></div>
+  </section>
+
+  <section id="ecranGestionBloquee" class="ecran">
+    <h2>Gestion réservée</h2>
+    <p class="aide" id="txtGestionBloquee"></p>
+    <div id="blocCode" hidden>
+      <input id="codeVerrou" type="password" inputmode="numeric" placeholder="Code de verrouillage" autocomplete="off">
+      <button class="btn" id="btnDeverrouiller">Déverrouiller</button>
+    </div>
+    <button class="btn sec" id="btnDevenirMaitre" hidden>Faire de cet appareil l'appareil maître</button>
+    <p class="petit" id="msgGestion"></p>
+  </section>
+
+  <section id="ecranReglages" class="ecran reg">
+    <div class="bloc">
+      <h3>Paiement des abonnements (Stripe)</h3>
+      <p class="petit" style="margin:0 0 8px" id="txtStripe">Une fois ta clé Stripe enregistrée dans Supabase, appuie sur le bouton pour relier les paiements à l'appli.</p>
+      <button class="btn sec" id="btnInstallerStripe">Relier Stripe à l'appli</button>
+      <p class="petit" id="msgStripe" style="text-align:center"></p>
+    </div>
+    <div class="bloc">
+      <h3>Appareil maître (comptoir)</h3>
+      <p class="petit" style="margin:0 0 6px">Sur l'appareil maître, l'appli s'ouvre toute seule en <b>mode comptoir</b>, sans code :
+        scanner une carte, ajouter un achat, servir le café, échanger un cadeau. Toute l'équipe peut l'utiliser.
+        La gestion reste réservée à toi : « Connexion gérant » avec ton email et ton mot de passe.</p>
+      <p class="petit" style="margin:0 0 10px" id="txtMaitre"></p>
+      <label class="champ">Nom de cet appareil</label>
+      <input id="nomAppareil" type="text" placeholder="Ex. : Tablette du comptoir">
+      <button class="btn sec" id="btnDefinirMaitre">Définir cet appareil comme maître</button>
+      <label class="case"><input type="checkbox" id="pGestionMaitre"><span>Gestion (Clients, Alertes, Stats, Réglages) uniquement sur l'appareil maître</span></label>
+      <label class="champ">Code de verrouillage de la gestion (4 à 8 chiffres, vide = aucun)</label>
+      <input id="pCode" type="password" inputmode="numeric" placeholder="Laisser vide pour ne rien changer" autocomplete="new-password">
+      <label class="case"><input type="checkbox" id="pSupprCode"><span>Supprimer le code</span></label>
+      <button class="btn" id="btnEnregistrerMaitre">Enregistrer</button>
+      <p class="petit" id="msgMaitre" style="text-align:center"></p>
+      <p class="note">Le code évite qu'un serveur ouvre la gestion sur l'appareil du comptoir. La vraie protection reste ton mot de passe :
+        ne le donne pas à l'équipe, crée-leur des comptes « serveur ».</p>
+    </div>
+    <div class="bloc">
+      <h3>Programme</h3>
+      <label class="case"><input type="checkbox" id="rProgramme"><span>Programme de fidélité actif (gain de points)</span></label>
+    </div>
+    <div class="bloc">
+      <h3>Points</h3>
+      <label class="champ">Points gagnés par euro dépensé</label>
+      <input id="rPtsEuro" type="number" step="0.1" min="0">
+      <label class="champ">Bonus par visite (une fois par jour, 0 = aucun)</label>
+      <input id="rPtsVisite" type="number" step="1" min="0">
+    </div>
+    <div class="bloc">
+      <h3>Statuts</h3>
+      <p class="petit" style="margin:0 0 10px">Le statut dépend des points <b>gagnés au total</b> : utiliser ses points
+        pour un cadeau ne fait pas perdre son statut. Le premier statut doit commencer à 0 point.</p>
+      <div id="listeStatuts"></div>
+      <button class="btn sec" id="btnAjoutStatut" style="margin-top:8px">+ Ajouter un statut</button>
+      <button class="btn" id="btnEnregistrerStatuts">Enregistrer les statuts</button>
+      <p class="petit" id="msgStatuts" style="text-align:center"></p>
+      <label class="champ" style="margin-top:8px">Alerte « bientôt un nouveau statut » quand il manque moins de… (points)</label>
+      <input id="rAlerteMarge" type="number" min="0">
+    </div>
+    <div class="bloc">
+      <h3>Abonnement café</h3>
+      <label class="case"><input type="checkbox" id="rAboActif"><span>Abonnement proposé et cafés servis au comptoir</span></label>
+      <label class="champ">Prix mensuel (€)</label>
+      <input id="rAboPrix" type="number" step="0.5" min="0">
+      <p class="note">Changer le prix pour les abonnés en cours : il faut les prévenir à l'avance par écrit et leur laisser
+        la possibilité de résilier. Le nouveau prix s'appliquera aux paiements une fois Stripe branché.</p>
+      <label class="champ">Boissons incluses (séparées par des virgules)</label>
+      <input id="rAboBoissons" type="text" placeholder="espresso, allonge, noisette">
+      <label class="champ">Créneau 1</label>
+      <div class="deux"><input id="rC1d" type="time"><input id="rC1f" type="time"></div>
+      <label class="case"><input type="checkbox" id="rC2Actif"><span>Second créneau</span></label>
+      <div class="deux"><input id="rC2d" type="time"><input id="rC2f" type="time"></div>
+      <label class="champ">Points offerts par jour déjà écoulé (abonnement pris en cours de mois)</label>
+      <input id="rProrata" type="number" min="0">
+    </div>
+    <div class="bloc">
+      <h3>Happy hours des points</h3>
+      <label class="case"><input type="checkbox" id="rHappyActif"><span>Points multipliés sur un créneau</span></label>
+      <div class="jours" id="joursHappy"></div>
+      <div class="deux"><input id="rHappyDebut" type="time"><input id="rHappyFin" type="time"></div>
+      <label class="champ">Multiplicateur (2 = points doublés)</label>
+      <input id="rHappyMult" type="number" step="0.5" min="1">
+    </div>
+    <div class="bloc">
+      <h3>Parrainage</h3>
+      <label class="case"><input type="checkbox" id="rParrActif"><span>Parrainage actif</span></label>
+      <div class="deux">
+        <div><label class="champ">Points au parrain</label><input id="rParrP" type="number" min="0"></div>
+        <div><label class="champ">Points au filleul</label><input id="rParrF" type="number" min="0"></div>
+      </div>
+      <p class="petit" style="margin-top:0">Les points sont donnés au premier achat du filleul.</p>
+    </div>
+    <div class="bloc">
+      <h3>Relance des inactifs</h3>
+      <label class="champ">Considérer un client inactif après (jours)</label>
+      <input id="rRelJours" type="number" min="1">
+      <label class="champ">Message SMS ({prenom} sera remplacé)</label>
+      <input id="rRelMsg" type="text">
+      <p class="note">SMS commercial : uniquement aux clients qui l'ont accepté (l'appli filtre), avec le nom du commerce
+        et un moyen de refuser (« STOP »). Pas d'incitation à l'alcool (loi Évin).</p>
+    </div>
+    <div class="bloc">
+      <h3>Notifications automatiques</h3>
+      <label class="case"><input type="checkbox" id="rNotifActif"><span>Prévenir automatiquement les clients proches d'un nouveau statut</span></label>
+      <div class="deux">
+        <div><label class="champ">Quand il manque moins de (points)</label><input id="rNotifSeuil" type="number" min="1"></div>
+        <div><label class="champ">Après un délai de (heures)</label><input id="rNotifDelai" type="number" min="0"></div>
+      </div>
+      <p class="petit" style="margin-top:0">Une seule notification par statut, envoyée entre 10 h et 20 h, uniquement aux clients qui ont activé les notifications.</p>
+    </div>
+    <div class="bloc">
+      <h3>Anniversaire</h3>
+      <label class="case"><input type="checkbox" id="rAnnivActif"><span>Offre d'anniversaire active</span></label>
+      <label class="champ">Texte de l'offre (affiché au client)</label>
+      <input id="rAnnivOffre" type="text">
+      <p class="note">Loi Évin : si l'offre peut être une boisson alcoolisée, dites « une boisson offerte » sans mettre l'alcool en avant.</p>
+    </div>
+    <div class="bloc">
+      <h3>Cadeaux à échanger contre des points</h3>
+      <div id="listeCadeaux"></div>
+      <div class="deux" style="margin-top:10px">
+        <input id="nvCadeauLib" type="text" placeholder="Ex. : Un dessert offert">
+        <input id="nvCadeauPts" type="number" min="1" placeholder="Points">
+      </div>
+      <button class="btn sec" id="btnAjoutCadeau">Ajouter le cadeau</button>
+    </div>
+    <div class="bloc">
+      <h3>Contact</h3>
+      <label class="champ">Email de contact (demandes RGPD des clients)</label>
+      <input id="rEmail" type="email">
+    </div>
+    <button class="btn enregistrer" id="btnEnregistrerReglages" style="margin-top:14px">Enregistrer les réglages</button>
+    <p class="petit" id="msgReglages" style="text-align:center"></p>
+  </section>
+
+  <section id="ecranResultat" class="ecran">
+    <div class="resultat" id="resultat"><div class="icone" id="resIcone"></div><div class="texte" id="resTexte"></div></div>
+    <button class="btn sec" id="btnAnnulerResultat" hidden style="margin-top:14px">↶ Erreur ? Annuler cette opération</button>
+    <p class="petit" style="text-align:center">Retour au scan automatique…</p>
+  </section>
+</main>
+
+<footer>
+  <span data-nom></span><span data-adresse></span> · <span id="versionAppli"></span><br>
+  <a href="#" class="lienReglement">Règlement</a> · <a href="#" class="lienConfid">Confidentialité</a>
+  · <a href="#" class="lienCgv">CGV abonnement</a> · <a href='mentions-legales.html'>Mentions légales</a>
+</footer>
+
+<script type="module">
+import { CONFIG } from "../js/config.js";
+// ====== Réglages ======
+// Base commune (même projet que Schedule et la caisse). Le restaurant est dans l'adresse : ?r=<code> ; sans rien, Le Bistrot.
+const SUPABASE_URL = CONFIG.supabaseUrl, SUPABASE_ANON_KEY = CONFIG.supabaseKey;
+// L'appli installée sur un téléphone s'ouvre sans adresse complète : elle retrouve le dernier restaurant demandé.
+const ETAB = (() => {
+  const bon = x => /^[a-z0-9-]{3,40}$/.test(x || "") ? x : null, demande = bon(new URLSearchParams(location.search).get("r"));
+  try { if (demande) localStorage.setItem("fds_etab", demande); return demande || bon(localStorage.getItem("fds_etab")) || CONFIG.fidelesDefaut; }
+  catch (e) { return demande || CONFIG.fidelesDefaut; }
+})();
+if (ETAB !== CONFIG.fidelesDefaut) document.querySelector('link[rel="manifest"]')?.remove();   // iPhone : l'icône garde alors l'adresse du restaurant
+const ICI = location.origin + location.pathname.replace(/index\.html$/, "") + "?r=" + ETAB;
+let P = { nom: "Le Bistrot", programme: "Les Fidèles", adresse: "", email: "" };   // nom, programme et adresse du restaurant
+const URL_REGLEMENT = "reglement.html", URL_CONFID = "confidentialite.html", URL_CGV = "cgv.html";
+// Réglages : chargés depuis la base (onglet Réglages du gérant)
+let R = { email_contact: "", statut_1_nom: "Habitué", statut_2_nom: "Fidèle", statut_2_seuil: 300,
+          statut_3_nom: "Pilier", statut_3_seuil: 1000, abonnement_actif: true, abonnement_prix: 20,
+          abonnement_boissons: ["espresso","allonge","noisette"], creneau1_debut: "08:00", creneau1_fin: "10:00",
+          creneau2_actif: true, creneau2_debut: "15:00", creneau2_fin: "17:00", anniversaire_actif: true,
+          anniversaire_offre: "Une boisson offerte le jour de ton anniversaire" };
+let STATUTS = [ { nom: "Habitué", seuil: 0 }, { nom: "Fidèle", seuil: 300 }, { nom: "Pilier", seuil: 1000 } ];
+const paliers = () => STATUTS;
+const hm = t => String(t || "").slice(0, 5).replace(":", "h");
+const joli = b => (b.charAt(0).toUpperCase() + b.slice(1)).replace(/^Allonge$/, "Allongé");
+async function chargerReglages() {
+  const { data } = await sb.from("fid_reglages").select("*").maybeSingle();
+  if (data) R = data;
+  const { data: st } = await sb.from("fid_statuts").select("*").order("seuil");
+  if (st && st.length) STATUTS = st;
+  $("lienDonnees").href = `mailto:${R.email_contact}?subject=Mes données — ${P.programme}`;
+  $("grilleBoissons").innerHTML = (R.abonnement_boissons || []).map(b =>
+    `<button class="btn" data-boisson="${echap(b)}">${echap(joli(b))}</button>`).join("");
+  document.querySelectorAll("[data-boisson]").forEach(b => b.onclick = () => servirCafe(b));
+  $("labelNaissance").textContent = R.anniversaire_actif ? `Date de naissance (facultatif — ${R.anniversaire_offre.toLowerCase()})` : "Date de naissance (facultatif)";
+}
+// ======================
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: "fideles-session" },
+  global: { headers: { "x-etab": ETAB } }
+});
+const envoyerLien = (email, inscription) => sb.functions.invoke("fideles-compte", { body: { email, inscription } });
+const $ = id => document.getElementById(id);
+const afficher = id => { document.querySelectorAll(".ecran").forEach(e => e.classList.remove("actif")); $(id).classList.add("actif"); };
+let estGerant = false, tousClients = [], filtreActif = "tous";
+let estStaff = false, lecteur = null, clientScanne = null, camEnDemarrage = false;
+
+// ---------- Lien d'inscription créé au comptoir (?inscription=…) ----------
+let jetonInscription = null;
+(function () {
+  const q = new URLSearchParams(location.search).get("inscription");
+  if (q && /^[0-9a-f]{32}$/.test(q)) { jetonInscription = q; try { localStorage.setItem("fds_inscription", q); } catch (e) {} }
+  else { try { jetonInscription = localStorage.getItem("fds_inscription"); } catch (e) {} }
+})();
+const oublierInscription = () => { jetonInscription = null; try { localStorage.removeItem("fds_inscription"); } catch (e) {} };
+const lienInscription = j => `${ICI}&inscription=${j}`;
+const chiffres = t => String(t || "").replace(/\D/g, "");
+const telInter = t => { const d = chiffres(t); return d.startsWith("0") ? "33" + d.slice(1) : d; };   // pour WhatsApp
+const joliTel = t => { const d = chiffres(t); return d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, "$1 ") : String(t || ""); };
+const texteLienInscription = j => `Bonjour, c'est ${P.nom} ! Voici ton lien pour finir ton inscription (${P.programme}) et recevoir ta carte : ${lienInscription(j)}`;
+const texteRelanceInscription = j => `Bonjour, c'est ${P.nom}. Petit rappel : ta carte « ${P.programme} » t'attend, il te reste à compléter ta fiche : ${lienInscription(j)} — Si tu ne veux pas t'inscrire, ignore ce message : ton numéro sera effacé.`;
+
+$("btnInvitation").onclick = async () => {
+  const email = $("emailInvitation").value.trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return $("msgInvitation").textContent = "Entre une adresse email valide.";
+  memoriserEmail(email);
+  $("btnInvitation").disabled = true;
+  const { error } = await envoyerLien(email, jetonInscription);
+  $("btnInvitation").disabled = false;
+  $("msgInvitation").textContent = error
+    ? "Trop de demandes : réessaie dans un moment."
+    : "C'est envoyé ! Ouvre l'email (pense aux spams) et clique sur le lien pour compléter ta fiche.";
+};
+$("emailInvitation").onkeydown = e => { if (e.key === "Enter") $("btnInvitation").click(); };
+
+document.querySelectorAll(".lienReglement").forEach(a => a.href = URL_REGLEMENT);
+document.querySelectorAll(".lienConfid").forEach(a => a.href = URL_CONFID);
+document.querySelectorAll(".lienCgv").forEach(a => a.href = URL_CGV);
+
+
+// ---------- Connexion ----------
+// Email mémorisé : il ne reste que le mot de passe à taper
+try { const e = localStorage.getItem("fds_email"); if (e) $("email").value = e; } catch (e) {}
+const memoriserEmail = email => { try { localStorage.setItem("fds_email", email); } catch (e) {} };
+
+$("btnLien").onclick = async () => {
+  const email = $("email").value.trim();
+  if (!email) return $("msgConnexion").textContent = "Entre ton email.";
+  memoriserEmail(email);
+  $("btnLien").disabled = true;
+  const { error } = await envoyerLien(email);
+  $("msgConnexion").textContent = error
+    ? "Trop de demandes : réessaie dans un moment, ou connecte-toi avec ton mot de passe."
+    : "C'est envoyé ! Ouvre l'email et clique sur le lien.";
+  $("btnLien").disabled = false;
+};
+$("btnMdp").onclick = async () => {
+  const email = $("email").value.trim(), password = $("mdp").value;
+  if (!email || !password) return $("msgConnexion").textContent = "Entre ton email et ton mot de passe.";
+  $("btnMdp").disabled = true;
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  $("btnMdp").disabled = false;
+  if (error) return $("msgConnexion").textContent = "Email ou mot de passe incorrect.";
+  memoriserEmail(email);
+  $("mdp").value = "";
+};
+$("mdp").onkeydown = e => { if (e.key === "Enter") $("btnMdp").click(); };
+$("btnOubli").onclick = async () => {
+  const email = $("email").value.trim();
+  if (!email) return $("msgConnexion").textContent = "Entre d'abord ton email.";
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: ICI });
+  $("msgConnexion").textContent = error
+    ? "Trop de demandes : réessaie dans un moment."
+    : "Email envoyé : clique sur le lien pour choisir un nouveau mot de passe.";
+};
+$("btnChangerMdp").onclick = async () => {
+  await arreterCamera();
+  $("titreMdp").textContent = "Changer mon mot de passe";
+  $("btnPasMaintenant").textContent = "Annuler";
+  $("nouveauMdp").value = ""; $("msgMdp").textContent = "";
+  afficher("ecranMdp");
+};
+$("btnEnregistrerMdp").onclick = async () => {
+  const password = $("nouveauMdp").value;
+  if (password.length < 8) return $("msgMdp").textContent = "8 caractères minimum.";
+  const { error } = await sb.auth.updateUser({ password });
+  if (error) return $("msgMdp").textContent = "Erreur, réessaie (le nouveau mot de passe doit être différent de l'ancien).";
+  try { localStorage.setItem("fds_mdp_ok", "1"); } catch (e) {}
+  $("nouveauMdp").value = ""; $("msgMdp").textContent = "";
+  modeRecup = false;
+  history.replaceState(null, "", ICI);
+  demarrer();
+};
+$("btnPasMaintenant").onclick = () => {
+  try { sessionStorage.setItem("fds_mdp_plus_tard", "1"); } catch (e) {}
+  estStaff ? ouvrirComptoir() : ouvrirCarte();
+};
+
+document.querySelectorAll(".btnDeconnexion").forEach(b => b.onclick = async () => {
+  try { sessionStorage.removeItem("fds_pas_comptoir"); } catch (e) {}
+  await arreterCamera(); await sb.auth.signOut(); demarrer();
+});
+
+// ---------- Mode comptoir (appareil maître en libre-service) ----------
+let estComptoir = false;
+const jetonLocal = () => { try { return localStorage.getItem("fds_appareil"); } catch (e) { return null; } };
+async function ouvrirSessionComptoir() {
+  const jeton = jetonLocal();
+  try { if (!jeton || sessionStorage.getItem("fds_pas_comptoir")) return false; } catch (e) { return false; }
+  const { data } = await sb.functions.invoke("fideles-comptoir", { body: { mode: "ouvrir", appareil: jeton } });
+  if (!data || !data.token_hash) return false;
+  const { error } = await sb.auth.verifyOtp({ token_hash: data.token_hash, type: "magiclink" });
+  return !error;
+}
+$("btnConnexionGerant").onclick = async () => {
+  try { sessionStorage.setItem("fds_pas_comptoir", "1"); } catch (e) {}
+  await arreterCamera(); await sb.auth.signOut();
+  $("mdp").value = ""; $("msgConnexion").textContent = "";
+  $("btnRetourComptoir").hidden = false;
+  $("nav").classList.remove("visible"); afficher("ecranConnexion");
+};
+$("btnRetourComptoir").onclick = () => {
+  try { sessionStorage.removeItem("fds_pas_comptoir"); } catch (e) {}
+  $("btnRetourComptoir").hidden = true; demarrer();
+};
+
+let demarrageEnCours = false;
+async function demarrer() {
+  if (demarrageEnCours) return;
+  demarrageEnCours = true;
+  try { await demarrerInterne(); } finally { demarrageEnCours = false; }
+}
+async function demarrerInterne() {
+  let { data: { session } } = await sb.auth.getSession();
+  if (!session && await ouvrirSessionComptoir()) ({ data: { session } } = await sb.auth.getSession());
+  if (!session) {
+    $("nav").classList.remove("visible");
+    if (jetonInscription) {
+      const { data: inv } = await sb.rpc("fid_pre_inscription_infos", { p_jeton: jetonInscription });
+      if (inv && inv.ok) return afficher("ecranInvitation");
+      oublierInscription();
+    }
+    return afficher("ecranConnexion");
+  }
+  estComptoir = !!(session.user.user_metadata && session.user.user_metadata.comptoir);
+  try { if (!estComptoir) sessionStorage.removeItem("fds_pas_comptoir"); } catch (e) {}
+  $("liensCompte").hidden = estComptoir; $("btnConnexionGerant").hidden = !estComptoir;
+  $("btnRetourComptoir").hidden = true;
+  if (session.user && session.user.email && !estComptoir) memoriserEmail(session.user.email);
+  await chargerReglages();
+  const { data } = await sb.rpc("fid_is_staff");
+  estStaff = !!data;
+  const { data: g } = estStaff ? await sb.rpc("fid_is_gerant") : { data: false };
+  estGerant = !!g;
+  $("ongletClients").hidden = !estGerant;
+  $("ongletReglages").hidden = !estGerant;
+  $("ongletAlertes").hidden = !estGerant;
+  $("ongletStats").hidden = !estGerant;
+  $("ongletAnnonces").hidden = !estGerant;
+  if (estGerant) { await chargerPrive(); majBadgeAlertes(); }
+  $("nav").classList.toggle("visible", estStaff);
+  let proposerMdp = false;
+  try { proposerMdp = estStaff && !estComptoir && !localStorage.getItem("fds_mdp_ok") && !sessionStorage.getItem("fds_mdp_plus_tard"); } catch (e) {}
+  if (proposerMdp) return afficher("ecranMdp");
+  estStaff ? ouvrirComptoir() : ouvrirCarte();
+}
+
+// ---------- Onglets (équipe seulement) ----------
+$("ongletComptoir").onclick = () => ouvrirComptoir();
+$("ongletClients").onclick = () => ouvrirClients();
+$("ongletReglages").onclick = () => ouvrirReglages();
+$("ongletAlertes").onclick = () => ouvrirAlertes();
+$("ongletStats").onclick = () => ouvrirStats();
+$("ongletAnnonces").onclick = () => ouvrirAnnonces();
+function marquerOnglet(id) {
+  ["ongletComptoir","ongletClients","ongletAlertes","ongletAnnonces","ongletStats","ongletReglages"].forEach(o => $(o).classList.toggle("actif", o === id));
+}
+
+// =================== ESPACE CLIENT ===================
+async function ouvrirCarte() {
+  await arreterCamera();
+  const { data: { user } } = await sb.auth.getUser();
+  const { data: client } = await sb.from("fid_clients").select("*").eq("user_id", user.id).maybeSingle();
+  if (!client) {
+    // carte déjà créée à la caisse ou au comptoir avec cette adresse : on la relie à ce téléphone
+    const { data: reliee } = await sb.rpc("fid_relier_carte");
+    if (reliee) return ouvrirCarte();
+    await preparerInscription(); return afficher("ecranInscription");
+  }
+  if (jetonInscription) oublierInscription();
+  chargerCarte(client);
+}
+
+async function preparerInscription() {
+  $("tel").readOnly = false;
+  if (!jetonInscription) return;
+  const { data: inv } = await sb.rpc("fid_pre_inscription_infos", { p_jeton: jetonInscription });
+  if (!inv || !inv.ok) return oublierInscription();
+  $("tel").value = joliTel(inv.telephone);
+  $("tel").readOnly = true;   // le numéro donné au comptoir
+}
+
+$("btnCreer").onclick = async () => {
+  const prenom = $("prenom").value.trim();
+  if (!prenom) return $("msgInscription").textContent = "Ton prénom est obligatoire.";
+  if (!$("majeur").checked) return $("msgInscription").textContent = "Le programme est réservé aux personnes majeures.";
+  if (!$("cgu").checked) return $("msgInscription").textContent = "Merci d'accepter le règlement pour créer ta carte.";
+  const { data: { user } } = await sb.auth.getUser();
+  const maintenant = new Date().toISOString();
+  const { error } = await sb.from("fid_clients").insert({
+    user_id: user.id, email: user.email, prenom,
+    nom: $("nom").value.trim() || null,
+    telephone: $("tel").value.trim() || null,
+    date_naissance: $("naissance").value || null,
+    cgu_acceptees_le: maintenant,
+    consent_sms_promo: $("sms").checked,
+    consent_sms_promo_le: $("sms").checked ? maintenant : null
+  });
+  if (error) return $("msgInscription").textContent = error.code === "23505" && /telephone/i.test(error.message || "")
+    ? "Ce numéro est déjà relié à une autre carte. Demande au comptoir."
+    : "Erreur, réessaie.";
+  oublierInscription();
+  const code = $("codeParrainSaisi").value.trim();
+  if (code) {
+    const { data: rep } = await sb.rpc("fid_appliquer_parrainage", { p_code: code });
+    if (rep && rep !== "OK") alert("Parrainage : " + rep);
+  }
+  ouvrirCarte();
+};
+
+async function chargerCarte(c) {
+  afficher("ecranCarte");
+  $("cPrenom").textContent = c.prenom;
+  $("cStatut").textContent = c.statut;
+  $("qr").innerHTML = "";
+  new QRCode($("qr"), { text: c.qr_token, width: 200, height: 200 });
+  $("smsPref").checked = c.consent_sms_promo;
+  clientCarte = c;
+  majBlocNotif();
+
+  const [{ data: solde }, { data: abo }, { data: histo }] = await Promise.all([
+    sb.from("fid_soldes_points").select("solde").eq("client_id", c.id).maybeSingle(),
+    sb.from("fid_abonnements").select("*").eq("client_id", c.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    sb.from("fid_mouvements_points").select("points, motif, libelle, created_at").eq("client_id", c.id).order("created_at", { ascending: false }).limit(15)
+  ]);
+  const [{ data: tousMvts }, { data: chg }] = await Promise.all([
+    sb.from("fid_mouvements_points").select("points").eq("client_id", c.id).gt("points", 0),
+    sb.from("fid_changements_statut").select("nouveau, sens, cree_le").eq("client_id", c.id).eq("sens", "hausse")
+      .gte("cree_le", new Date(Date.now() - 7 * 86400000).toISOString()).order("cree_le", { ascending: false }).limit(1)
+  ]);
+  const pts = solde ? solde.solde : 0;
+  const cumul = (tousMvts || []).reduce((t, m) => t + m.points, 0);
+  // Happy hour
+  const jsem = ["lundi","mardi","mercredi","jeudi","vendredi","samedi","dimanche"];
+  $("cHappy").hidden = !R.happy_actif;
+  if (R.happy_actif) $("cHappy").textContent = `⏰ Happy hour : points ×${String(R.happy_multiplicateur).replace(".", ",")} de ${hm(R.happy_debut)} à ${hm(R.happy_fin)} (${
+    (R.happy_jours || []).map(j => jsem[j - 1]).join(", ")}).`;
+  // Parrainage
+  $("blocParrain").hidden = !R.parrainage_actif || !c.code_parrainage;
+  $("cCode").textContent = c.code_parrainage || "";
+  $("txtParrain").textContent = `Ton ami gagne ${R.parrainage_points_filleul} points et toi ${R.parrainage_points_parrain} points à son premier achat.`;
+  $("btnPartager").onclick = async () => {
+    const texte = `Rejoins ${P.programme} avec mon code ${c.code_parrainage} : ${ICI}`;
+    try { if (navigator.share) await navigator.share({ text: texte }); else { await navigator.clipboard.writeText(texte); $("btnPartager").textContent = "Copié ✓"; } } catch (e) {}
+  };
+  // Cadeaux possibles
+  const { data: cad } = await sb.from("fid_cadeaux").select("libelle, cout_points").eq("actif", true).order("cout_points");
+  $("blocCadeauxClient").hidden = !(cad && cad.length);
+  $("cCadeaux").innerHTML = (cad || []).map(x => `<div class="ligne"><span>${echap(x.libelle)}</span>
+    <span class="${pts >= x.cout_points ? "plus" : ""}">${x.cout_points} pts${pts >= x.cout_points ? " ✓" : ""}</span></div>`).join("")
+    + `<p class="petit">À demander au comptoir.</p>`;
+  const stActuel = [...STATUTS].reverse().find(x => x.seuil <= cumul);
+  $("cAvantage").textContent = stActuel && stActuel.avantage ? stActuel.avantage : "";
+  $("cBravo").hidden = !(chg && chg.length);
+  if (chg && chg.length) $("cBravo").textContent = `🎉 Bravo ! Tu es passé « ${chg[0].nouveau} ».${stActuel && stActuel.avantage ? " Ton avantage : " + stActuel.avantage : ""}`;
+
+  $("cPoints").textContent = pts;
+  const iActuel = STATUTS.reduce((k, x, i) => x.seuil <= cumul ? i : k, 0);
+  $("cEchelle").innerHTML = STATUTS.map((x, i) => `<div class="palier ${i < iActuel ? "atteint" : i === iActuel ? "actuel" : ""}">
+      <div class="rond">${i <= iActuel ? "✓" : ""}</div>
+      <div><div class="nomP">${echap(x.nom)}</div>
+        <div class="sous">${x.seuil === 0 ? "Dès l'inscription" : x.seuil + " points gagnés"}${i > iActuel ? ` · encore ${x.seuil - cumul} pts` : ""}${x.avantage ? " — " + echap(x.avantage) : ""}</div></div></div>`).join("");
+  const P = paliers();
+  const prochain = P.find(p => p.seuil > cumul);
+  if (prochain) {
+    const avant = [...P].reverse().find(p => p.seuil <= cumul) || P[0];
+    $("cBarre").style.width = Math.round((cumul - avant.seuil) / Math.max(1, prochain.seuil - avant.seuil) * 100) + "%";
+    $("cProchain").textContent = `Encore ${prochain.seuil - cumul} points gagnés pour devenir « ${prochain.nom} »`;
+  } else {
+    $("cBarre").style.width = "100%";
+    $("cProchain").textContent = "Tu as atteint le plus haut statut. Merci !";
+  }
+
+  aboCourant = abo;
+  afficherAbo(abo);
+
+  const libelles = { achat:"Achat", visite:"Visite", prorata_abonnement:"Bonus abonnement", cadeau:"Cadeau", correction:"Ajustement",
+                     parrainage:"Parrainage", happy_hour:"Happy hour" };
+  $("cHisto").innerHTML = (histo && histo.length) ? histo.map(h => `
+    <div class="ligne"><span>${libelles[h.motif] || h.motif}${h.motif === "cadeau" && h.libelle ? " : " + echap(h.libelle) : ""} · ${new Date(h.created_at).toLocaleDateString("fr-FR", { day:"numeric", month:"short" })}</span>
+    <span class="${h.points >= 0 ? "plus" : "moins"}">${h.points >= 0 ? "+" : ""}${h.points}</span></div>`).join("")
+    : `<p class="petit">Pas encore de points. À très vite au comptoir !</p>`;
+}
+
+// =================== NOTIFICATIONS (client) ===================
+let swReg = null;
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then(r => swReg = r).catch(() => {});
+const estIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+const estInstallee = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const b64u8 = b => { const p = "=".repeat((4 - b.length % 4) % 4), r = atob((b + p).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from([...r].map(c => c.charCodeAt(0))); };
+let clientCarte = null;
+$("prefAnnonces").onchange = async e => {
+  const { error } = await sb.rpc("fid_choisir_annonces", { p_oui: e.target.checked });
+  if (error) { e.target.checked = !e.target.checked; return; }
+  if (clientCarte) clientCarte.consent_push_promo = e.target.checked;
+};
+async function majBlocNotif() {
+  const bloc = $("blocNotif"), btn = $("btnNotif"), etat = $("etatNotif"), txt = $("txtNotif");
+  if (!("serviceWorker" in navigator)) { bloc.hidden = true; return; }
+  bloc.hidden = false; btn.hidden = false;
+  const actifEtat = on => { etat.textContent = on ? "Activées" : "Désactivées"; etat.className = "badge" + (on ? "" : " non"); };
+  if (!("PushManager" in window) || !("Notification" in window)) {
+    actifEtat(false); btn.hidden = true;
+    txt.innerHTML = estIOS && !estInstallee()
+      ? "Sur iPhone : touche <b>Partager</b> <span aria-hidden=\"true\">⬆︎</span> puis <b>« Sur l'écran d'accueil »</b>. Ouvre ensuite l'appli depuis l'icône (connecte-toi une fois) et active les notifications ici."
+      : "Ton navigateur ne permet pas les notifications.";
+    return;
+  }
+  const reg = swReg || await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.getSubscription();
+  const on = !!sub && Notification.permission === "granted";
+  actifEtat(on);
+  $("caseAnnonces").hidden = !on;
+  if (on && clientCarte) $("prefAnnonces").checked = !!clientCarte.consent_push_promo;
+  txt.textContent = Notification.permission === "denied"
+    ? "Les notifications sont bloquées dans les réglages de ton téléphone pour cette appli."
+    : "Reçois une notification quand tu approches d'un nouveau statut. Tu peux les couper à tout moment.";
+  btn.textContent = on ? "Désactiver les notifications" : "Activer les notifications";
+  btn.hidden = Notification.permission === "denied";
+  btn.onclick = async () => {
+    btn.disabled = true;
+    try {
+      if (on) {
+        await sb.rpc("fid_supprimer_push", { p_endpoint: sub.endpoint });
+        await sub.unsubscribe();
+      } else {
+        const perm = await Notification.requestPermission();
+        if (perm === "granted") {
+          const { data, error } = await sb.functions.invoke("fideles-notifier", { body: { mode: "cle" } });
+          if (error || !data || !data.publique) throw new Error("cle");
+          const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u8(data.publique) });
+          const j = s.toJSON();
+          const { error: e2 } = await sb.rpc("fid_enregistrer_push", { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
+          if (e2) throw e2;
+        }
+      }
+    } catch (e) { txt.textContent = "Impossible d'activer les notifications pour l'instant. Réessaie plus tard."; btn.disabled = false; return; }
+    btn.disabled = false;
+    majBlocNotif();
+  };
+}
+
+$("smsPref").onchange = async e => {
+  const { data: { user } } = await sb.auth.getUser();
+  await sb.from("fid_clients").update({
+    consent_sms_promo: e.target.checked,
+    consent_sms_promo_le: e.target.checked ? new Date().toISOString() : null
+  }).eq("user_id", user.id);
+};
+// Google Wallet (Android ; caché sur iPhone)
+const GOOGLE_WALLET_ACTIF = false; // passe à true une fois Google configuré
+$("btnGoogleWallet").hidden = !GOOGLE_WALLET_ACTIF || /iPhone|iPad|iPod/i.test(navigator.userAgent);
+$("btnGoogleWallet").onclick = async () => {
+  $("btnGoogleWallet").disabled = true;
+  $("msgWallet").textContent = "Préparation de ta carte…";
+  const { data, error } = await sb.functions.invoke("google-wallet", { method: "POST" });
+  $("btnGoogleWallet").disabled = false;
+  if (error || !data || !data.url) { $("msgWallet").textContent = "Google Wallet n'est pas encore disponible. Réessaie plus tard."; return; }
+  $("msgWallet").textContent = "";
+  window.location.href = data.url;
+};
+
+// =================== ABONNEMENT (client) ===================
+let aboCourant = null;
+const dateLongue = d => new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+const prixTxt = () => String(R.abonnement_prix).replace(".", ",") + " €";
+const contenuAbo = () => `un café offert chaque jour d'ouverture (${(R.abonnement_boissons || []).map(joli).join(", ")}), de ${hm(R.creneau1_debut)} à ${hm(R.creneau1_fin)}${
+  R.creneau2_actif ? ` et de ${hm(R.creneau2_debut)} à ${hm(R.creneau2_fin)}` : ""}`;
+function afficherAbo(abo) {
+  const auj = jourParis();
+  const enCours = abo && abo.statut !== "resilie" && abo.fin_periode >= auj;
+  const resiliation = enCours && abo.resiliation_demandee_le;
+  $("blocAbo").hidden = !R.abonnement_actif && !enCours;
+  $("btnAbonner").hidden = !!enCours;
+  $("btnResilier").hidden = !enCours || !!resiliation;
+  $("btnReprendre").hidden = !resiliation;
+  let badge = "Inactif", ok = false, txt = `${prixTxt()}/mois, sans engagement : ${contenuAbo()}.`;
+  if (enCours && abo.statut === "impaye") { badge = "Paiement refusé"; txt = "Le dernier paiement n'est pas passé. Mets à jour ta carte : tu as reçu un email de Stripe."; }
+  else if (resiliation) { badge = "Résilié"; ok = true; txt = `Résiliation enregistrée. Ton café reste offert jusqu'au ${dateLongue(abo.fin_periode)}, aucun autre paiement ne sera prélevé.`; }
+  else if (enCours && abo.debut > auj) { badge = "Bientôt"; ok = true; txt = `Abonnement payé. Ton café commence le ${dateLongue(abo.debut)} (fin de ton délai de rétractation).`; }
+  else if (enCours) { badge = "Actif"; ok = true; txt = `Ton café du jour t'attend ! Prochain paiement de ${prixTxt()} le 1er du mois prochain.`; }
+  $("cAbo").textContent = badge; $("cAbo").className = "badge" + (ok ? "" : " non");
+  $("cAboTexte").textContent = txt;
+}
+$("btnAbonner").onclick = () => {
+  const [a, m] = jourParis().split("-").map(Number);
+  const fin = new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10);
+  $("recapAbo").innerHTML = `<div><span>Abonnement café</span><b>${prixTxt()} / mois</b></div>
+    <div><span>Contenu</span><span style="text-align:right">${echap(contenuAbo())}</span></div>
+    <div><span>Aujourd'hui</span><b>${prixTxt()}</b></div>
+    <div><span>Période payée</span><span>jusqu'au ${dateLongue(fin)}</span></div>
+    <div><span>Ensuite</span><span>${prixTxt()} le 1er de chaque mois</span></div>
+    <div><span>Engagement</span><span>aucun, résiliable en 3 clics</span></div>
+    ${R.points_prorata_jour > 0 && a && Number(jourParis().slice(8)) > 1 ? `<div><span>Bonus</span><span>+${R.points_prorata_jour * (Number(jourParis().slice(8)) - 1)} points pour les jours déjà passés</span></div>` : ""}`;
+  $("aboCgv").checked = false; $("aboImmediat").checked = false; $("msgAbonner").textContent = "";
+  afficher("ecranAbonner");
+};
+$("btnRetourAbo").onclick = () => ouvrirCarte();
+$("btnPayer").onclick = async () => {
+  if (!$("aboCgv").checked) return $("msgAbonner").textContent = "Merci d'accepter les conditions générales de vente.";
+  $("btnPayer").disabled = true; $("msgAbonner").textContent = "Ouverture du paiement sécurisé…";
+  const { data, error } = await sb.functions.invoke("fideles-paiement", { body: { mode: "abonner", cgv: true, execution_immediate: $("aboImmediat").checked } });
+  $("btnPayer").disabled = false;
+  if (error || !data || !data.url) { $("msgAbonner").textContent = "Le paiement en ligne n'est pas encore disponible. Réessaie bientôt."; return; }
+  location.href = data.url;
+};
+$("btnResilier").onclick = () => {
+  if (!aboCourant) return;
+  $("txtResilier").innerHTML = `Ton abonnement café s'arrêtera le <b>${dateLongue(aboCourant.fin_periode)}</b>. Jusque-là, ton café du jour reste offert.
+    <br><br>Aucun autre paiement ne sera prélevé. Pas de frais, pas de justificatif.`;
+  $("msgResilier").textContent = "";
+  $("btnConfirmerResiliation").hidden = false; $("btnRetourResil").textContent = "Je garde mon abonnement";
+  afficher("ecranResilier");
+};
+$("btnRetourResil").onclick = () => ouvrirCarte();
+$("btnConfirmerResiliation").onclick = async () => {
+  $("btnConfirmerResiliation").disabled = true; $("msgResilier").textContent = "Enregistrement…";
+  const { data, error } = await sb.functions.invoke("fideles-paiement", { body: { mode: "resilier" } });
+  $("btnConfirmerResiliation").disabled = false;
+  if (error || !data || !data.ok) { $("msgResilier").textContent = "Erreur. Réessaie, ou écris-nous : " + R.email_contact; return; }
+  $("txtResilier").innerHTML = `✓ <b>Ta résiliation est enregistrée</b> le ${new Date().toLocaleString("fr-FR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}.<br><br>
+    Ton abonnement s'arrête le <b>${dateLongue(data.fin)}</b>. Fais une capture de cet écran si tu veux garder une trace.`;
+  $("btnConfirmerResiliation").hidden = true; $("btnRetourResil").textContent = "Retour à ma carte";
+  $("msgResilier").textContent = "";
+};
+$("btnReprendre").onclick = async () => {
+  $("btnReprendre").disabled = true;
+  const { data } = await sb.functions.invoke("fideles-paiement", { body: { mode: "reprendre" } });
+  $("btnReprendre").disabled = false;
+  if (data && data.ok) ouvrirCarte();
+};
+// Retour de la page de paiement Stripe
+(function () {
+  const q = new URLSearchParams(location.search).get("abo");
+  if (!q) return;
+  history.replaceState(null, "", ICI);
+  if (q === "ok") setTimeout(() => { $("cAboTexte").textContent = "Paiement reçu ✓ Ton abonnement s'active…"; setTimeout(() => ouvrirCarte(), 4000); }, 1500);
+})();
+
+// =================== SUPPRESSION DU COMPTE (client) ===================
+$("btnSupprCompte").onclick = async () => {
+  const b = $("btnSupprCompte");
+  if (b.dataset.ok !== "1") { b.dataset.ok = "1"; b.textContent = "Confirmer : supprimer définitivement ma carte et mes points";
+    $("msgSuppr").textContent = "Tes points, ton historique et tes données seront effacés. C'est irréversible."; return; }
+  b.disabled = true;
+  const { data, error } = await sb.rpc("fid_supprimer_mon_compte");
+  b.disabled = false;
+  if (error || data !== "OK") { $("msgSuppr").textContent = data || "Erreur, réessaie."; return; }
+  try { localStorage.removeItem("fds_email"); } catch (e) {}
+  await sb.auth.signOut();
+  alert("Ton compte a été supprimé. Merci et à bientôt !");
+  demarrer();
+};
+
+// =================== ESPACE GÉRANT ===================
+const jourParis = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }); // AAAA-MM-JJ
+const fmtDate = d => d ? new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "—";
+const echap = t => String(t ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+
+function joursAvantAnniv(naissance) {
+  if (!naissance) return null;
+  const auj = new Date(jourParis());
+  const [, m, j] = naissance.split("-").map(Number);
+  let prochain = new Date(auj.getFullYear(), m - 1, j);
+  if (prochain < auj) prochain = new Date(auj.getFullYear() + 1, m - 1, j);
+  return Math.round((prochain - auj) / 86400000);
+}
+function joursDepuis(date) {
+  if (!date) return null;
+  return Math.round((new Date(jourParis()) - new Date(date)) / 86400000);
+}
+
+async function ouvrirClients() {
+  if (!estGerant) return;
+  if (!(await gestionAutorisee("ongletClients"))) return;
+  await arreterCamera();
+  marquerOnglet("ongletClients");
+  afficher("ecranClients");
+  $("listeClients").innerHTML = `<p class="petit">Chargement…</p>`;
+  const { data, error } = await sb.rpc("fid_liste_clients");
+  if (error) { $("listeClients").innerHTML = `<p class="petit">Impossible de charger les clients.</p>`; return; }
+  tousClients = data || [];
+  $("kTotal").textContent = tousClients.length;
+  $("kAbonnes").textContent = tousClients.filter(c => c.abonnement === "actif").length;
+  $("kAnniv").textContent = tousClients.filter(c => { const j = joursAvantAnniv(c.date_naissance); return j !== null && j <= 7; }).length;
+  afficherListe();
+}
+
+function afficherListe() {
+  const q = $("recherche").value.trim().toLowerCase();
+  const moisCourant = Number(jourParis().slice(5, 7));
+  const liste = tousClients.filter(c => {
+    if (q && ![c.prenom, c.nom, c.email, c.telephone].some(v => (v || "").toLowerCase().includes(q))) return false;
+    if (filtreActif === "abonnes") return c.abonnement === "actif";
+    if (filtreActif === "anniv") return c.date_naissance && Number(c.date_naissance.slice(5, 7)) === moisCourant;
+    if (filtreActif === "sms") return c.consent_sms_promo && c.telephone;
+    if (filtreActif === "inactifs") { const j = joursDepuis(c.derniere_venue); return j === null || j > 30; }
+    return true;
+  });
+  $("listeClients").innerHTML = liste.length ? liste.map(c => {
+    const ja = joursAvantAnniv(c.date_naissance);
+    return `<div class="ligneClient" data-id="${c.id}">
+      <div><div class="n">${echap(c.prenom)} ${echap(c.nom || "")}
+        ${c.abonnement === "actif" ? '<span class="tag">Abonné</span>' : ""}
+        ${ja === 0 ? '<span class="tag anniv">Anniv. aujourd\'hui</span>' : (ja !== null && ja <= 7 ? `<span class="tag anniv">Anniv. J-${ja}</span>` : "")}</div>
+        <div class="s">${echap(c.statut)} · ${c.nb_venues} venue${c.nb_venues > 1 ? "s" : ""} · dernière : ${fmtDate(c.derniere_venue)}</div></div>
+      <div class="p">${c.points} pts</div></div>`;
+  }).join("") : `<p class="petit">Aucun client ne correspond.</p>`;
+  document.querySelectorAll(".ligneClient").forEach(el => el.onclick = () => ouvrirFiche(el.dataset.id));
+}
+
+$("recherche").oninput = afficherListe;
+document.querySelectorAll("[data-filtre]").forEach(b => b.onclick = () => {
+  filtreActif = b.dataset.filtre;
+  document.querySelectorAll("[data-filtre]").forEach(x => x.classList.toggle("actif", x === b));
+  afficherListe();
+});
+$("btnRetourListe").onclick = () => { afficher("ecranClients"); };
+
+async function ouvrirFiche(id) {
+  const c = tousClients.find(x => x.id === id);
+  if (!c) return;
+  afficher("ecranFicheGerant");
+  $("gNom").textContent = `${c.prenom} ${c.nom || ""}`.trim();
+  $("gSous").textContent = `${c.statut} · ${c.points} points`;
+  const ja = joursAvantAnniv(c.date_naissance);
+  const lignes = [
+    ["Email", c.email],
+    ["Téléphone", c.telephone || "—"],
+    ["Anniversaire", c.date_naissance ? new Date(c.date_naissance).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })
+       + (ja === 0 ? " (aujourd'hui !)" : ` (dans ${ja} j)`) : "—"],
+    ["Abonnement", c.abonnement === "actif" ? `Actif jusqu'au ${fmtDate(c.abonnement_fin)}` : (c.abonnement === "aucun" ? "Aucun" : c.abonnement)],
+    ["Cafés pris ce mois", c.cafes_ce_mois],
+    ["Nombre de venues", c.nb_venues],
+    ["Dernière venue", fmtDate(c.derniere_venue)],
+    ["Dépense totale", Number(c.depense_totale).toFixed(2).replace(".", ",") + " €"],
+    ["SMS promo", c.consent_sms_promo ? "Accepte" : "Refuse"],
+    ["Inscrit le", fmtDate(c.inscrit_le)]
+  ];
+  $("gInfos").innerHTML = lignes.map(([k, v]) => `<div><span>${k}</span><span>${echap(v)}</span></div>`).join("");
+  $("gSms").innerHTML = c.consent_sms_promo && c.telephone ? lienSms(c.telephone, c.prenom) : "";
+  majNotifClient(c);
+  $("gHisto").innerHTML = `<p class="petit">Chargement…</p>`;
+  const { data: h } = await sb.rpc("fid_historique_client", { p_client: id });
+  const noms = { achat:"Achat", visite:"Visite", prorata_abonnement:"Bonus abonnement", cadeau:"Cadeau",
+                 correction:"Ajustement", cafe_abonnement:"Café abonnement", parrainage:"Parrainage", happy_hour:"Happy hour" };
+  $("gHisto").innerHTML = (h && h.length) ? h.map(x => `<div class="ligne">
+      <span>${noms[x.quoi] || x.quoi} ${x.detail ? "· " + echap(x.detail) : ""}<br>
+      <small style="color:var(--gris)">${new Date(x.quand).toLocaleString("fr-FR", { day:"numeric", month:"short", hour:"2-digit", minute:"2-digit" })}</small></span>
+      <span class="${x.points >= 0 ? "plus" : "moins"}">${x.points ? (x.points > 0 ? "+" : "") + x.points : ""}</span></div>`).join("")
+    : `<p class="petit">Aucune activité pour l'instant.</p>`;
+}
+
+// Notification à un seul client (fiche gérant)
+async function majNotifClient(c) {
+  $("gNotifForm").hidden = true; $("gNotifEtat").textContent = "Chargement…";
+  $("gNotifTexte").value = ""; $("gNotifInfo").checked = false; $("msgNotifClient").textContent = "";
+  const { data: e } = await sb.rpc("fid_etat_notif_client", { p_client: c.id });
+  if (!e) { $("gNotifEtat").textContent = "Impossible de vérifier les notifications."; return; }
+  if (!e.notif) { $("gNotifEtat").textContent = `${c.prenom} n'a pas activé les notifications sur son téléphone.`; return; }
+  $("gNotifEtat").textContent = e.annonces
+    ? `${c.prenom} a activé les notifications et accepte les annonces.`
+    : `${c.prenom} a activé les notifications mais n'a pas accepté les annonces : pas de promotion, seulement une information qui le concerne.`;
+  $("gNotifCaseInfo").hidden = !!e.annonces;
+  $("gNotifForm").hidden = false;
+  $("btnNotifClient").textContent = `Envoyer à ${c.prenom}`;
+  $("btnNotifClient").onclick = async () => {
+    const texte = $("gNotifTexte").value.trim();
+    if (!texte) return $("msgNotifClient").textContent = "Écris ton message.";
+    if (ALCOOL.test(texte)) return $("msgNotifClient").textContent = "Message bloqué : il parle d'alcool (loi Évin).";
+    if (!e.annonces && !$("gNotifInfo").checked) return $("msgNotifClient").textContent = "Coche la case : sans son accord, pas de message promotionnel.";
+    $("btnNotifClient").disabled = true; $("msgNotifClient").textContent = "Envoi…";
+    const { data, error } = await sb.functions.invoke("fideles-notifier", { body: { mode: "manuel", client_id: c.id, texte } });
+    $("btnNotifClient").disabled = false;
+    if (!error && data && data.appareils > 0) { $("msgNotifClient").textContent = "✓ Notification envoyée"; $("gNotifTexte").value = ""; }
+    else $("msgNotifClient").textContent = data && data.erreur === "alcool" ? "Message bloqué : il parle d'alcool (loi Évin)."
+      : "Non reçue : le téléphone du client ne répond pas (notifications désactivées ou appli supprimée).";
+  };
+}
+
+// =================== RÉGLAGES (gérant) ===================
+const champsReglages = {
+  rProgramme: ["programme_actif", "bool"], rPtsEuro: ["points_par_euro", "num"], rPtsVisite: ["points_par_visite", "int"],
+  rAlerteMarge: ["alerte_points_avant_statut", "int"],
+  rHappyActif: ["happy_actif", "bool"], rHappyDebut: ["happy_debut", "heure"], rHappyFin: ["happy_fin", "heure"],
+  rHappyMult: ["happy_multiplicateur", "num"], rParrActif: ["parrainage_actif", "bool"],
+  rParrP: ["parrainage_points_parrain", "int"], rParrF: ["parrainage_points_filleul", "int"],
+  rRelJours: ["relance_jours", "int"], rRelMsg: ["relance_message", "txt"],
+  rAboActif: ["abonnement_actif", "bool"], rAboPrix: ["abonnement_prix", "num"], rAboBoissons: ["abonnement_boissons", "liste"],
+  rC1d: ["creneau1_debut", "heure"], rC1f: ["creneau1_fin", "heure"], rC2Actif: ["creneau2_actif", "bool"],
+  rC2d: ["creneau2_debut", "heure"], rC2f: ["creneau2_fin", "heure"], rProrata: ["points_prorata_jour", "int"],
+  rNotifActif: ["notif_auto_actif", "bool"], rNotifSeuil: ["notif_seuil_points", "int"], rNotifDelai: ["notif_delai_heures", "int"],
+  rAnnivActif: ["anniversaire_actif", "bool"], rAnnivOffre: ["anniversaire_offre", "txt"], rEmail: ["email_contact", "txt"]
+};
+
+async function ouvrirReglages() {
+  if (!estGerant) return;
+  if (!(await gestionAutorisee("ongletReglages"))) return;
+  await arreterCamera();
+  marquerOnglet("ongletReglages");
+  afficher("ecranReglages");
+  $("msgReglages").textContent = "";
+  await chargerReglages();
+  for (const [id, [col, type]] of Object.entries(champsReglages)) {
+    const v = R[col];
+    if (type === "bool") $(id).checked = !!v;
+    else if (type === "liste") $(id).value = (v || []).join(", ");
+    else if (type === "heure") $(id).value = String(v || "").slice(0, 5);
+    else $(id).value = v ?? "";
+  }
+  chargerCadeaux();
+  afficherStatutsEditeur();
+  const jl = ["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"];
+  $("joursHappy").innerHTML = jl.map((j, i) => `<label><input type="checkbox" data-jour="${i + 1}" ${(R.happy_jours || []).includes(i + 1) ? "checked" : ""}>${j}</label>`).join("");
+  afficherMaitre();
+}
+$("btnInstallerStripe").onclick = async () => {
+  $("btnInstallerStripe").disabled = true; $("msgStripe").textContent = "Connexion à Stripe…";
+  const { data, error } = await sb.functions.invoke("fideles-paiement", { body: { mode: "installer" } });
+  $("btnInstallerStripe").disabled = false;
+  $("msgStripe").textContent = (!error && data && data.ok)
+    ? (data.mode === "test" ? "✓ Stripe relié en mode TEST (aucun vrai paiement)." : "✓ Stripe relié : les vrais paiements sont actifs.")
+    : "Stripe n'est pas encore configuré : la clé secrète doit d'abord être enregistrée dans Supabase.";
+};
+
+$("btnEnregistrerReglages").onclick = async () => {
+  const maj = {};
+  for (const [id, [col, type]] of Object.entries(champsReglages)) {
+    const el = $(id);
+    if (type === "bool") maj[col] = el.checked;
+    else if (type === "num") maj[col] = parseFloat(String(el.value).replace(",", "."));
+    else if (type === "int") maj[col] = parseInt(el.value, 10);
+    else if (type === "liste") maj[col] = el.value.split(",").map(x => x.trim()).filter(Boolean);
+    else maj[col] = el.value.trim();
+  }
+  const erreurs = [];
+  if (!(maj.points_par_euro >= 0)) erreurs.push("points par euro");
+  if (!(maj.alerte_points_avant_statut >= 0)) erreurs.push("marge d'alerte");
+  maj.happy_jours = [...document.querySelectorAll("[data-jour]")].filter(x => x.checked).map(x => Number(x.dataset.jour));
+  if (maj.happy_actif && (!maj.happy_jours.length || maj.happy_debut >= maj.happy_fin)) erreurs.push("happy hour (jours ou horaires)");
+  if (!(maj.happy_multiplicateur >= 1)) erreurs.push("multiplicateur (au moins 1)");
+  if (!(maj.parrainage_points_parrain >= 0) || !(maj.parrainage_points_filleul >= 0)) erreurs.push("points de parrainage");
+  if (!(maj.relance_jours > 0) || !maj.relance_message) erreurs.push("relance");
+  if (!(maj.notif_seuil_points > 0) || !(maj.notif_delai_heures >= 0)) erreurs.push("notifications automatiques");
+  if (!maj.abonnement_boissons.length) erreurs.push("au moins une boisson");
+  if (!(maj.abonnement_prix >= 0)) erreurs.push("prix de l'abonnement");
+  if (maj.creneau1_debut >= maj.creneau1_fin || (maj.creneau2_actif && maj.creneau2_debut >= maj.creneau2_fin)) erreurs.push("horaires des créneaux");
+  if (erreurs.length) return $("msgReglages").textContent = "À corriger : " + erreurs.join(", ") + ".";
+  $("btnEnregistrerReglages").disabled = true;
+  const { error } = await sb.from("fid_reglages").update(maj).eq("owner_id", R.owner_id);
+  $("btnEnregistrerReglages").disabled = false;
+  if (error) return $("msgReglages").textContent = "Erreur, réessaie.";
+  await chargerReglages();
+  $("msgReglages").textContent = "Réglages enregistrés ✓";
+};
+
+async function chargerCadeaux() {
+  const { data } = await sb.from("fid_cadeaux").select("*").order("cout_points");
+  $("listeCadeaux").innerHTML = (data && data.length) ? data.map(c => `<div class="cadeau">
+      <span class="lib" style="${c.actif ? "" : "opacity:.45;text-decoration:line-through"}">${echap(c.libelle)}</span>
+      <span class="pts">${c.cout_points} pts</span>
+      <button class="mini" data-bascule="${c.id}" data-actif="${c.actif}">${c.actif ? "Masquer" : "Activer"}</button>
+      <button class="mini" data-suppr="${c.id}">✕</button></div>`).join("")
+    : `<p class="petit">Aucun cadeau pour l'instant.</p>`;
+  document.querySelectorAll("[data-bascule]").forEach(b => b.onclick = async () => {
+    await sb.from("fid_cadeaux").update({ actif: b.dataset.actif !== "true" }).eq("id", b.dataset.bascule);
+    chargerCadeaux();
+  });
+  document.querySelectorAll("[data-suppr]").forEach(b => b.onclick = async () => {
+    if (b.dataset.confirme !== "1") { b.dataset.confirme = "1"; b.textContent = "Sûr ?"; return; }
+    await sb.from("fid_cadeaux").delete().eq("id", b.dataset.suppr);
+    chargerCadeaux();
+  });
+}
+$("btnAjoutCadeau").onclick = async () => {
+  const libelle = $("nvCadeauLib").value.trim(), cout = parseInt($("nvCadeauPts").value, 10);
+  if (!libelle || !(cout > 0)) return $("msgReglages").textContent = "Indique le cadeau et son nombre de points.";
+  const { error } = await sb.from("fid_cadeaux").insert({ libelle, cout_points: cout });
+  if (error) return $("msgReglages").textContent = "Erreur lors de l'ajout du cadeau.";
+  $("nvCadeauLib").value = ""; $("nvCadeauPts").value = "";
+  chargerCadeaux();
+};
+
+// =================== APPAREIL MAÎTRE & VERROU ===================
+let PRIVE = null, deverrouilleJusqua = 0;
+async function empreinte(txt) {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(txt));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+function jetonAppareil() {
+  let j = null;
+  try { j = localStorage.getItem("fds_appareil"); } catch (e) {}
+  if (!j) {
+    j = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, "0")).join("");
+    try { localStorage.setItem("fds_appareil", j); } catch (e) {}
+  }
+  return j;
+}
+async function estAppareilMaitre() {
+  return !!(PRIVE && PRIVE.appareil_maitre_empreinte && PRIVE.appareil_maitre_empreinte === await empreinte(jetonAppareil()));
+}
+async function chargerPrive() {
+  const { data } = await sb.from("fid_reglages_prives").select("*").maybeSingle();
+  PRIVE = data || {};
+}
+let ongletDemande = null;
+async function gestionAutorisee(onglet) {
+  await chargerPrive();
+  ongletDemande = onglet;
+  const maitre = await estAppareilMaitre();
+  $("btnDevenirMaitre").hidden = true; $("blocCode").hidden = true; $("msgGestion").textContent = "";
+  if (PRIVE.gestion_maitre_seulement && !maitre) {
+    await arreterCamera(); marquerOnglet(onglet); afficher("ecranGestionBloquee");
+    $("txtGestionBloquee").textContent = `La gestion n'est accessible que sur l'appareil maître${PRIVE.appareil_maitre_nom ? " (« " + PRIVE.appareil_maitre_nom + " »)" : ""}.`;
+    $("btnDevenirMaitre").hidden = false;
+    return false;
+  }
+  if (PRIVE.code_verrou_empreinte && Date.now() > deverrouilleJusqua) {
+    await arreterCamera(); marquerOnglet(onglet); afficher("ecranGestionBloquee");
+    $("txtGestionBloquee").textContent = "Entre le code de verrouillage pour ouvrir la gestion.";
+    $("blocCode").hidden = false; $("codeVerrou").value = ""; $("codeVerrou").focus();
+    return false;
+  }
+  $("btnVerrou").hidden = !PRIVE.code_verrou_empreinte;
+  return true;
+}
+$("btnDeverrouiller").onclick = async () => {
+  const code = $("codeVerrou").value.trim();
+  if (await empreinte("fds:" + code) === PRIVE.code_verrou_empreinte) {
+    deverrouilleJusqua = Date.now() + 15 * 60 * 1000;   // 15 minutes
+    $("btnVerrou").hidden = false;
+    ({ ongletClients: ouvrirClients, ongletAlertes: ouvrirAlertes, ongletStats: ouvrirStats, ongletAnnonces: ouvrirAnnonces, ongletReglages: ouvrirReglages })[ongletDemande]();
+  } else $("msgGestion").textContent = "Code incorrect.";
+};
+$("codeVerrou").onkeydown = e => { if (e.key === "Enter") $("btnDeverrouiller").click(); };
+$("btnVerrou").onclick = () => { deverrouilleJusqua = 0; $("btnVerrou").hidden = true; ouvrirComptoir(); };
+$("btnDevenirMaitre").onclick = async () => {
+  const nom = prompt("Nom de cet appareil ?", "Tablette du comptoir");
+  if (nom === null) return;
+  await definirMaitre(nom);
+  ({ ongletClients: ouvrirClients, ongletAlertes: ouvrirAlertes, ongletStats: ouvrirStats, ongletAnnonces: ouvrirAnnonces, ongletReglages: ouvrirReglages })[ongletDemande || "ongletReglages"]();
+};
+async function definirMaitre(nom) {
+  const { error } = await sb.from("fid_reglages_prives").update({
+    appareil_maitre_empreinte: await empreinte(jetonAppareil()),
+    appareil_maitre_nom: (nom || "").trim() || "Appareil maître",
+    appareil_maitre_depuis: new Date().toISOString()
+  }).eq("owner_id", R.owner_id);
+  await chargerPrive();
+  return !error;
+}
+async function afficherMaitre() {
+  await chargerPrive();
+  const maitre = await estAppareilMaitre();
+  $("txtMaitre").textContent = PRIVE.appareil_maitre_empreinte
+    ? (maitre ? `✓ Cet appareil est l'appareil maître (« ${PRIVE.appareil_maitre_nom} »).`
+              : `Appareil maître actuel : « ${PRIVE.appareil_maitre_nom} », depuis le ${fmtDate(PRIVE.appareil_maitre_depuis)}.`)
+    : "Aucun appareil maître pour l'instant.";
+  $("nomAppareil").value = maitre ? (PRIVE.appareil_maitre_nom || "") : "";
+  $("pGestionMaitre").checked = !!PRIVE.gestion_maitre_seulement;
+  $("pCode").value = ""; $("pSupprCode").checked = false;
+  $("pSupprCode").parentElement.hidden = !PRIVE.code_verrou_empreinte;
+  $("msgMaitre").textContent = "";
+}
+$("btnDefinirMaitre").onclick = async () => {
+  const ok = await definirMaitre($("nomAppareil").value);
+  await afficherMaitre();
+  $("msgMaitre").textContent = ok ? "Cet appareil est maintenant l'appareil maître ✓" : "Erreur, réessaie.";
+};
+$("btnEnregistrerMaitre").onclick = async () => {
+  const maj = { gestion_maitre_seulement: $("pGestionMaitre").checked };
+  const code = $("pCode").value.trim();
+  if (code && !/^\d{4,8}$/.test(code)) return $("msgMaitre").textContent = "Le code doit faire 4 à 8 chiffres.";
+  if (code) maj.code_verrou_empreinte = await empreinte("fds:" + code);
+  if ($("pSupprCode").checked) maj.code_verrou_empreinte = null;
+  if (maj.gestion_maitre_seulement && !(PRIVE && PRIVE.appareil_maitre_empreinte))
+    return $("msgMaitre").textContent = "Définis d'abord un appareil maître.";
+  const { error } = await sb.from("fid_reglages_prives").update(maj).eq("owner_id", R.owner_id);
+  if (!error && code) deverrouilleJusqua = Date.now() + 15 * 60 * 1000;
+  await afficherMaitre();
+  $("msgMaitre").textContent = error ? "Erreur, réessaie." : "Enregistré ✓";
+  $("btnVerrou").hidden = !(PRIVE && PRIVE.code_verrou_empreinte);
+};
+
+// =================== STATISTIQUES ===================
+const euros = n => Number(n || 0).toLocaleString("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+async function ouvrirStats() {
+  if (!estGerant) return;
+  if (!(await gestionAutorisee("ongletStats"))) return;
+  await arreterCamera();
+  marquerOnglet("ongletStats");
+  afficher("ecranStats");
+  $("statsKpis").innerHTML = `<p class="petit">Chargement…</p>`;
+  const { data: st, error } = await sb.rpc("fid_statistiques");
+  if (error || !st) { $("statsKpis").innerHTML = `<p class="petit">Impossible de charger les statistiques.</p>`; return; }
+  const k = [
+    [st.clients, "clients"], [st.nouveaux_30j, "nouveaux (30 j)"],
+    [st.abonnes, "abonnés actifs"], [euros(st.ca_abonnement_mois), "abonnements / mois"],
+    [st.visites_30j, "visites (30 j)"], [euros(st.ca_membres_30j), "dépensé par les membres (30 j)"],
+    [String(st.panier_moyen_30j).replace(".", ",") + " €", "panier moyen (30 j)"], [st.cafes_30j, "cafés d'abonnement (30 j)"],
+    [st.points_gagnes_30j, "points gagnés (30 j)"], [st.points_utilises_30j, "points utilisés (30 j)"],
+    [st.cadeaux_30j, "cadeaux échangés (30 j)"], [st.parrainages, "filleuls parrainés"],
+    [st.inactifs, "clients inactifs"]
+  ];
+  $("statsKpis").innerHTML = k.map(([v, l]) => `<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join("");
+  const sem = st.semaines || [];
+  const max = Math.max(1, ...sem.map(w => w.visites));
+  $("statsBarres").innerHTML = sem.map(w => `<div style="height:${Math.round(w.visites / max * 100)}%" title="${w.visites} visites · ${euros(w.ca)}">
+      <span>${new Date(w.debut).toLocaleDateString("fr-FR", { day: "numeric", month: "numeric" })}</span></div>`).join("");
+  $("statsLegende").textContent = "Hauteur = nombre de visites par semaine (semaine commençant le lundi indiqué). " +
+    sem.map(w => `${new Date(w.debut).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} : ${w.visites} visites, ${euros(w.ca)}`).slice(-3).join(" · ");
+  $("statsTop").innerHTML = (st.top || []).length ? st.top.map((t, i) => `<div class="ligne"><span>${i + 1}. ${echap(t.prenom)} ${echap(t.nom || "")}</span>
+      <span>${euros(t.depense)} · ${t.achats} achats</span></div>`).join("") : `<p class="petit">Pas encore d'achats.</p>`;
+}
+
+// =================== ANNONCES (gérant) ===================
+const ALCOOL = /\b(alcool\w*|vins?|bi[eè]res?|cocktails?|ap[ée]ro\w*|spritz\w*|champagnes?|ros[ée]s?|rhums?|whiske?y|gin|vodka|pastis|ti'?punch|mojitos?|pintes?|shots?|cidres?|liqueurs?|digestifs?)\b/i;
+async function ouvrirAnnonces() {
+  if (!estGerant) return;
+  if (!(await gestionAutorisee("ongletAnnonces"))) return;
+  await arreterCamera();
+  marquerOnglet("ongletAnnonces");
+  afficher("ecranAnnonces");
+  $("msgAnnonce").textContent = "";
+  $("aStatut").innerHTML = STATUTS.map(x => `<option value="${echap(x.nom)}">${echap(x.nom)}</option>`).join("");
+  majApercuAnnonce(); majCompteAnnonce(); chargerAnnonces();
+}
+function majApercuAnnonce() {
+  const t = $("aTexte").value, ti = $("aTitre").value.trim() || P.nom;
+  $("aCompteur").textContent = `${t.length} / 300`;
+  $("aApTitre").textContent = ti; $("aApTexte").textContent = t || "…";
+  const alcool = ALCOOL.test(ti + " " + t);
+  $("msgAnnonce").textContent = alcool ? "⚠️ Message bloqué : il parle d'alcool (loi Évin)." : "";
+  $("btnEnvoyerAnnonce").disabled = alcool || !t.trim();
+  $("btnEnvoyerAnnonce").textContent = "Envoyer"; delete $("btnEnvoyerAnnonce").dataset.ok;
+}
+let derniereAnnonce = null, nbDest = 0, membresGroupe = [];
+const cochesAnnonce = () => [...document.querySelectorAll("[data-dest]")].filter(x => x.checked).map(x => x.dataset.dest);
+function majCompteCoches() {
+  const joignables = membresGroupe.filter(m => m.notif && m.annonces).length;
+  nbDest = cochesAnnonce().length;
+  $("aCompte").innerHTML = `<b>${nbDest}</b> client${nbDest > 1 ? "s" : ""} recevr${nbDest > 1 ? "ont" : "a"} l'annonce
+    <div class="petit" style="margin-top:2px">${membresGroupe.length} dans ce groupe · ${joignables} joignable${joignables > 1 ? "s" : ""}
+      (les autres n'ont pas activé les notifications ou refusé les annonces)</div>`;
+  $("aDetailsTitre").textContent = `Voir et choisir les destinataires (${nbDest} / ${joignables})`;
+  const b = $("btnEnvoyerAnnonce"); b.textContent = "Envoyer"; delete b.dataset.ok;
+}
+async function majCompteAnnonce() {
+  const g = $("aGroupe").value;
+  $("aStatut").hidden = g !== "statut";
+  $("aCompte").textContent = "Calcul…"; $("aListe").innerHTML = "";
+  const st = g === "statut" ? $("aStatut").value : null;
+  const [{ data: ap }, { data, error }] = await Promise.all([
+    sb.rpc("fid_apercu_annonce", { p_groupe: g, p_statut: st }),
+    sb.rpc("fid_liste_groupe_annonce", { p_groupe: g, p_statut: st })
+  ]);
+  if (error || !data) { $("aCompte").textContent = "Impossible de calculer le groupe."; return; }
+  derniereAnnonce = ap ? ap.derniere_annonce : null;
+  membresGroupe = data;
+  $("aListe").innerHTML = data.length ? data.map(m => {
+    const ok = m.notif && m.annonces;
+    return `<label class="case" style="margin-bottom:8px;${ok ? "" : "opacity:.5"}"><input type="checkbox" data-dest="${m.client_id}" ${ok ? "checked" : "disabled"}>
+      <span>${echap(m.prenom)} ${echap(m.nom || "")} <span class="petit">· ${echap(m.statut)}${ok ? "" : !m.notif ? " · notifications désactivées" : " · a refusé les annonces"}</span></span></label>`;
+  }).join("") : `<p class="petit">Personne dans ce groupe.</p>`;
+  document.querySelectorAll("[data-dest]").forEach(x => x.onchange = majCompteCoches);
+  majCompteCoches();
+}
+$("aToutCocher").onclick = () => { document.querySelectorAll("[data-dest]:not(:disabled)").forEach(x => x.checked = true); majCompteCoches(); };
+$("aToutDecocher").onclick = () => { document.querySelectorAll("[data-dest]").forEach(x => x.checked = false); majCompteCoches(); };
+$("aGroupe").onchange = majCompteAnnonce;
+$("aStatut").onchange = majCompteAnnonce;
+$("aTexte").oninput = majApercuAnnonce;
+$("aTitre").oninput = majApercuAnnonce;
+$("btnEnvoyerAnnonce").onclick = async () => {
+  const b = $("btnEnvoyerAnnonce");
+  if (!nbDest) return $("msgAnnonce").textContent = "Aucun destinataire coché.";
+  if (b.dataset.ok !== "1") {
+    b.dataset.ok = "1";
+    const recent = derniereAnnonce && (Date.now() - new Date(derniereAnnonce)) < 24 * 3600000;
+    b.textContent = `Confirmer l'envoi à ${nbDest} client${nbDest > 1 ? "s" : ""}`;
+    $("msgAnnonce").textContent = recent ? "Attention : une annonce est déjà partie il y a moins de 24 h." : "";
+    return;
+  }
+  b.disabled = true; b.textContent = "Envoi en cours…";
+  const g = $("aGroupe").value;
+  const { data, error } = await sb.functions.invoke("fideles-notifier", { body: { mode: "annonce", groupe: g,
+    statut: g === "statut" ? $("aStatut").value : null, titre: $("aTitre").value, texte: $("aTexte").value,
+    client_ids: cochesAnnonce() } });
+  b.disabled = false; b.textContent = "Envoyer"; delete b.dataset.ok;
+  if (error || !data || data.erreur) {
+    $("msgAnnonce").textContent = data && data.erreur === "alcool" ? "Message bloqué : il parle d'alcool (loi Évin)." : "Erreur, réessaie.";
+    return;
+  }
+  $("msgAnnonce").textContent = `✓ Envoyée à ${data.clients} client${data.clients > 1 ? "s" : ""}.`;
+  $("aTexte").value = ""; majApercuAnnonce(); $("msgAnnonce").textContent = `✓ Envoyée à ${data.clients} client${data.clients > 1 ? "s" : ""}.`;
+  majCompteAnnonce(); chargerAnnonces();
+};
+async function chargerAnnonces() {
+  const { data } = await sb.from("fid_annonces").select("*").order("envoye_le", { ascending: false }).limit(20);
+  $("listeAnnonces").innerHTML = (data && data.length) ? data.map(a => `<div class="alerte">
+      <div class="t">${echap(a.titre)}</div><div class="s" style="white-space:pre-wrap;color:var(--vert)">${echap(a.texte)}</div>
+      <div class="s">${new Date(a.envoye_le).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+        · ${echap(a.groupe_libelle)} · ${a.clients} client${a.clients > 1 ? "s" : ""}</div></div>`).join("")
+    : `<p class="petit">Aucune annonce pour l'instant.</p>`;
+}
+
+// =================== RELANCE & SMS ===================
+function lienSms(tel, prenom) {
+  const msg = (R.relance_message || "").replace(/\{prenom\}/g, prenom || "");
+  const num = String(tel).replace(/[^\d+]/g, "");
+  return `<a class="btnSms" href="sms:${num}?&body=${encodeURIComponent(msg)}">📱 Envoyer un SMS de relance</a>`;
+}
+async function chargerDossiers() {
+  const { data, error } = await sb.rpc("fid_dossiers_a_completer");
+  if (error) { $("listeDossiers").innerHTML = `<p class="petit">Impossible de charger la liste.</p>`; return; }
+  const liste = data || [];
+  $("listeDossiers").innerHTML = liste.length ? liste.map((x, i) => {
+    const texte = encodeURIComponent(texteRelanceInscription(x.jeton));
+    return `<div class="alerte ${x.relance_le ? "" : "nonlue"}">
+      <div class="t">${echap(joliTel(x.telephone))}</div>
+      <div class="s">Créé le ${fmtDate(x.cree_le)} · ${x.relance_le ? "relancé le " + fmtDate(x.relance_le) : "pas encore relancé"}</div>
+      <a class="btnSms" data-relance="${i}" target="_blank" rel="noopener" href="https://wa.me/${telInter(x.telephone)}?text=${texte}">💬 Relancer par WhatsApp</a>
+      <a class="btnSms" data-relance="${i}" href="sms:${chiffres(x.telephone)}?&body=${texte}">📱 Par SMS</a>
+      <button class="btnSms" style="background:#fff;cursor:pointer" data-suppr-dossier="${i}">Supprimer</button></div>`;
+  }).join("") : `<p class="petit">Aucune fiche en attente depuis plus de 2 jours.</p>`;
+  document.querySelectorAll("[data-relance]").forEach(a => a.onclick = () => {
+    sb.rpc("fid_marquer_dossier_relance", { p_id: liste[Number(a.dataset.relance)].id });
+  });
+  document.querySelectorAll("[data-suppr-dossier]").forEach(b => b.onclick = async () => {
+    if (b.dataset.ok !== "1") { b.dataset.ok = "1"; b.textContent = "Confirmer la suppression"; return; }
+    await sb.rpc("fid_supprimer_dossier_a_completer", { p_id: liste[Number(b.dataset.supprDossier)].id });
+    chargerDossiers();
+  });
+}
+async function chargerRelance() {
+  const { data, error } = await sb.rpc("fid_clients_a_relancer");
+  $("txtRelance").textContent = `Clients absents depuis plus de ${R.relance_jours} jours et d'accord pour recevoir des SMS.`;
+  $("listeRelance").innerHTML = error ? `<p class="petit">Impossible de charger la liste.</p>`
+    : (data && data.length) ? data.map(x => `<div class="alerte">
+        <div class="t">${echap(x.prenom)} ${echap(x.nom || "")}</div>
+        <div class="s">Dernière venue : ${x.derniere_venue ? fmtDate(x.derniere_venue) : "jamais"} · ${echap(x.telephone)}</div>
+        ${lienSms(x.telephone, x.prenom)}</div>`).join("")
+    : `<p class="petit">Personne à relancer pour l'instant.</p>`;
+}
+
+// =================== EXPORT CSV ===================
+$("btnExport").onclick = () => {
+  const cols = [["prenom","Prénom"],["nom","Nom"],["email","Email"],["telephone","Téléphone"],["date_naissance","Naissance"],
+    ["statut","Statut"],["points","Points"],["abonnement","Abonnement"],["abonnement_fin","Fin abonnement"],["nb_venues","Venues"],
+    ["derniere_venue","Dernière venue"],["depense_totale","Dépense totale"],["consent_sms_promo","Accepte SMS"],["inscrit_le","Inscrit le"]];
+  const cell = v => { const t = v === null || v === undefined ? "" : String(v); return /[";\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  const lignes = [cols.map(c => c[1]).join(";"), ...tousClients.map(c => cols.map(([k]) =>
+    cell(k === "consent_sms_promo" ? (c[k] ? "oui" : "non") : k === "depense_totale" ? String(c[k]).replace(".", ",") : k === "inscrit_le" ? (c[k] || "").slice(0, 10) : c[k])).join(";"))];
+  const blob = new Blob(["﻿" + lignes.join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${ETAB}-fideles-clients-${jourParis()}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+};
+
+// =================== STATUTS (éditeur gérant) ===================
+let brouillonStatuts = [];
+function afficherStatutsEditeur(depuisBase = true) {
+  if (depuisBase) brouillonStatuts = STATUTS.map(x => ({ ...x }));
+  $("listeStatuts").innerHTML = brouillonStatuts.map((x, i) => `<div class="ligneStatut">
+      <input type="text" data-st="${i}" data-champ="nom" value="${echap(x.nom)}" placeholder="Nom du statut">
+      <input type="number" min="0" data-st="${i}" data-champ="seuil" value="${x.seuil ?? ""}" placeholder="Points">
+      <button class="mini" data-suppr-st="${i}" title="Supprimer">✕</button>
+      <input class="avantage" type="text" data-st="${i}" data-champ="avantage" value="${echap(x.avantage || "")}" placeholder="Avantage (facultatif), ex. : -10 % sur les desserts">
+    </div>`).join("");
+  document.querySelectorAll("[data-st]").forEach(el => el.oninput = () => {
+    const x = brouillonStatuts[el.dataset.st];
+    x[el.dataset.champ] = el.dataset.champ === "seuil" ? (el.value === "" ? null : parseInt(el.value, 10)) : el.value;
+  });
+  document.querySelectorAll("[data-suppr-st]").forEach(b => b.onclick = () => {
+    brouillonStatuts.splice(Number(b.dataset.supprSt), 1);
+    afficherStatutsEditeur(false);
+  });
+}
+$("btnAjoutStatut").onclick = () => {
+  const max = Math.max(0, ...brouillonStatuts.map(x => x.seuil || 0));
+  brouillonStatuts.push({ nom: "", seuil: max + 500, avantage: "" });
+  afficherStatutsEditeur(false);
+};
+$("btnEnregistrerStatuts").onclick = async () => {
+  const liste = brouillonStatuts.map(x => ({ ...x, nom: (x.nom || "").trim(), avantage: (x.avantage || "").trim() || null }));
+  const noms = liste.map(x => x.nom.toLowerCase()), seuils = liste.map(x => x.seuil);
+  let err = "";
+  if (!liste.length) err = "Il faut au moins un statut.";
+  else if (liste.some(x => !x.nom)) err = "Chaque statut doit avoir un nom.";
+  else if (liste.some(x => !(x.seuil >= 0))) err = "Chaque statut doit avoir un nombre de points.";
+  else if (new Set(noms).size !== noms.length) err = "Deux statuts ont le même nom.";
+  else if (new Set(seuils).size !== seuils.length) err = "Deux statuts ont le même nombre de points.";
+  else if (!seuils.includes(0)) err = "Le premier statut doit commencer à 0 point.";
+  if (err) return $("msgStatuts").textContent = err;
+  $("btnEnregistrerStatuts").disabled = true;
+  const { error } = await sb.rpc("fid_enregistrer_statuts", {
+    p_statuts: liste.map(x => ({ id: x.id ?? null, nom: x.nom, seuil: x.seuil, avantage: x.avantage }))
+  });
+  $("btnEnregistrerStatuts").disabled = false;
+  await chargerReglages();
+  afficherStatutsEditeur();
+  $("msgStatuts").textContent = error ? "Erreur lors de l'enregistrement des statuts." : "Statuts enregistrés ✓ (clients recalculés)";
+};
+
+// =================== ALERTES (gérant) ===================
+async function majBadgeAlertes() {
+  const { count } = await sb.from("fid_changements_statut").select("id", { count: "exact", head: true }).eq("vu", false);
+  $("badgeAlertes").hidden = !count;
+  $("badgeAlertes").textContent = count || "";
+}
+async function ouvrirAlertes() {
+  if (!estGerant) return;
+  if (!(await gestionAutorisee("ongletAlertes"))) return;
+  await arreterCamera();
+  marquerOnglet("ongletAlertes");
+  afficher("ecranAlertes");
+  $("listeChangements").innerHTML = $("listeBientot").innerHTML = `<p class="petit">Chargement…</p>`;
+  const { data, error } = await sb.rpc("fid_alertes_statuts");
+  if (error) { $("listeChangements").innerHTML = `<p class="petit">Impossible de charger les alertes.</p>`; $("listeBientot").innerHTML = ""; return; }
+  const chg = (data || []).filter(x => x.type === "changement").sort((a, b) => (a.vu - b.vu) || (new Date(b.quand) - new Date(a.quand)));
+  const bientot = (data || []).filter(x => x.type === "bientot").sort((a, b) => a.manque - b.manque);
+  const quand = d => new Date(d).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  $("listeChangements").innerHTML = chg.length ? chg.map(x => `<div class="alerte ${x.vu ? "" : "nonlue"}">
+      <div class="t">${x.ancien && x.nouveau && STATUTS.findIndex(s => s.nom === x.nouveau) < STATUTS.findIndex(s => s.nom === x.ancien) ? "↘︎" : "🎉"}
+        ${echap(x.prenom)} ${echap(x.nom || "")} : ${echap(x.ancien || "—")} → <b>${echap(x.nouveau)}</b></div>
+      <div class="s">${quand(x.quand)} · ${x.points} points gagnés${x.telephone ? " · " + echap(x.telephone) : ""}</div></div>`).join("")
+    : `<p class="petit">Aucun changement de statut ces 60 derniers jours.</p>`;
+  $("listeBientot").innerHTML = bientot.length ? bientot.map((x, i) => `<div class="alerte">
+      <div class="t">${echap(x.prenom)} ${echap(x.nom || "")} : plus que ${x.manque} pts</div>
+      <div class="s">${echap(x.ancien)} → bientôt <b>${echap(x.nouveau)}</b> · ${x.points} points gagnés</div>
+      <div class="s">${x.prevenu_le ? "✓ Prévenu le " + quand(x.prevenu_le) + " · " : ""}${x.notif ? "🔔 Notifications activées" : x.sms_ok ? "SMS accepté" : "Ni notification ni SMS"}</div>
+      ${x.notif || x.sms_ok ? `<button class="btnSms" style="background:#fff;cursor:pointer" data-prevenir="${i}">${x.prevenu_le ? "Prévenir à nouveau" : "Prévenir"}${x.notif ? " (notification)" : " (SMS)"}</button>` : ""}
+      <span class="petit" id="msgPrev${i}"></span></div>`).join("")
+    : `<p class="petit">Personne n'est proche d'un nouveau statut pour l'instant.</p>`;
+  document.querySelectorAll("[data-prevenir]").forEach(b => b.onclick = () => prevenir(bientot[Number(b.dataset.prevenir)], b));
+  chargerDossiers();
+  chargerRelance();
+}
+const texteProche = x => `${x.prenom}, plus que ${x.manque} point${x.manque > 1 ? "s" : ""} avant le statut « ${x.nouveau} » ! À très vite — ${P.nom}.`;
+async function prevenir(x, b) {
+  const msg = $("msgPrev" + b.dataset.prevenir);
+  if (x.notif) {
+    b.disabled = true; msg.textContent = " Envoi…";
+    const { data, error } = await sb.functions.invoke("fideles-notifier", { body: { mode: "manuel", client_id: x.client_id, statut: x.nouveau, texte: texteProche(x) } });
+    b.disabled = false;
+    if (!error && data && data.appareils > 0) { msg.textContent = " ✓ Notification envoyée"; b.textContent = "Prévenir à nouveau (notification)"; return; }
+    if (!x.sms_ok) { msg.textContent = " Échec : le téléphone du client ne répond plus."; return; }
+  }
+  if (x.sms_ok) {
+    const num = String(x.telephone).replace(/[^\d+]/g, "");
+    const corps = texteProche(x) + " STOP SMS : répondre STOP";
+    await sb.rpc("fid_marquer_prevenu", { p_client: x.client_id, p_statut: x.nouveau });
+    msg.textContent = " SMS ouvert sur ton téléphone";
+    location.href = `sms:${num}?&body=${encodeURIComponent(corps)}`;
+  }
+}
+$("btnToutLu").onclick = async () => {
+  await sb.from("fid_changements_statut").update({ vu: true }).eq("vu", false);
+  await majBadgeAlertes();
+  ouvrirAlertes();
+};
+
+// =================== COMPTOIR (équipe) ===================
+async function ouvrirComptoir() {
+  if (!estStaff) return ouvrirCarte();
+  marquerOnglet("ongletComptoir");
+  clientScanne = null;
+  $("montant").value = ""; $("codeManuel").value = "";
+  afficher("ecranScan");
+  if (!lecteur) lecteur = new Html5Qrcode("lecteur");
+  if (lecteur.isScanning || camEnDemarrage) return;
+  camEnDemarrage = true;
+  try {
+    await lecteur.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 240, height: 240 } }, code => chargerClient(code));
+  } catch (e) { /* caméra indisponible : saisie manuelle possible */ }
+  finally { camEnDemarrage = false; }
+}
+async function arreterCamera() {
+  if (lecteur && lecteur.isScanning) { try { await lecteur.stop(); } catch (e) {} }
+}
+$("btnNouveauClient").onclick = async () => {
+  await arreterCamera();
+  $("telNouveau").value = ""; $("accordNouveau").checked = false; $("msgNouveau").textContent = "";
+  afficher("ecranNouveauClient");
+  $("telNouveau").focus();
+};
+$("btnRetourNouveau").onclick = () => ouvrirComptoir();
+$("btnFinLien").onclick = () => ouvrirComptoir();
+$("telNouveau").onkeydown = e => { if (e.key === "Enter") $("btnCreerRapide").click(); };
+$("btnCreerRapide").onclick = async () => {
+  const tel = $("telNouveau").value.trim(), msg = $("msgNouveau");
+  if (chiffres(tel).length < 10) return msg.textContent = "Tape le numéro de portable du client (10 chiffres).";
+  if (!$("accordNouveau").checked) return msg.textContent = "Demande d'abord au client s'il est d'accord pour recevoir son lien.";
+  $("btnCreerRapide").disabled = true; msg.textContent = "Vérification…";
+  const { data, error } = await sb.rpc("fid_creer_client_rapide", { p_tel: tel });
+  $("btnCreerRapide").disabled = false;
+  if (error || !data) return msg.textContent = "Erreur, réessaie.";
+  if (!data.ok) return msg.textContent = data.message;
+  if (data.etat === "existe") {
+    msg.innerHTML = `Ce numéro est déjà celui de <b>${echap(data.prenom)} ${echap(data.nom || "")}</b> : pas de doublon créé.
+      <button class="btn sec" id="btnOuvrirExistant" style="margin-top:10px">Ouvrir sa fiche</button>`;
+    $("btnOuvrirExistant").onclick = () => chargerClient(data.qr);
+    return;
+  }
+  afficherLienClient(data);
+};
+function afficherLienClient(d) {
+  const nouveau = d.etat === "cree";
+  $("titreLien").textContent = nouveau ? "Client créé ✓" : "Fiche déjà en attente";
+  $("txtLien").textContent = nouveau
+    ? "Le client scanne ce code avec l'appareil photo de son téléphone pour compléter sa fiche."
+    : "Ce numéro a déjà été enregistré mais la fiche n'est pas complétée. Le client peut scanner ce code :";
+  $("qrLien").innerHTML = "";
+  new QRCode($("qrLien"), { text: lienInscription(d.jeton), width: 220, height: 220 });
+  $("telLien").textContent = joliTel(d.telephone);
+  const texte = encodeURIComponent(texteLienInscription(d.jeton));
+  $("btnLienWhatsapp").href = `https://wa.me/${telInter(d.telephone)}?text=${texte}`;
+  $("btnLienSms").href = `sms:${chiffres(d.telephone)}?&body=${texte}`;
+  afficher("ecranLienClient");
+}
+$("btnCodeManuel").onclick = () => { const c = $("codeManuel").value.trim(); if (c) chargerClient(c); };
+
+async function chargerClient(code) {
+  await arreterCamera();
+  const { data, error } = await sb.from("fid_clients").select("id, prenom, nom, statut, qr_token").eq("qr_token", code).maybeSingle();
+  if (error || !data) return resultat(false, "Carte inconnue");
+  clientScanne = data;
+  const [{ data: solde }, { data: gains }] = await Promise.all([
+    sb.from("fid_soldes_points").select("solde").eq("client_id", data.id).maybeSingle(),
+    sb.from("fid_mouvements_points").select("points").eq("client_id", data.id).gt("points", 0)
+  ]);
+  const cumul = (gains || []).reduce((t, m) => t + m.points, 0);
+  const prochain = STATUTS.find(x => x.seuil > cumul);
+  const st = [...STATUTS].reverse().find(x => x.seuil <= cumul);
+  $("fNom").textContent = `${data.prenom} ${data.nom || ""}`.trim();
+  $("fInfo").textContent = `${data.statut} · ${solde ? solde.solde : 0} points`
+    + (st && st.avantage ? ` · Avantage : ${st.avantage}` : "")
+    + (prochain ? ` · plus que ${prochain.seuil - cumul} pts avant « ${prochain.nom} »` : "");
+  afficher("ecranClient");
+  majDerniereOp();
+  const soldeClient = solde ? solde.solde : 0;
+  const { data: cad } = await sb.from("fid_cadeaux").select("id, libelle, cout_points").eq("actif", true).order("cout_points");
+  $("blocCadeauxComptoir").hidden = !(cad && cad.length);
+  $("listeCadeauxComptoir").innerHTML = (cad || []).map(x => `<div class="cadeauComptoir">
+      <span>${echap(x.libelle)} · <b>${x.cout_points} pts</b></span>
+      <button class="mini" data-echange="${x.id}" ${soldeClient >= x.cout_points ? "" : "disabled"}>Échanger</button></div>`).join("");
+  document.querySelectorAll("[data-echange]").forEach(b => b.onclick = async () => {
+    if (b.dataset.ok !== "1") { b.dataset.ok = "1"; b.textContent = "Confirmer ?"; return; }
+    const { data: r, error } = await sb.rpc("fid_utiliser_cadeau", { p_qr: clientScanne.qr_token, p_cadeau: Number(b.dataset.echange) });
+    if (error) return resultat(false, "Erreur, réessaie");
+    const lib = (cad.find(x => x.id === Number(b.dataset.echange)) || {}).libelle;
+    resultat(r === "OK", r === "OK" ? `🎁 ${lib} pour ${clientScanne.prenom}` : r);
+  });
+}
+
+async function servirCafe(b) {
+  if (!clientScanne) return;
+  const { data, error } = await sb.rpc("fid_valider_cafe", { p_qr: clientScanne.qr_token, p_boisson: b.dataset.boisson });
+  if (error) return resultat(false, "Erreur, réessaie");
+  resultat(data === "OK", data === "OK" ? `${b.textContent} offert ✓` : data);
+}
+
+$("btnAchat").onclick = async () => {
+  if (!clientScanne) return;
+  const montant = parseFloat(String($("montant").value).replace(",", "."));
+  if (!(montant > 0)) return;
+  const { data: points, error } = await sb.rpc("fid_crediter_achat", { p_qr: clientScanne.qr_token, p_montant: montant });
+  if (error) return resultat(false, /pause/i.test(error.message) ? "Programme en pause" : "Erreur, réessaie");
+  resultat(true, `+${points} points pour ${clientScanne.prenom}`);
+  if (estGerant) majBadgeAlertes();
+};
+$("btnAnnuler").onclick = () => ouvrirComptoir();
+
+async function majDerniereOp() {
+  $("blocDerniereOp").hidden = true;
+  if (!clientScanne) return;
+  const { data } = await sb.rpc("fid_derniere_operation", { p_qr: clientScanne.qr_token });
+  if (!data) return;
+  const min = Math.max(0, Math.round((Date.now() - new Date(data.quand)) / 60000));
+  $("txtDerniereOp").textContent = `Dernière opération : ${data.texte}, ${min ? "il y a " + min + " min" : "à l'instant"}`;
+  $("btnAnnulerOp").textContent = "↶ Annuler"; delete $("btnAnnulerOp").dataset.ok;
+  $("blocDerniereOp").hidden = false;
+}
+async function annulerOp(b) {
+  if (!clientScanne) return;
+  if (b.dataset.ok !== "1") { b.dataset.ok = "1"; b.textContent = "Confirmer l'annulation"; clearTimeout(minuteurResultat); return; }
+  const { data, error } = await sb.rpc("fid_annuler_derniere_operation", { p_qr: clientScanne.qr_token });
+  resultat(!error && data === "OK", !error && data === "OK" ? "Opération annulée" : (data || "Erreur, réessaie"), false);
+}
+$("btnAnnulerOp").onclick = () => annulerOp($("btnAnnulerOp"));
+$("btnAnnulerResultat").onclick = () => annulerOp($("btnAnnulerResultat"));
+let minuteurResultat = null;
+function resultat(ok, texte, annulable = ok) {
+  $("resultat").className = "resultat " + (ok ? "ok" : "ko");
+  $("resIcone").textContent = ok ? "✓" : "✕";
+  $("resTexte").textContent = texte;
+  afficher("ecranResultat");
+  if (navigator.vibrate) navigator.vibrate(ok ? 80 : [80, 60, 80]);
+  const bA = $("btnAnnulerResultat"); bA.hidden = !(annulable && clientScanne); bA.textContent = "↶ Erreur ? Annuler cette opération"; delete bA.dataset.ok;
+  clearTimeout(minuteurResultat);
+  minuteurResultat = setTimeout(ouvrirComptoir, annulable ? 4000 : 2500);
+}
+
+let modeRecup = /type=recovery/.test(location.hash);
+// Nom, programme et adresse du restaurant, avant même la connexion
+const { data: pub, error: errPub } = await sb.rpc("fid_public");
+if (pub) P = pub;
+document.querySelectorAll("[data-nom]").forEach(e => e.textContent = P.nom);
+document.querySelectorAll("[data-programme]").forEach(e => e.textContent = P.programme);
+document.querySelectorAll("[data-adresse]").forEach(e => e.textContent = P.adresse ? " · " + P.adresse : "");
+document.title = P.programme; $("versionAppli").textContent = "v" + CONFIG.version; $("aTitre").value = P.nom;
+document.querySelectorAll('a[href$=".html"]').forEach(a => a.href = a.getAttribute("href") + "?r=" + ETAB);
+
+sb.auth.onAuthStateChange(ev => {
+  if (ev === "PASSWORD_RECOVERY") modeRecup = true;
+  if (modeRecup) { $("titreMdp").textContent = "Nouveau mot de passe"; return afficher("ecranMdp"); }
+  if (ev === "SIGNED_IN") setTimeout(demarrer, 0);
+});
+if (!errPub && !pub) { try { localStorage.removeItem("fds_etab"); } catch (e) {} document.querySelector("main").innerHTML = "<h2>Programme introuvable</h2><p class='aide'>Vérifie l'adresse ou rescanne le QR code du restaurant.</p>"; }
+else if (modeRecup) afficher("ecranMdp"); else demarrer();
+</script>
+</body>
+</html>

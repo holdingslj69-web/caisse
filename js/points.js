@@ -2,6 +2,7 @@
 // Le code du ticket est après le # de l'adresse (jamais envoyé au site, seulement à l'appli fidélité).
 // Le client remplit et coche lui-même ses accords (RGPD : règlement et SMS séparés, SMS facultatif).
 import { CONFIG } from './config.js';
+import { envoyerLien } from './fidele-lien.js';
 import './applis.js';   // pied de page : version et informations légales
 
 const page = document.getElementById('page');
@@ -11,11 +12,15 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const euros = n => Number(n).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
 
 async function appeler(corps) {
-  const r = await fetch(CONFIG.fideliteFonctions + 'points-ticket', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bon: code, ...corps }),
+  const { action, ...donnees } = corps;
+  const r = await fetch(CONFIG.supabaseUrl + '/rest/v1/rpc/fid_bon', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CONFIG.supabaseKey },
+    body: JSON.stringify({ p_bon: code, p_donnees: action === 'reclamer' ? donnees : null }),
   });
-  let d = {};
-  try { d = await r.json(); } catch { d = { ok: false, message: 'Service momentanément indisponible, réessayez dans un instant.' }; }
+  let d = null;
+  try { d = await r.json(); } catch {}
+  if (!r.ok || !d) return { ok: false, message: 'Service momentanément indisponible, réessayez dans un instant.' };
+  if (d.ok && action === 'reclamer') d.email_envoye = await envoyerLien(donnees.email, d.etab);   // un échec n'annule pas les points
   return d;
 }
 
