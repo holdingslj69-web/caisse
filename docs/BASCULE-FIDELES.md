@@ -5,7 +5,7 @@ Après : tables `fid_*` du projet « schedule », appli dans `fideles/` (adresse
 
 **Rien de ceci ne se fait sans l'accord de Yannis.** L'ancien projet reste intact jusqu'à la fin : retour arrière possible.
 
-1. Vérifier : région du projet « schedule » (les pages légales des Fidèles disent « Irlande »), envoi des e-mails (modèle, limite d'envoi), adresse `…/caisse/fideles/**` dans Authentication › URL Configuration. Ne PAS rouvrir les inscriptions libres.
+1. Vérifier : région du projet « schedule » (Paris, vérifié le 27/12/2026), envoi des e-mails (modèle, limite d'envoi), adresse `…/caisse/fideles/**` dans Authentication › URL Configuration. Ne PAS rouvrir les inscriptions libres.
 2. Projet « schedule » › SQL Editor : `supabase/fideles_v1.sql`, puis `supabase/fideles_import.sql`.
 3. Déployer, sans « Verify JWT » : `supabase/fonctions/fideles-compte`, `fideles-comptoir`, `fideles-notifier`, `fideles-paiement`.
 4. Reprise : `supabase/fideles/export.sql` dans l'ancien projet, puis `select fid.importer(<gérant>, 'bistrot', '…'::jsonb);` (refuse au moindre écart ; laisse de côté les clients @example.com).
