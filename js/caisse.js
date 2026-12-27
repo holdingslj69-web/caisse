@@ -2,7 +2,7 @@
 // plan de salle, prise de commande par suites avec options, envoi et réclame, addition, division et transfert, encaissement.
 // L'appareil est autorisé une fois par le gérant ; chaque serveur s'identifie avec son code (le même que la pointeuse).
 import { CONFIG } from './config.js';
-import { rpc, eur, nb2, arrondi, heure, esc, html, brut, toast, modale, demander, confirmer, MODES, MODES_LIB, enregistrerSW } from './outils.js';
+import { rpc, eur, nb2, arrondi, heure, esc, html, brut, toast, modale, demander, confirmer, MODES, MODES_LIB, enregistrerSW, fonctionAbsente, nouvelleCle, boissonAlcoolisee, questionTvaAlcool } from './outils.js';
 import { ALLERGENES, denominationVin, detailsVin } from '../carte/commun.js';
 import { ic } from './icones.js';
 import { payerAuTerminal } from './paiement.js';
@@ -310,7 +310,8 @@ const estLocale = c => typeof c?.id === 'string' && c.id.startsWith('hl-');
 function garderAttente() {
   if (!S.cmd) return;
   const f = lireFile();
-  if (S.attente.length || estLocale(S.cmd)) f[S.cmd.id] = { ...(f[S.cmd.id] || {}), attente: S.attente };
+  const tout = [...(S.enVol || []), ...S.attente];   // les articles en cours d'envoi restent gardés tant que la base n'a pas répondu
+  if (tout.length || estLocale(S.cmd)) { f[S.cmd.id] = { ...(f[S.cmd.id] || {}), attente: tout, nom: titreCmd(S.cmd) }; delete f[S.cmd.id].refus; }
   else delete f[S.cmd.id];
   ecrireFile(f);
 }
@@ -318,7 +319,13 @@ function reprendreAttente(c) {
   const x = lireFile()[c.id];
   if (x?.attente?.length) { S.attente = x.attente; if (!S.horsLigne) setTimeout(() => vider().catch(() => {}), 300); }
 }
-const enAttenteHorsLigne = () => Object.entries(lireFile()).filter(([id, x]) => x.attente?.length || x.locale).length;
+const enAttenteHorsLigne = () => Object.entries(lireFile()).filter(([id, x]) => !x.refus && (x.attente?.length || x.locale)).length;
+const notesRefusees = () => Object.entries(lireFile()).filter(([, x]) => x.refus && x.attente?.length);
+// Chaque article porte une clé unique : renvoyé après une coupure, la base le reconnaît et ne l'ajoute pas deux fois (caisse_v32.sql)
+const pourEnvoi = lot => lot.map(a => ({ cle: (a.cle ||= nouvelleCle()), article: a.article, quantite: a.quantite, note: a.note, suite: a.suite, place: a.place || 0,
+  options: (a.options || []).map(o => ({ groupe: o.groupe, nom: o.nom })) }));
+const ouvrirNote = (table, libelle, couverts, cle) => appel('caisse_commande_ouvrir_cle', { p_table: table, p_libelle: libelle, p_couverts: couverts, p_cle: cle })
+  .catch(e => { if (fonctionAbsente(e)) return appel('caisse_commande_ouvrir', { p_table: table, p_libelle: libelle, p_couverts: couverts }); throw e; });
 const erreurReseau = e => !navigator.onLine || /connexion|fetch|network|réseau/i.test(e?.message || '');
 // Notes ouvertes sur cet appareil hors ligne (pas encore connues du serveur)
 function notesLocales() {
@@ -329,8 +336,8 @@ function noteLocale(id, l) {
   return { id, table_id: l.table_id, table: t?.nom || null, libelle: l.libelle || '', couverts: l.couverts || 0, ouverte_le: l.ouverte_le, maj_le: l.ouverte_le,
     addition_le: null, regle: 0, client: null, allergies: null, serveur: S.moi?.prenom || '', serveur_id: null, lignes: [], total: 0, locale: true };
 }
-function ouvrirNoteLocale(table_id, libelle, couverts) {
-  const id = 'hl-' + crypto.randomUUID();
+function ouvrirNoteLocale(table_id, libelle, couverts, cle = nouvelleCle()) {
+  const id = 'hl-' + cle;
   const f = lireFile(); f[id] = { attente: [], locale: { table_id, libelle, couverts, ouverte_le: new Date().toISOString() } }; ecrireFile(f);
   toast('Hors ligne : note ouverte sur cet appareil, elle partira au retour du réseau.');
   return noteLocale(id, f[id].locale);
@@ -342,32 +349,82 @@ function synchroniser() {
   synchroEnCours = (async () => {
     let envoyes = 0;
     for (const [id, x] of Object.entries(lireFile())) {
-      if (S.cmd?.id === id && S.attente.length) continue;   // note à l'écran : vider() s'en charge
+      if (x.refus) continue;                                 // déjà refusée : à revoir avec le bandeau, les autres notes passent
+      if (S.cmd?.id === id && (S.attente.length || S.enVol)) continue;   // note à l'écran : vider() s'en charge
       try {
         let cid = id;
         if (x.locale) {   // création de la note (si la table a été ouverte ailleurs entre-temps, le serveur renvoie sa note)
-          const c = await appel('caisse_commande_ouvrir', { p_table: x.locale.table_id || null, p_libelle: x.locale.libelle || '', p_couverts: x.locale.couverts || 0 });
+          const c = await ouvrirNote(x.locale.table_id || null, x.locale.libelle || '', x.locale.couverts || 0, id.slice(3));
           cid = c.id;
-          const f = lireFile(); const v = f[id]; delete f[id]; if (v) f[cid] = { attente: [...(f[cid]?.attente || []), ...(v.attente || [])] }; ecrireFile(f);
+          const f = lireFile(); const v = f[id]; delete f[id]; if (v) f[cid] = { attente: [...(f[cid]?.attente || []), ...(v.attente || [])], nom: v.nom }; ecrireFile(f);
           if (S.cmd?.id === id) { S.cmd = c; }
         }
         const lot = lireFile()[cid]?.attente || [];
         if (lot.length) {
-          const c = await appel('caisse_ajouter', { p_commande: cid, p_lignes: lot.map(a => ({ article: a.article, quantite: a.quantite, note: a.note, suite: a.suite, place: a.place || 0,
-            options: (a.options || []).map(o => ({ groupe: o.groupe, nom: o.nom })) })) });
-          const f = lireFile(); if (f[cid]) f[cid].attente = (f[cid].attente || []).slice(lot.length); ecrireFile(f);
-          if (S.cmd?.id === cid) { S.cmd = c; S.attente = []; }
-          envoyes += lot.length;
+          const lignes = pourEnvoi(lot);
+          { const f = lireFile(); if (f[cid]) { f[cid].attente = lot; ecrireFile(f); } }   // clés gardées avant l'envoi
+          const partis = [];
+          let c = null;
+          const retirer = () => { const f = lireFile(); if (f[cid]) f[cid].attente = (f[cid].attente || []).filter(a => !partis.includes(a.cle)); ecrireFile(f); };
+          try { c = await appel('caisse_ajouter', { p_commande: cid, p_lignes: lignes }); partis.push(...lignes.map(l => l.cle)); retirer(); }
+          catch (e) {
+            if (erreurReseau(e) || e.code || /pas ouverte/i.test(e.message)) throw e;
+            // Un article refusé ne retient pas les autres : on les passe un par un
+            let motif = e.message;
+            for (const l of lignes) {
+              try { c = await appel('caisse_ajouter', { p_commande: cid, p_lignes: [l] }); partis.push(l.cle); retirer(); }
+              catch (e2) { if (erreurReseau(e2) || e2.code) throw e2; motif = e2.message; }
+            }
+            const f = lireFile(); if (f[cid]?.attente?.length) { f[cid].refus = motif; ecrireFile(f); toast(`${f[cid].nom || 'Une note'} : ${f[cid].attente.length} article(s) à revoir (${motif})`, 'err'); }
+          }
+          if (c && S.cmd?.id === cid) { S.cmd = c; S.attente = []; }
+          envoyes += partis.length;
         }
       } catch (e) {
         if (erreurReseau(e)) { S.horsLigne = true; break; }
-        // Refus du serveur (note encaissée ou fermée ailleurs, article retiré…) : on prévient, la file est gardée pour être revue
-        toast(`Articles hors ligne non enregistrés : ${e.message}`, 'err'); break;
+        if (e.code || /pas ouverte/i.test(e.message)) break;   // session finie ou journée pas ouverte : on réessaiera, rien n'est perdu
+        const f = lireFile(); if (f[id]) { f[id].refus = e.message; ecrireFile(f); }
+        toast(`Note à revoir : ${e.message}`, 'err');
       }
     }
     if (envoyes) { S.horsLigne = false; S.version++; toast(`${envoyes} article(s) tapé(s) hors ligne envoyé(s) ✓`); }
   })().finally(() => { synchroEnCours = null; });
   return synchroEnCours;
+}
+// Articles que la base a refusés (note encaissée ailleurs, article retiré…) : la personne choisit, rien n'est jeté tout seul
+const bandeauRefus = () => { const n = notesRefusees().length; return n ? html`<div class="bandeau-reseau">⚠️ <span>${n} note${n > 1 ? 's' : ''} avec des articles pas encore enregistrés.</span> <button class="btn" data-a="revoir-refus">Revoir</button></div>` : ''; };
+function revoirRefus() {
+  const m = modale('<div id="refus"></div>', { large: true });
+  const zone = m.querySelector('#refus');
+  const dessiner = () => {
+    const l = notesRefusees();
+    if (!l.length) { m.fermer(); return rafraichir(); }
+    zone.innerHTML = html`<h2>Articles à revoir</h2><p class="muted">Ils ont été tapés sans connexion, puis refusés. Tant que tu ne choisis pas, ils ne sont sur aucune note.</p>
+      ${l.map(([id, x]) => html`<div class="ferm-alerte"><b>${x.nom || 'Note'}</b><p>${x.refus}</p><ul>${x.attente.map(a => html`<li>${a.quantite} × ${a.nom} · ${eur(a.prix * a.quantite)}</li>`)}</ul>
+        <div class="actions"><button class="btn danger" data-r="jeter" data-id="${id}">Supprimer</button><button class="btn" data-r="encore" data-id="${id}">Réessayer</button><button class="btn primary" data-r="nouvelle" data-id="${id}">Mettre sur une nouvelle note</button></div></div>`)}
+      <div class="actions"><button class="btn" data-fermer>Plus tard</button></div>`;
+  };
+  dessiner();
+  zone.addEventListener('click', async e => {
+    const b = e.target.closest('[data-r]'); if (!b) return;
+    const id = b.dataset.id, x = lireFile()[id]; if (!x) return dessiner();
+    if (b.dataset.r === 'jeter') {
+      if (!(await confirmer(`Supprimer ces ${x.attente.length} article(s) ? Ils ne seront pas facturés.`, { ok: 'Supprimer', danger: true }))) return;
+      const f = lireFile(); delete f[id]; ecrireFile(f); return dessiner();
+    }
+    b.disabled = true;
+    try {
+      const f = lireFile();
+      if (b.dataset.r === 'encore') { delete f[id].refus; ecrireFile(f); }
+      else {
+        const c = await ouvrirNote(null, `Suite ${x.nom || ''}`.trim().slice(0, 30), 0, nouvelleCle());
+        // nouvelles clés : ces articles n'ont jamais été acceptés
+        f[c.id] = { nom: `Suite ${x.nom || ''}`.trim(), attente: x.attente.map(a => ({ ...a, cle: nouvelleCle() })) }; delete f[id]; ecrireFile(f);
+      }
+      await synchroniser();
+    } catch (err) { toast(err.message, 'err'); }
+    dessiner();
+  });
 }
 setInterval(() => { if (enAttenteHorsLigne() && navigator.onLine) synchroniser()?.then(() => rafraichir()); }, 20000);
 // Dernière caisse connue, pour redémarrer sans réseau (prise de commande seulement)
@@ -434,6 +491,7 @@ function bandeaux() {
   return html`${S.jour && !S.jour.ouverture ? html`<div class="bandeau-ouverture"><span>☀️ La journée n'est pas encore ouverte${S.jour.peut_ouvrir ? '' : ' : demande à un responsable'}.</span>
       ${S.jour.peut_ouvrir ? brut(`<button class="btn primary" data-a="ouvrir-caisse">${motOuverture()}</button>`) : ''}</div>` : ''}
     ${S.horsLigne ? html`<div class="bandeau-reseau">${icone('wifi')}<span>Pas de connexion : tu peux continuer à prendre les commandes (et ouvrir des tables), elles partiront dès le retour du réseau. L'encaissement attend le réseau.${enAttenteHorsLigne() ? ` · ${enAttenteHorsLigne()} note(s) en attente` : ''}</span></div>` : ''}
+    ${bandeauRefus()}
     ${S.hh ? html`<div class="bandeau-hh">🍹 <span><b>${S.hh.nom}</b> jusqu'à ${S.hh.fin} : les prix réduits s'appliquent tout seuls.</span></div>` : ''}`;
 }
 
@@ -553,6 +611,7 @@ function vueSalle() {
     <div class="salle-zone ${serviceFerme() && !S.voirTablesFerme ? 'barree' : ''}">
       ${serviceFerme() && !S.voirTablesFerme ? brut(barriereService()) : ''}
       ${S.horsLigne ? html`<div class="bandeau-reseau">📡 <span>Pas de connexion : continue à prendre les commandes (tables comprises), elles partiront au retour du réseau. Encaissement au retour du réseau.${enAttenteHorsLigne() ? ` · ${enAttenteHorsLigne()} note(s) en attente` : ''}</span></div>` : ''}
+      ${bandeauRefus()}
       ${brut(enteteSalle(onglets, salleId))}
       <div class="panneau-salle">${brut(liste ? listeTables(onglets, salleId, parTable) : planSalle(onglets.find(o => o.id === salleId), parTable))}</div>
     </div>
@@ -946,7 +1005,7 @@ async function choisirFormule(id) {
   if (!f) return;
   if (!S.cmd || S.vue !== 'commande') return toast('Choisis d\'abord une table (ou « Sans table »).', 'err');
   if (!f.dispo) return toast(`La formule « ${f.nom} » n'est pas proposée à cette heure-ci.`, 'err');
-  const choix = {};
+  const choix = {}, cle = nouvelleCle();
   const nomArt = aid => S.init.articles.find(a => a.id === aid)?.nom || '?';
   const m = modale('', { large: true });
   const dessiner = () => {
@@ -965,7 +1024,7 @@ async function choisirFormule(id) {
     try {
       await vider();
       const c = await appel('caisse_ajouter_formule', { p_commande: S.cmd.id, p_formule: f.id,
-        p_choix: Object.entries(choix).map(([etape, article]) => ({ etape, article, place: S.place || 0 })) });
+        p_choix: Object.entries(choix).map(([etape, article], i) => ({ etape, article, place: S.place || 0, cle: i ? null : cle })) });
       m.fermer(); S.version++; majCommande(c); toast(`${f.nom} ajoutée`);
     } catch (err) { toast(err.message, 'err'); }
   });
@@ -1506,9 +1565,10 @@ async function ouvrirTable(t) {
   if (resa && await confirmer(`Réservation ${resa.nom} à ${resa.heure} (${resa.couverts} pers.) sur cette table : les installer maintenant ?`, { ok: 'Installer la réservation' })) return installerResa(resa.id);
   const couverts = await choisirCouverts(t.places, `Table ${t.nom}`);
   if (couverts == null) return;
-  try { afficherCommande(await appel('caisse_commande_ouvrir', { p_table: t.id, p_libelle: '', p_couverts: couverts })); }
+  const cle = nouvelleCle();
+  try { afficherCommande(await ouvrirNote(t.id, '', couverts, cle)); }
   catch (e) {
-    if (erreurReseau(e)) { S.horsLigne = true; return afficherCommande(ouvrirNoteLocale(t.id, '', couverts)); }
+    if (erreurReseau(e)) { S.horsLigne = true; return afficherCommande(ouvrirNoteLocale(t.id, '', couverts, cle)); }
     toast(e.message, 'err'); rafraichir();
   }
 }
@@ -1526,8 +1586,9 @@ async function venteComptoir() {
   if (!exigerService()) return;
   const nom = await demander('Vente sans table : nom (facultatif)', { placeholder: 'ex. Marc, à emporter', ok: 'Ouvrir' });
   if (nom == null) return;
-  try { afficherCommande(await appel('caisse_commande_ouvrir', { p_table: null, p_libelle: nom || 'Comptoir', p_couverts: 0 })); }
-  catch (e) { if (erreurReseau(e)) { S.horsLigne = true; return afficherCommande(ouvrirNoteLocale(null, nom || 'Comptoir', 0)); } toast(e.message, 'err'); }
+  const cle = nouvelleCle();
+  try { afficherCommande(await ouvrirNote(null, nom || 'Comptoir', 0, cle)); }
+  catch (e) { if (erreurReseau(e)) { S.horsLigne = true; return afficherCommande(ouvrirNoteLocale(null, nom || 'Comptoir', 0, cle)); } toast(e.message, 'err'); }
 }
 
 function afficherCommande(c) {
@@ -1536,6 +1597,7 @@ function afficherCommande(c) {
   if (!S.commandes.some(x => x.id === c.id)) S.commandes.push(c);
   reprendreAttente(c);
   rendre();
+  if (paiementCommence(c)) toast('💳 Un paiement a été commencé sur cette note : touche « Encaisser » pour le terminer.', 'err');
 }
 
 function majCommande(c) {
@@ -1555,10 +1617,11 @@ function ajouterArticle(id) {
   const groupes = (a.options || []).map(g => S.init.options.find(o => o.id === g)).filter(Boolean);
   if (groupes.length) return choisirOptions(a, groupes);
   const suite = suiteDe(a);
-  const deja = S.attente.find(x => x.article === id && !x.note && !x.options?.length && x.suite === suite && x.place === S.place);
+  const deja = S.attente.find(x => x.article === id && !x.essaye && !x.note && !x.options?.length && x.suite === suite && x.place === S.place);
   if (deja) deja.quantite++;
   else S.attente.push({ article: id, nom: a.nom, prix: prixVente(a), destination: a.destination, quantite: 1, note: '', suite, place: S.place || 0, options: [] });
   if (navigator.vibrate) navigator.vibrate(10);
+  garderAttente();   // gardé tout de suite sur l'appareil : une coupure de courant ne perd rien
   rendre();
   retourVisuel(id);
   clearTimeout(minuteurAttente);
@@ -1605,7 +1668,7 @@ function choisirOptions(a, groupes) {
       if (manque) { m.querySelector('#opt-err').textContent = `Choisis : ${manque.nom.toLowerCase()}.`; return; }
       const options = groupes.flatMap(g => sel[g.id].map(n => ({ groupe: g.id, nom: n, prix: Number(g.choix.find(c => c.nom === n)?.prix || 0) })));
       S.attente.push({ article: a.id, nom: a.nom, prix: prixUnitaire(), destination: a.destination, quantite: q, note: m.querySelector('#note').value.trim(), suite: suiteDe(a), place: S.place || 0, options });
-      m.fermer(); rendre(); retourVisuel(a.id);
+      garderAttente(); m.fermer(); rendre(); retourVisuel(a.id);
       clearTimeout(minuteurAttente); minuteurAttente = setTimeout(viderPlusTard, 600);
     }
   });
@@ -1626,16 +1689,25 @@ function vider() {
       if (S.vue === 'commande') rendre();
       return;
     }
-    const lot = S.attente; S.attente = [];
+    const lot = S.attente, lignes = pourEnvoi(lot), cmdId = S.cmd.id;
+    S.enVol = lot; S.attente = []; garderAttente();
     try {
-      const c = await appel('caisse_ajouter', { p_commande: S.cmd.id, p_lignes: lot.map(a => ({ article: a.article, quantite: a.quantite, note: a.note, suite: a.suite, place: a.place || 0,
-        options: a.options.map(o => ({ groupe: o.groupe, nom: o.nom })) })) });
-      S.version++;
+      const c = await appel('caisse_ajouter', { p_commande: cmdId, p_lignes: lignes });
+      S.enVol = null; S.version++;
+      if (S.cmd?.id !== cmdId) {   // la personne est passée à une autre note pendant l'envoi
+        const f = lireFile(); if (f[cmdId]) { f[cmdId].attente = (f[cmdId].attente || []).filter(a => !lignes.some(l => l.cle === a.cle)); ecrireFile(f); }
+        const k = S.commandes.findIndex(x => x.id === c.id); if (k >= 0) S.commandes[k] = c;
+        return;
+      }
+      garderAttente();
       S.cmd = c; const i = S.commandes.findIndex(x => x.id === c.id); if (i >= 0) S.commandes[i] = c;
       if (S.stockArt) chargerStockArticles().then(() => { if (S.vue === 'commande') rendre(); });
     } catch (e) {
-      S.attente = [...lot, ...S.attente];
-      if (erreurReseau(e)) { S.horsLigne = true; garderAttente(); toast('Pas de connexion : les articles sont gardés et repartiront tout seuls.', 'err'); }
+      S.enVol = null;
+      const reseau = erreurReseau(e);
+      for (const a of lot) a.essaye = reseau;   // réponse perdue : on ne sait pas s'ils sont enregistrés, la clé tranchera au prochain envoi
+      if (S.cmd?.id === cmdId) { S.attente = [...lot, ...S.attente]; garderAttente(); }
+      if (reseau) { S.horsLigne = true; toast('Pas de connexion : les articles sont gardés et repartiront tout seuls.', 'err'); }
       else toast(e.message, 'err');
       throw e;
     } finally { if (S.vue === 'commande') rendre(); }
@@ -1661,7 +1733,8 @@ function editerAttente(i) {
     if (b.dataset.q) { q = Math.max(1, q + Number(b.dataset.q)); m.querySelector('#q').textContent = q; }
     if (b.dataset.suite != null) { suite = Number(b.dataset.suite); m.querySelectorAll('[data-suite]').forEach(x => x.classList.toggle('actif', x === b)); }
     if (b.dataset.place != null) { place = Number(b.dataset.place); m.querySelectorAll('[data-place]').forEach(x => x.classList.toggle('actif', x === b)); }
-    if (b.hasAttribute('data-suppr')) { S.attente.splice(i, 1); m.fermer(); rendre(); }
+    if (b.hasAttribute('data-suppr')) { S.attente.splice(i, 1); garderAttente(); m.fermer(); rendre(); }
+    if (b.hasAttribute('data-ok') && a.essaye && q > a.quantite) { S.attente.push({ ...a, cle: null, essaye: false, quantite: q - a.quantite }); q = a.quantite; }
     if (b.hasAttribute('data-ok')) { Object.assign(a, { quantite: q, suite, place, note: m.querySelector('#note').value.trim() }); m.fermer(); rendre(); minuteurAttente = setTimeout(viderPlusTard, 400); }
   });
 }
@@ -1831,6 +1904,8 @@ async function ouvertureCaisse() {
   const J = S.jour; if (!J) return toast('Mets la base à jour (script caisse_v12.sql).', 'err');
   if (J.ouverture) { toast('La caisse est déjà ouverte.'); return ecranAujourdhui(); }
   if (!J.peut_ouvrir) return toast('Ton profil ne permet pas d\'ouvrir la caisse.', 'err');
+  const oubli = J.fermeture_oubliee;
+  if (oubli && await confirmer(`La caisse n'a pas été fermée le ${new Date(oubli.jour + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}. Le plus simple : fais cette fermeture maintenant (compte le tiroir), puis ouvre la journée.`, { ok: 'Faire la fermeture oubliée' })) return fermetureCaisse();
   const F = { billets: {}, modeTotal: false, totalDirect: '', commentaire: '', occupe: false };
   const num = v => Number(String(v ?? '').replace(',', '.').replace(/[^\d.]/g, '')) || 0;
   const compte = () => arrondi(F.modeTotal ? num(F.totalDirect) : VALEURS_ESPECES.reduce((t, v) => t + Number(v) * (F.billets[v] || 0), 0));
@@ -1843,7 +1918,7 @@ async function ouvertureCaisse() {
     fond.innerHTML = html`<header class="enc3-tete"><button class="rond" data-f="fermer" aria-label="Fermer">✕</button>
         <div><h2>☀️ ${J.premiere_ouverture === false ? 'Ouverture du service' : 'Ouverture de la journée'}</h2><small class="muted">${S.moi?.prenom || ''} · ${new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</small></div></header>
       <div class="ferm-corps ${F.occupe ? 'occupe' : ''}"><div class="ferm-carte">
-        <p class="muted">Compte le fond de caisse dans le tiroir.${premiere ? '' : html` Laissé à la dernière fermeture : <b>${eur(attendu)}</b>.`}</p>
+        <p class="muted">Compte le fond de caisse dans le tiroir.${premiere ? '' : oubli ? html` Le dernier service n'a pas été fermé : le tiroir devrait contenir <b>${eur(attendu)}</b> (fond et espèces de ce service).` : html` Le tiroir devrait contenir <b>${eur(attendu)}</b>.`}</p>
         <div class="segment ferm-mode"><button class="${F.modeTotal ? '' : 'actif'}" data-f="mode-billets">Je compte billet par billet</button><button class="${F.modeTotal ? 'actif' : ''}" data-f="mode-total">Je tape le total</button></div>
         ${F.modeTotal ? html`<label class="ferm-total">Total du fond de caisse<input data-champ="totalDirect" inputmode="decimal" value="${F.totalDirect}" placeholder="0,00"></label>`
           : html`<div class="billets-grille">${VALEURS_ESPECES.map(v => html`<div class="billet ${Number(v) >= 5 ? 'papier' : 'piece'}">
@@ -1903,16 +1978,18 @@ async function fermetureCaisse() {
   const tot = prep.totaux || {};
   const F = { etape: 1, fond: String(prep.fond_initial ?? 0), billets: {}, totalDirect: '', modeTotal: false, sorties: '', sortiesLib: '',
     compte: { cb: '', titre_resto: '', cheque: '', autre: '' }, fondLaisse: null, commentaire: '', occupe: false,
-    finJournee: !prep.journee_deja_cloturee && !prep.tables_ouvertes.length };
+    finJournee: !prep.journee_deja_cloturee && !prep.tables_ouvertes.length, montantsJour: false };
   const num = v => Number(String(v ?? '').replace(',', '.').replace(/[^\d.]/g, '')) || 0;
   const especesComptees = () => F.modeTotal ? num(F.totalDirect) : VALEURS_ESPECES.reduce((t, v) => t + Number(v) * (F.billets[v] || 0), 0);
   const regl = m => Number(tot.reglements?.[m] || 0);
   const PB = prep.pourboires || { cb: 0, rendus_especes: 0 };   // pourboires par carte (caisse_v28.sql) : dans le terminal, sortis du tiroir
   const CR = prep.comptes_regles || {};   // comptes « Parti sans payer » réglés au comptoir aujourd'hui (caisse_v30.sql)
   const cr = m => Number(CR[m] || 0);
-  const theo = m => m === 'especes' ? arrondi(num(F.fond) + regl('especes') - num(F.sorties) - Number(PB.rendus_especes || 0) + cr('especes')) : m === 'cb' ? arrondi(regl('cb') + Number(PB.cb || 0) + cr('cb')) : arrondi(regl(m) + cr(m));
-  const compte = m => m === 'especes' ? arrondi(especesComptees()) : (F.compte[m] === '' ? regl(m) : num(F.compte[m]));
-  const modesUtiles = ['cb', 'titre_resto', 'cheque', 'autre'].filter(m => regl(m) || F.compte[m] !== '' || m !== 'autre');
+  // Attendu depuis la dernière ouverture (caisse_v32.sql) ; base pas encore à jour : ancien calcul sur la journée
+  const AT = prep.attendu, avant = m => Number(prep.compte_avant?.[m] || 0);
+  const theo = m => AT ? arrondi((m === 'especes' ? num(F.fond) - num(F.sorties) : 0) + Number(AT[m] || 0)) : m === 'especes' ? arrondi(num(F.fond) + regl('especes') - num(F.sorties) - Number(PB.rendus_especes || 0) + cr('especes')) : m === 'cb' ? arrondi(regl('cb') + Number(PB.cb || 0) + cr('cb')) : arrondi(regl(m) + cr(m));
+  const compte = m => m === 'especes' ? arrondi(especesComptees()) : (F.compte[m] === '' ? theo(m) : arrondi(num(F.compte[m]) - (F.montantsJour ? avant(m) : 0)));
+  const modesUtiles = ['cb', 'titre_resto', 'cheque', 'autre'].filter(m => theo(m) || regl(m) || F.compte[m] !== '' || m !== 'autre');
   const fond = document.createElement('div'); fond.className = 'enc3-fond ferm-fond'; document.body.appendChild(fond);
   const fermer = () => fond.remove();
   const etapes = ['Avant de fermer', 'Compter le tiroir', 'Les autres paiements', 'Résultat'];
@@ -1924,7 +2001,8 @@ async function fermetureCaisse() {
     if (e === 1) corps = html`
       <div class="ferm-resume"><div><small>Chiffre d'affaires du jour</small><b>${eur(tot.total_ttc)}</b></div>
         <div><small>Tickets</small><b>${tot.nb_tickets || 0}</b></div><div><small>Couverts</small><b>${tot.couverts || 0}</b></div></div>
-      ${prep.deja_aujourdhui ? html`<p class="bandeau-info">Déjà ${prep.deja_aujourdhui} fermeture(s) aujourd'hui : celle-ci reprend toute la journée.</p>` : ''}
+      ${prep.deja_aujourdhui ? html`<p class="bandeau-info">Déjà ${prep.deja_aujourdhui} fermeture(s) aujourd'hui. Le tiroir est comparé aux ventes depuis la dernière ouverture : <b>${eur(prep.service?.total_ttc || 0)}</b> (${prep.service?.nb_tickets || 0} ticket(s)).</p>` : ''}
+      ${prep.en_retard ? html`<p class="bandeau-info">🌙 Fermeture oubliée : elle porte sur la journée du <b>${new Date(prep.jour + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</b>, pas sur aujourd'hui.</p>` : ''}
       ${prep.tables_ouvertes.length ? html`<div class="ferm-alerte"><b>⚠️ ${prep.tables_ouvertes.length} table(s) encore ouverte(s)</b>
           <p><b>Impossible de fermer la caisse tant qu'une note est ouverte</b> (ni fin de service, ni fin de journée) : encaisse-les ou transfère-les d'abord.</p>
           <ul>${prep.tables_ouvertes.map(t => html`<li>${/^\d/.test(t.nom) ? 'Table ' + t.nom : t.nom} · ${t.serveur} · <b>${eur(t.total)}</b></li>`)}</ul></div>`
@@ -1932,7 +2010,7 @@ async function fermetureCaisse() {
       <p class="muted">La fermeture se fait en 3 étapes : tu comptes le tiroir, tu notes le total de la carte bleue, la caisse calcule les écarts et imprime le ticket de fermeture.</p>
       <button class="lien" data-f="historique">Revoir les dernières fermetures</button>`;
     if (e === 2) corps = html`
-      <div class="ferm-ligne"><label>Fond de caisse du matin<input data-champ="fond" inputmode="decimal" value="${F.fond}"></label>
+      <div class="ferm-ligne"><label>${prep.deja_aujourdhui ? 'Fond de caisse à l\'ouverture de ce service' : 'Fond de caisse du matin'}<input data-champ="fond" inputmode="decimal" value="${F.fond}"></label>
         <label>Sorties d'espèces (achats, avances…)<input data-champ="sorties" inputmode="decimal" placeholder="0" value="${F.sorties}"></label>
         <label>Pour quoi ?<input data-champ="sortiesLib" maxlength="60" placeholder="ex. pain, glaçons" value="${F.sortiesLib}"></label></div>
       ${Object.values(CR).some(Number) ? html`<p class="ferm-ok">📒 Comptes « Parti sans payer » réglés au comptoir aujourd'hui : ${Object.entries(CR).map(([m, v]) => `${MODES_LIB[m] || m} ${eur(v)}`).join(' · ')}. Déjà comptés dans les montants attendus.</p>` : ''}
@@ -1947,8 +2025,10 @@ async function fermetureCaisse() {
       <div class="ferm-soustotal"><span>Espèces comptées</span><b id="ferm-especes">${eur(especesComptees())}</b></div>`;
     if (e === 3) corps = html`
       <p class="muted">Tape les montants lus sur le ticket de fin de journée du terminal CB et ceux que tu as comptés. Laisse vide si c'est exactement le montant de la caisse.</p>
+      ${prep.deja_aujourdhui && AT ? html`<div class="segment ferm-mode"><button class="${F.montantsJour ? '' : 'actif'}" data-f="montants-service">Montants de ce service</button><button class="${F.montantsJour ? 'actif' : ''}" data-f="montants-jour">Montants de toute la journée</button></div>
+        <p class="muted small">Regarde le ticket du terminal : s'il additionne le midi et le soir, choisis « toute la journée ».</p>` : ''}
       <div class="ferm-modes">${modesUtiles.map(m => html`<label class="ferm-mode-ligne"><span>${ICONES_MODES[m]} ${MODES[m]}${m === 'cb' ? ' (total du TPE)' : ''}</span>
-        <input data-compte="${m}" inputmode="decimal" placeholder="${nb2(regl(m))}" value="${F.compte[m]}"></label>`)}</div>`;
+        <input data-compte="${m}" inputmode="decimal" placeholder="${nb2(theo(m) + (F.montantsJour ? avant(m) : 0))}" value="${F.compte[m]}"></label>`)}</div>`;
     if (e === 4) {
       const fl = F.fondLaisse == null ? Math.min(especesComptees(), num(F.fond)) : num(F.fondLaisse);
       corps = html`
@@ -1998,6 +2078,7 @@ async function fermetureCaisse() {
     }
     if (f === 'mode-billets') { F.modeTotal = false; return dessiner(); }
     if (f === 'mode-total') { F.modeTotal = true; if (!F.totalDirect && especesComptees()) F.totalDirect = nb2(especesComptees()); return dessiner(); }
+    if (f === 'montants-service' || f === 'montants-jour') { F.montantsJour = f === 'montants-jour'; return dessiner(); }
     if (f === 'prec') { F.etape--; return dessiner(); }
     if (f === 'suiv') { if (F.etape === 1 && prep.tables_ouvertes.length) return toast('Encaisse d\'abord les notes encore ouvertes.', 'err'); F.etape++; return dessiner(); }
     if (f === 'historique') return historiqueFermetures();
@@ -2010,6 +2091,7 @@ async function fermetureCaisse() {
           fond_initial: num(F.fond), sorties: num(F.sorties), sorties_libelle: F.sortiesLib,
           billets: F.modeTotal ? {} : Object.fromEntries(Object.entries(F.billets).filter(([, n]) => n > 0)),
           especes_total: F.modeTotal ? num(F.totalDirect) : null,
+          montants: F.montantsJour ? 'journee' : 'service',
           compte: Object.fromEntries(Object.entries(F.compte).filter(([, v]) => v !== '').map(([k, v]) => [k, num(v)])),
           fond_laisse: F.fondLaisse == null ? Math.min(especesComptees(), num(F.fond)) : num(F.fondLaisse), commentaire: F.commentaire,
           fin_de_journee: F.finJournee } });
@@ -2208,6 +2290,7 @@ function ficheProduit(a, C, catDefaut) {
         const prix = Number(String(v.prix).replace(',', '.'));
         if (!v.nom.trim()) return toast('Donne un nom au produit.', 'err');
         if (!(prix >= 0) || String(v.prix).trim() === '') return toast('Indique le prix.', 'err');
+        if (Number(v.tva) !== 20 && boissonAlcoolisee(v.nom, C.categories.find(k => k.id === v.categorie)?.nom) && !(await confirmer(questionTvaAlcool(v.nom.trim(), v.tva), { ok: 'Garder quand même', danger: true }))) return;
         try {
           const r = await appel('caisse_carte_article', { p_article: { id: a?.id || '', nom: v.nom.trim(), prix, tva: v.tva, destination: v.destination, couleur: v.couleur,
             categorie: v.categorie, stock_id: v.stock_id, stock_qte: v.stock_qte, stock_parts: v.stock_parts, actif: v.actif } });
@@ -2532,8 +2615,10 @@ async function remiseTable() {
 async function changerQuantite(type, ref, delta) {
   if (type === 'attente') {
     const a = S.attente[Number(ref)]; if (!a) return;
-    a.quantite += delta;
+    if (a.essaye && delta > 0) S.attente.push({ ...a, cle: null, essaye: false, quantite: delta });
+    else a.quantite += delta;
     if (a.quantite <= 0) S.attente.splice(Number(ref), 1);
+    garderAttente();
     clearTimeout(minuteurAttente); minuteurAttente = setTimeout(viderPlusTard, 900);
     if (navigator.vibrate) navigator.vibrate(8);
     return rendre();
@@ -2612,7 +2697,7 @@ async function transferer() {
   const aller = async (table, libelle) => {
     try {
       const r = await appel('caisse_transferer', { p_commande: S.cmd.id, p_lignes: tout ? null : sel.map(({ id, quantite }) => ({ id, quantite })), p_table: table, p_libelle: libelle });
-      m.fermer(); toast('Transfert fait ✓');
+      m.fermer(); toast(r.client_non_repris ? `Transfert fait. La table a déjà une carte de fidélité : celle de ${r.client_non_repris} n'est pas reprise.` : 'Transfert fait ✓', r.client_non_repris ? 'err' : '');
       if (r.source) majCommande(r.source); else { S.cmd = null; S.vue = 'salle'; }
       rafraichir();
     } catch (e) { toast(e.message, 'err'); }
@@ -2714,13 +2799,33 @@ const ICONES_MODES = { cb: '💳', especes: '💶', titre_resto: '🎫', cheque:
 const prixU = l => Number(l.prix) * (1 - Number(l.remise || 0) / 100);
 const montantSel = (l, q) => (q >= l.quantite ? Number(l.montant) : arrondi(prixU(l) * q));
 
+// Paiement commencé et pas validé (coupure de courant après le terminal de carte) : gardé sur la note et sur l'appareil
+const CLE_PAIEMENTS = 'caisse-paiements';
+const lirePaiements = () => { try { return JSON.parse(localStorage.getItem(CLE_PAIEMENTS) || '{}') || {}; } catch { return {}; } };
+const paiementCommence = c => { const p = lirePaiements()[c?.id] || c?.paiement; return p?.regs?.length ? p : null; };
+function noterPaiement(id, p) {
+  try {
+    const l = lirePaiements();
+    for (const k of Object.keys(l)) if (Date.now() - (l[k].t || 0) > 2 * 86400000) delete l[k];
+    if (p) l[id] = { ...p, t: Date.now(), le: new Date().toISOString(), par: S.moi?.prenom || '' }; else delete l[id];
+    localStorage.setItem(CLE_PAIEMENTS, JSON.stringify(l));
+  } catch {}
+  return appel('caisse_paiement_noter', { p_commande: id, p_paiement: p }).catch(() => {});
+}
+
 async function encaisser(preselection = null, depart = {}) {
   if (S.horsLigne || estLocale(S.cmd)) return toast('Pas de connexion : l\'encaissement attend le retour du réseau (la note est gardée).', 'err');
   try { await vider(); } catch { return; }
   if (!S.cmd?.lignes.length) return toast('Rien à encaisser.', 'err');
   const cmdId = S.cmd.id;
-  const E = { sel: {}, regs: [], saisie: '', choix: depart.choix || 'reste', parts: depart.parts || 2, occupe: false, articles: false, pourboire: 0 };
-  for (const x of preselection || []) E.sel[x.id] = x.quantite;
+  const E = { sel: {}, regs: [], saisie: '', choix: depart.choix || 'reste', parts: depart.parts || 2, occupe: false, articles: false, pourboire: 0, cle: nouvelleCle(), repris: null };
+  const commence = paiementCommence(S.cmd);
+  if (commence) {
+    for (const l of S.cmd.lignes) if (commence.sel?.[l.id]) E.sel[l.id] = Math.min(l.quantite, commence.sel[l.id]);
+    E.regs = commence.regs; E.pourboire = Number(commence.pourboire) || 0; E.cle = commence.cle || E.cle; E.repris = commence;
+  } else for (const x of preselection || []) E.sel[x.id] = x.quantite;
+  const noter = () => noterPaiement(cmdId, E.regs.length ? { regs: E.regs, sel: E.sel, pourboire: E.pourboire, cle: E.cle } : null);
+  const bandeauRepris = () => E.repris && E.regs.length ? html`<p class="bandeau-info repris">💳 <b>Paiement commencé à ${heure(E.repris.le)}${E.repris.par ? ' par ' + E.repris.par : ''}, en attente de validation.</b> Si le client a déjà payé, touche « Valider ». Sinon, retire le paiement.</p>` : '';
   const faits = (S.reglesCmd[cmdId] ||= []);
   const fond = document.createElement('div');
   fond.className = 'enc3-fond' + (estTel() ? ' enc-tel' : '');
@@ -2762,7 +2867,8 @@ async function encaisser(preselection = null, depart = {}) {
           <div><span>Déjà réglé</span><b>${eur(Number(c().regle || 0) + paye())}</b></div>
           <div class="reste"><span>Reste à payer</span><b>${eur(Math.max(0, Number(c().total) - paye()))}</b></div>
         </div>
-        ${E.regs.length ? html`<div class="enc-regs">${E.regs.map((x, i) => html`<div class="reg"><span>${ICONES_MODES[x.mode]} ${MODES_LIB[x.mode]}</span><strong>${eur(x.montant)}</strong><button class="lien" data-suppr="${i}">retirer</button></div>`)}${E.pourboire ? html`<div class="reg pourboire"><span>💶 Pourboire (carte)</span><strong>${eur(E.pourboire)}</strong><button class="lien" data-x="sans-pourboire">retirer</button></div>` : ''}</div>` : ''}
+        ${bandeauRepris()}
+        ${E.regs.length ? html`<div class="enc-regs">${E.regs.map((x, i) => html`<div class="reg"><span>${ICONES_MODES[x.mode]} ${MODES_LIB[x.mode]}${x.trop ? ` (titre de ${nb2(x.montant + x.trop)} €)` : ''}</span><strong>${eur(x.montant)}</strong><button class="lien" data-suppr="${i}">retirer</button></div>`)}${E.pourboire ? html`<div class="reg pourboire"><span>💶 Pourboire (carte)</span><strong>${eur(E.pourboire)}</strong><button class="lien" data-x="sans-pourboire">retirer</button></div>` : ''}</div>` : ''}
         ${solde ? '' : html`
         <div class="segment large" role="tablist">
           <button class="${E.choix === 'reste' && !E.articles ? 'actif' : ''}" data-choix="reste">${ts && E.regs.length ? 'Le reste' : 'Tout'}</button>
@@ -2833,7 +2939,8 @@ async function encaisser(preselection = null, depart = {}) {
             : brut('<p class="muted e3-vide">Touche les articles à gauche pour les mettre sur cette note,<br>ou choisis directement un moyen de paiement pour régler toute la table.</p>')}</div>
           <div class="e3-pied fort"><span>Total de la note partielle</span><b>${eur(ts)}</b></div>
           <div class="e3-paiement">
-            ${E.regs.length ? html`<div class="enc-regs">${E.regs.map((x, i) => html`<div class="reg"><span>${ICONES_MODES[x.mode]} ${MODES_LIB[x.mode]}</span><strong>${eur(x.montant)}</strong><button class="lien" data-suppr="${i}">retirer</button></div>`)}${E.pourboire ? html`<div class="reg pourboire"><span>💶 Pourboire (carte)</span><strong>${eur(E.pourboire)}</strong><button class="lien" data-x="sans-pourboire">retirer</button></div>` : ''}</div>` : ''}
+            ${bandeauRepris()}
+            ${E.regs.length ? html`<div class="enc-regs">${E.regs.map((x, i) => html`<div class="reg"><span>${ICONES_MODES[x.mode]} ${MODES_LIB[x.mode]}${x.trop ? ` (titre de ${nb2(x.montant + x.trop)} €)` : ''}</span><strong>${eur(x.montant)}</strong><button class="lien" data-suppr="${i}">retirer</button></div>`)}${E.pourboire ? html`<div class="reg pourboire"><span>💶 Pourboire (carte)</span><strong>${eur(E.pourboire)}</strong><button class="lien" data-x="sans-pourboire">retirer</button></div>` : ''}</div>` : ''}
             ${ts > 0 && r <= 0 ? html`<div class="solde-ok"><p>${r < 0 ? html`À rendre : <b class="rendu">${eur(-r)}</b>` : 'Note partielle soldée.'}</p>
                 <button class="btn primary grand" data-x="valider">Valider l'encaissement · ${eur(ts)}</button></div>`
               : html`<div class="suggestions compactes">
@@ -2873,7 +2980,7 @@ async function encaisser(preselection = null, depart = {}) {
     if (E.choix === 'part' || E.choix === 'reste') montant = aPayer();
     montant = arrondi(montant);
     if (!(montant > 0)) { E.sel = avant; return toast('Indique un montant.', 'err'); }
-    let pourboire = 0;
+    let pourboire = 0, trop = 0;
     if (mode !== 'especes' && montant > reste() + 0.001) {
       // Carte : ce qui dépasse la note est un pourboire (hors chiffre d'affaires), rendu en espèces au serveur
       if (mode === 'cb' && S.pb) {
@@ -2881,6 +2988,10 @@ async function encaisser(preselection = null, depart = {}) {
         const ok = await confirmer(`Le client paie ${eur(pb)} de plus par carte. C'est un pourboire pour ${c().serveur || 'l\'équipe'} ?${S.pb.rendre_especes !== false ? ` Les ${eur(pb)} lui sont rendus en espèces depuis le tiroir.` : ''}`, { ok: 'Oui, c\'est un pourboire' });
         if (!ok) { E.sel = avant; return; }
         pourboire = pb; montant = reste();
+      } else if (mode === 'titre_resto') {
+        trop = arrondi(montant - reste());
+        if (!(reste() > 0) || !(await confirmer(`Titre papier de ${eur(montant)} pour ${eur(reste())} : on ne rend pas la monnaie sur un titre-restaurant. La vente reste à ${eur(reste())}, le titre est compté en entier à la fermeture. Le client est d'accord ?`, { ok: 'Oui, garder le titre' }))) { E.sel = avant; return; }
+        montant = reste();
       } else { E.sel = avant; return toast('Seules les espèces peuvent dépasser le montant dû.', 'err'); }
     } else if (mode === 'cb' && S.pb?.proposer && !E.pourboire) {
       pourboire = await proposerPourboire(montant);
@@ -2892,22 +3003,40 @@ async function encaisser(preselection = null, depart = {}) {
     const t = mode === 'compte' ? { ok: true } : await payerAuTerminal({ montant: arrondi(montant + pourboire), mode, reference: cmdId });
     E.occupe = false;
     if (!t.ok) { toast(t.message, 'err'); return dessiner(); }
-    E.regs.push({ mode, montant }); E.pourboire = arrondi(E.pourboire + pourboire); E.saisie = ''; if (E.choix === 'libre') E.choix = 'reste';
+    E.regs.push(trop ? { mode, montant, trop } : { mode, montant }); E.pourboire = arrondi(E.pourboire + pourboire); E.saisie = ''; if (E.choix === 'libre') E.choix = 'reste';
     E.articles = false;
     if (navigator.vibrate) navigator.vibrate(12);
+    noter();
     dessiner();
+  };
+
+  // Réponse perdue : on renvoie le même encaissement avec la même clé, la base rend le ticket déjà fait s'il existe
+  const envoyer = async args => {
+    for (let essai = 0; ; essai++) {
+      try { return await appel('caisse_encaisser_cle', { ...args, p_pourboire: E.pourboire, p_cle: E.cle }); }
+      catch (e) {
+        if (fonctionAbsente(e)) return E.pourboire > 0 ? appel('caisse_encaisser_pourboire', { ...args, p_pourboire: E.pourboire }) : appel('caisse_encaisser_lignes', args);
+        if (!erreurReseau(e)) throw e;
+        if (essai >= 3) throw new Error('Pas de réponse du réseau. Le paiement est gardé : touche à nouveau « Valider » quand la connexion revient, il n\'y aura jamais deux tickets.');
+        await new Promise(ok => setTimeout(ok, 1000 * (essai + 1)));
+      }
+    }
   };
 
   const valider = async () => {
     if (E.occupe) return;
-    E.occupe = true; dessiner();
-    const fusion = Object.values(E.regs.reduce((acc, r) => { (acc[r.mode] ||= { mode: r.mode, montant: 0 }).montant = arrondi(acc[r.mode].montant + r.montant); return acc; }, {}));
+    E.occupe = true;
+    const especes = arrondi(E.regs.filter(r => r.mode === 'especes').reduce((t, r) => t + r.montant, 0) + Math.min(0, reste()));
+    if (especes > 1000 && !(await confirmer(`${eur(especes)} en espèces : la loi interdit plus de 1 000 € en espèces, sauf pour un client qui habite à l'étranger (pièce d'identité à demander). Continuer ?`, { ok: 'Oui, client de l\'étranger', danger: true }))) { E.occupe = false; return dessiner(); }
+    dessiner();
+    const fusion = Object.values(E.regs.reduce((acc, r) => { (acc[r.mode] ||= { mode: r.mode, montant: 0 }).montant = arrondi(acc[r.mode].montant + r.montant + (r.trop || 0)); return acc; }, {}));
     const client = c().client, couverts = Number(c().couverts) || 0;
     try {
       const pLignes = toutPris() ? null : selection().map(({ id, quantite }) => ({ id, quantite }));
-      const r = E.pourboire > 0
-        ? await appel('caisse_encaisser_pourboire', { p_commande: cmdId, p_reglements: fusion, p_lignes: pLignes, p_pourboire: E.pourboire })
-        : await appel('caisse_encaisser_lignes', { p_commande: cmdId, p_reglements: fusion, p_lignes: pLignes });
+      const r = await envoyer({ p_commande: cmdId, p_reglements: fusion, p_lignes: pLignes });
+      noterPaiement(cmdId, null); E.cle = nouvelleCle(); E.repris = null;
+      // Points fidélité : demandés après coup, l'appli fidélité ne retient plus le paiement
+      const points = r.fidelite?.a_faire ? appel('caisse_fidelite_ticket', { p_ticket: r.ticket.id }).catch(() => ({ ok: false, message: 'ils seront ajoutés tout seuls dès que la connexion revient' })) : null;
       if (Number(r.pourboire_especes) > 0) {
         ouvrirTiroir(imprimantes()).catch(() => {});
         await new Promise(ok => { const m = modale(html`<p class="question">💶 Pourboire : donne <b>${eur(r.pourboire_especes)}</b> en espèces à ${c().serveur || 'l\'équipe'}, pris dans le tiroir.</p>
@@ -2923,7 +3052,7 @@ async function encaisser(preselection = null, depart = {}) {
         S.commandes = S.commandes.filter(x => x.id !== cmdId); S.cmd = null; S.vue = 'salle';
         S.surMaj = null; fond.remove(); delete S.reglesCmd[cmdId]; rendre(); rafraichir();
       }
-      proposerNote(fait, { fid: r.fidelite, client, couverts, apres: () => { if (fond.isConnected) dessiner(); } });
+      proposerNote(fait, { fid: points ? null : r.fidelite, points, client, couverts, apres: () => { if (fond.isConnected) dessiner(); } });
     } catch (err) { E.occupe = false; toast(err.message, 'err'); dessiner(); }
   };
 
@@ -2931,12 +3060,13 @@ async function encaisser(preselection = null, depart = {}) {
     const b = e.target.closest('button, [data-choix]'); if (!b || b.disabled || E.occupe) return;
     const d = b.dataset;
     if (d.x === 'fermer') {
-      if (E.regs.length && !(await confirmer('Des paiements saisis ne sont pas encore validés. Les abandonner ?', { ok: 'Abandonner', danger: true }))) return;
+      if (E.regs.length && !(await confirmer('Des paiements saisis ne sont pas encore validés. Les abandonner ? Si la carte du client a déjà été débitée, il faut le rembourser sur le terminal.', { ok: 'Abandonner', danger: true }))) return;
+      if (E.regs.length) { E.regs = []; noter(); }
       return fermer();
     }
     if (d.x === 'client') return ouvrirClient();
     if (d.x === 'articles') { E.articles = !E.articles; return dessiner(); }
-    if (d.x === 'sans-pourboire') { E.pourboire = 0; return dessiner(); }
+    if (d.x === 'sans-pourboire') { E.pourboire = 0; noter(); return dessiner(); }
     if (d.x === 'autre-mode') {
       const mode = await new Promise(resolve => {
         const m = modale(html`<h2>Autre moyen de paiement</h2><div class="menu-actions">${Object.entries(MODES).filter(([k]) => !['especes', 'cb', 'titre_resto'].includes(k)).map(([k, v]) => html`<button data-mode="${k}">${ICONES_MODES[k]} ${v}</button>`)}</div>
@@ -2979,7 +3109,7 @@ async function encaisser(preselection = null, depart = {}) {
     }
     if (d.billet) return ajouter('especes', Number(d.billet));
     if (d.mode) return ajouter(d.mode, aPayer());
-    if (d.suppr != null) { E.regs.splice(Number(d.suppr), 1); return dessiner(); }
+    if (d.suppr != null) { E.regs.splice(Number(d.suppr), 1); if (!E.regs.some(r => r.mode === 'cb')) E.pourboire = 0; noter(); return dessiner(); }
     if (d.imp != null) return imprimerNote(faits[Number(d.imp)], 0).then(dessiner);
     if (d.impRepas != null) {
       const f = faits[Number(d.impRepas)];
@@ -3030,7 +3160,7 @@ async function imprimerNote(fait, repas = 0) {
 }
 
 // Après le règlement : note détaillée, note « repas complet » avec le nombre de couverts, ou pas de note
-function proposerNote(fait, { fid = null, client = null, couverts = 0, apres } = {}) {
+function proposerNote(fait, { fid = null, points = null, client = null, couverts = 0, apres } = {}) {
   const t = fait.ticket;
   const msgFid = fid ? (fid.ok ? `+${fid.points} point${fid.points > 1 ? 's' : ''} pour ${client || 'le client'} (solde ${fid.solde})` : `Points non crédités : ${fid.message}`) : '';
   const obligatoire = params().note_auto && Number(t.total_ttc) >= 25;
@@ -3039,6 +3169,7 @@ function proposerNote(fait, { fid = null, client = null, couverts = 0, apres } =
   const m = modale(html`<h2>Encaissé ✓</h2>
     ${Number(t.rendu) ? html`<p class="rendu">À rendre : <strong>${eur(t.rendu)}</strong></p>` : ''}
     <p class="muted">Ticket n°${t.numero} · ${eur(t.total_ttc)}</p>
+    ${points ? html`<p class="muted" data-points>⭐ Points fidélité en cours…</p>` : ''}
     ${msgFid ? html`<p class="${fid.ok ? 'fid-ok' : 'erreur'}">${fid.ok ? '⭐ ' : ''}${msgFid}</p>` : ''}
     <h3 class="titre-note">Quelle note ?</h3>
     <div class="choix-note">
@@ -3051,6 +3182,11 @@ function proposerNote(fait, { fid = null, client = null, couverts = 0, apres } =
     ${obligatoire ? html`<p class="muted small">Note obligatoire à partir de 25 € : la note détaillée part toute seule dans 20 s.</p>` : ''}
     <div class="actions">${obligatoire ? '' : brut('<button class="btn" data-fermer>Pas de note</button>')}</div>`, {
     onClose: () => { clearTimeout(minuteur); if (obligatoire && !choisi) { choisi = true; imprimerNote(fait, 0).then(() => apres?.()); } else apres?.(); } });
+  points?.then(p => {
+    const z = m.querySelector('[data-points]'); if (!z || !p) return z?.remove();
+    z.className = p.ok ? 'fid-ok' : 'muted';
+    z.textContent = p.ok ? `⭐ +${p.points} point${p.points > 1 ? 's' : ''} pour ${client || 'le client'}${p.solde != null ? ` (solde ${p.solde})` : ''}` : `Points fidélité : ${p.message}`;
+  });
   let choisi = false;
   const majCv = () => { m.querySelector('#nb-cv').textContent = n; m.querySelector('.repas small:last-of-type').textContent = `couvert(s) · ${eur(t.total_ttc / n)} / couvert`; };
   const choisir = async repas => { choisi = true; clearTimeout(minuteur); m.classList.add('occupe'); await imprimerNote(fait, repas); m.fermer(); };
@@ -3396,7 +3532,7 @@ async function tickets() {
   const m = modale(html`<h2>Tickets du jour</h2>
     <div class="liste-tickets">${liste.length ? liste.map(t => html`<button class="ticket-ligne ${t.type}" data-id="${t.id}">
       <span>n°${t.numero}</span><span>${heure(t.date)}</span><span>${t.type === 'avoir' ? 'Avoir' : t.table || 'Comptoir'}</span>
-      <span>${t.serveur}</span><strong>${eur(t.total)}</strong>${brut(t.avoir_fait ? '<small>annulé</small>' : '')}</button>`) : brut('<p class="muted">Aucun ticket aujourd\'hui.</p>')}</div>
+      <span>${t.serveur}</span><strong>${eur(t.total)}</strong>${brut(t.avoir_fait ? '<small>annulé</small>' : Number(t.avoir_montant) ? `<small>−${nb2(t.avoir_montant)} remboursé</small>` : '')}</button>`) : brut('<p class="muted">Aucun ticket aujourd\'hui.</p>')}</div>
     <div class="actions"><button class="btn" data-fermer>Fermer</button></div>`, { large: true });
   m.addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) { m.fermer(); voirTicket(b.dataset.id); } });
 }
@@ -3420,22 +3556,51 @@ async function voirTicket(id) {
     catch (e) { toast(e.message, 'err'); }
   });
   m.querySelector('[data-avoir]')?.addEventListener('click', async () => {
-    const motif = await demander(`Annuler le ticket n°${t.numero} (${eur(t.total_ttc)}) : motif ?`, { obligatoire: true, ok: 'Continuer' });
+    const lignes = await choisirAvoir(t);
+    if (lignes === undefined) return;
+    const motif = await demander(lignes ? `Rembourser une partie du ticket n°${t.numero} : motif ?` : `Annuler le ticket n°${t.numero} (${eur(t.total_ttc - Number(t.avoir_montant || 0))}) : motif ?`, { obligatoire: true, ok: 'Continuer' });
     if (!motif) return;
-    const mode = await choisirMode(t.reglements[0]?.mode || 'especes');
+    const mode = await choisirMode(t.reglements[0]?.mode || 'especes', t.reste_annulable ? t.reglements : null);
     if (!mode) return;
     try {
-      const a = await appel('caisse_avoir', { p_ticket: id, p_motif: motif, p_mode: mode });
-      m.fermer(); toast(`Avoir n°${a.numero} créé`); imprimerTicket(a);
-      if (mode === 'especes') ouvrirTiroir(imprimantes());
+      const a = lignes ? await appel('caisse_avoir_lignes', { p_ticket: id, p_motif: motif, p_mode: mode, p_lignes: lignes }) : await appel('caisse_avoir', { p_ticket: id, p_motif: motif, p_mode: mode });
+      m.fermer(); toast(`Avoir n°${a.numero} créé : ${a.reglements.map(r => (r.mode === 'compte' ? 'dette effacée ' : 'à rembourser ' + (MODES_LIB[r.mode] || r.mode).toLowerCase() + ' ') + eur(-r.montant)).join(', ')}`); imprimerTicket(a);
+      if (a.reglements.some(r => r.mode === 'especes' && Number(r.montant))) ouvrirTiroir(imprimantes());
     } catch (e) { toast(e.message, 'err'); }
   });
 }
 
-function choisirMode(defaut) {
+// Tout le ticket ou seulement certains articles : null = tout, liste = une partie, undefined = abandon
+function choisirAvoir(t) {
+  const reste = t.reste_annulable;
+  if (!reste || reste.reduce((s, l) => s + l.quantite, 0) <= 1) return Promise.resolve(null);
+  return new Promise(resolve => {
+    const q = {};
+    const m = modale('<div id="av"></div>', { large: true, onClose: () => resolve(undefined) });
+    const zone = m.querySelector('#av');
+    const finir = v => { resolve(v); m.closest('.modale-fond').remove(); };
+    const dessiner = () => {
+      const n = Object.values(q).reduce((s, x) => s + x, 0);
+      zone.innerHTML = html`<h2>Que faut-il annuler ?</h2>
+        <button class="btn grand large" data-tout>Tout le ticket</button>
+        <h3>Ou seulement certains articles</h3>
+        <div class="liste-avoir">${reste.map(l => html`<div class="e3-ligne"><span class="lib">${l.quantite} × ${l.libelle} · ${eur(l.montant)}</span><span class="stepper"><button class="rond petit" data-n="${l.n}" data-d="-1">−</button><b>${q[l.n] || 0}</b><button class="rond petit" data-n="${l.n}" data-d="1">+</button></span></div>`)}</div>
+        <div class="actions"><button class="btn" data-fermer>Retour</button><button class="btn primary" data-partie ${brut(n ? '' : 'disabled')}>Annuler ${n ? `${n} article${n > 1 ? 's' : ''}` : 'ces articles'}</button></div>`;
+    };
+    dessiner();
+    zone.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.hasAttribute('data-tout')) return finir(null);
+      if (b.dataset.d) { const l = reste.find(x => x.n === Number(b.dataset.n)); q[l.n] = Math.max(0, Math.min(l.quantite, (q[l.n] || 0) + Number(b.dataset.d))); return dessiner(); }
+      if (b.hasAttribute('data-partie')) finir(Object.entries(q).filter(([, x]) => x > 0).map(([n, quantite]) => ({ n: Number(n), quantite })));
+    });
+  });
+}
+
+function choisirMode(defaut, origine = null) {
   return new Promise(resolve => {
     const liste = MODES[defaut] ? Object.entries(MODES) : [[defaut, MODES_LIB[defaut] || defaut], ...Object.entries(MODES)];
-    const m = modale(html`<h2>Remboursement</h2><div class="modes">${liste.map(([k, v]) => html`<button class="mode ${k === defaut ? 'actif' : ''}" data-mode="${k}">${v}</button>`)}</div>
+    const m = modale(html`<h2>Remboursement</h2>${origine ? html`<button class="btn primary grand large" data-mode="origine">Comme le client a payé (${origine.map(r => MODES_LIB[r.mode] || r.mode).join(' + ')})</button><p class="muted small">À choisir en priorité. Autre moyen, seulement si ce n'est pas possible :</p>` : ''}<div class="modes">${liste.map(([k, v]) => html`<button class="mode ${k === defaut ? 'actif' : ''}" data-mode="${k}">${v}</button>`)}</div>
       <div class="actions"><button class="btn" data-fermer>Annuler</button></div>`, { onClose: () => resolve(null) });
     m.addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b) { resolve(b.dataset.mode); m.closest('.modale-fond').remove(); } });
   });
@@ -3457,6 +3622,8 @@ function controleFiscal() {
     ok.disabled = true; ok.textContent = 'Préparation…';
     try {
       const r = await telechargerDossierControle((d, f) => appel('caisse_dossier_controle_caisse', { p_debut: d, p_fin: f }), { debut, fin, enseigne: enseigne(),
+        morceau: p => appel('caisse_dossier_partie_caisse', p), noter: (code, infos) => appel('caisse_dossier_noter_caisse', { p_code: code, p_infos: infos }),
+        suivi: t => { ok.textContent = t; },
         sceller: (nom, empreinte, nb, d, f) => appel('caisse_export_sceller_caisse', { p_nom: nom, p_empreinte: empreinte, p_fichiers: nb, p_debut: d, p_fin: f }),
         sceau: id => appel('caisse_export_sceau_caisse', { p_export: id }) });
       toast(`Dossier téléchargé et scellé : ${r.nom} + son fichier de sceau${r.ok ? '' : ' — attention : la vérification signale une anomalie'}`, r.ok ? '' : 'err');
@@ -3838,6 +4005,7 @@ async function agir(a, b) {
   if (a === 'fermeture') fermetureCaisse();
   if (a === 'aujourdhui') ecranAujourdhui();
   if (a === 'ouvrir-caisse') ouvertureCaisse();
+  if (a === 'revoir-refus') revoirRefus();
   if (a === 'editeur-carte') editeurCarte();
   if (a === 'stock') ecranStock();
   if (a === 'prets') ecranPrets();
@@ -3924,7 +4092,7 @@ setInterval(() => { const t = horloge(); app.querySelectorAll('[data-horloge]').
 // Réseau : bandeau quand la connexion tombe, envoi des articles gardés quand elle revient
 window.addEventListener('offline', () => { S.horsLigne = true; if (S.op) rendre(); });
 window.addEventListener('online', () => { S.horsLigne = false; if (!S.op) return; if (S.attente.length) vider().catch(() => {}); rafraichir(); });
-window.addEventListener('pagehide', garderAttente);
+window.addEventListener('pagehide', () => { if (S.attente.length || S.enVol) garderAttente(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.op && S.vue !== 'commande') rafraichir(); });
 let minuteurResize;
 window.addEventListener('resize', () => { clearTimeout(minuteurResize); minuteurResize = setTimeout(() => {

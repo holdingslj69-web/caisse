@@ -401,3 +401,16 @@ le vrai code du service et une vraie cryptographie ECDSA, vérifiée aussi avec 
 Avant d'encaisser de vrais clients : repartir d'une base **neuve** (nouveau projet Supabase déclaré `production`, scripts
 v1 → v27, appairage avec un service de signature neuf), sans aucune donnée d'essai. Les bases d'essai ne servent qu'à la
 formation.
+
+## 16. Script `caisse_v32.sql` (application 16.47) — effets sur les points fiscaux
+
+Aucun calcul d'empreinte, format de ticket, numérotation, chaînage ou signature n'est modifié ; aucune donnée enregistrée n'est touchée.
+
+- **Heure des tickets** : prise une fois le verrou des compteurs obtenu, l'ordre des heures suit donc toujours l'ordre des numéros.
+- **Clôtures** : mêmes clôtures, calculées sans relire tout l'historique ; un travail de nuit (`caisse_nuit`) clôture les périodes terminées et vérifie toutes les chaînes (résultat repris par le contrôle mensuel, anomalie inscrite au journal).
+- **Journée d'exploitation** : un service encore actif après l'heure de bascule reste sur sa journée, au plus 2 h ; l'heure de bascule ne se change plus pendant un service.
+- **Avoirs** : possibles sur une partie du ticket (`ligne_origine` dans les lignes de l'avoir), jamais au-delà des quantités vendues ; remboursement par les moyens de paiement d'origine, inscrits au journal ; vente jamais payée : aucune sortie d'argent.
+- **Titre-restaurant papier supérieur à la note** : la vente reste au montant dû, la différence figure dans le règlement (`trop_percu`) et dans le montant attendu à la fermeture. Son traitement comptable est à valider avec l'expert-comptable.
+- **Journal, événements ajoutés** : `suppression_article`, `fermeture_oubliee`, `especes_1000`.
+- **Dossier de contrôle** : mêmes fichiers, lus par morceaux ; les bornes (dernier ticket, dernier événement) sont fixées au début du téléchargement. `empreinte_export_sha256` n'est plus dans le JSON : l'empreinte du fichier est dans `empreintes-sha256.txt` et au journal.
+- **Limite connue** : l'effacement des derniers tickets avec recalcul des compteurs, par quelqu'un qui a tous les droits sur la base, n'est détecté que grâce au service de signature extérieur (§ 15.3). Il doit donc rester en service.

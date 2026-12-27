@@ -83,7 +83,7 @@ function tableaux(d) {
   for (const t of ex.tickets || []) {
     (t.lignes || []).forEach((l, i) => lignes.push({ ticket_numero: t.numero, ticket_id: t.id, ligne: i + 1, libelle: l.libelle ?? l.nom ?? '', quantite: l.quantite,
       prix_unitaire_ttc: l.prix_unitaire_ttc, remise_pourcent: l.remise ?? 0, montant_ttc: l.montant_ttc, montant_ht: l.montant_ht, taux_tva: l.taux_tva, options: l.options ?? '' }));
-    (t.reglements || []).forEach(r => paiements.push({ ticket_numero: t.numero, ticket_id: t.id, mode: r.mode, montant: r.montant }));
+    (t.reglements || []).forEach(r => paiements.push({ ticket_numero: t.numero, ticket_id: t.id, mode: r.mode, montant: r.montant, trop_percu: r.trop_percu ?? '' }));
     (t.detail_tva || []).forEach(v => tvaT.push({ ticket_numero: t.numero, ticket_id: t.id, taux: v.taux, ht: v.ht, tva: v.tva, ttc: v.ttc }));
   }
   const clotures = (ex.clotures || []).map(z => {
@@ -100,7 +100,7 @@ function tableaux(d) {
     ['csv/tickets.csv', ['id', 'numero', 'type', 'format', 'jour', 'cree_le', 'appareil_nom', 'employe_nom', 'table_nom', 'couverts', 'total_ht', 'total_tva', 'total_ttc', 'rendu',
       'ticket_origine', 'motif', 'cumul', 'cumul_abs', 'hash_precedent', 'hash', 'signature', 'sceau_ecdsa_der_base64', 'sceau_cle_id', 'sceau_le'], tickets],
     ['csv/lignes_tickets.csv', ['ticket_numero', 'ticket_id', 'ligne', 'libelle', 'quantite', 'prix_unitaire_ttc', 'remise_pourcent', 'montant_ttc', 'montant_ht', 'taux_tva', 'options'], lignes],
-    ['csv/paiements.csv', ['ticket_numero', 'ticket_id', 'mode', 'montant'], paiements],
+    ['csv/paiements.csv', ['ticket_numero', 'ticket_id', 'mode', 'montant', 'trop_percu'], paiements],
     ['csv/tva_tickets.csv', ['ticket_numero', 'ticket_id', 'taux', 'ht', 'tva', 'ttc'], tvaT],
     ['csv/clotures.csv', ['id', 'numero', 'type', 'debut', 'fin', 'cree_le', 'nb_tickets', 'nb_ventes', 'nb_avoirs', 'total_ht', 'total_tva', 'total_ttc', 'grand_total_periode',
       'total_perpetuel', 'cumul', 'cumul_abs', 'reglements', 'totaux', 'hash_precedent', 'hash', 'signature', 'sceau_ecdsa_der_base64', 'sceau_cle_id', 'sceau_le'], clotures],
@@ -135,7 +135,8 @@ csv/tickets.csv            Un justificatif par ligne (vente ou avoir). numero : 
                            cumul : grand total perpétuel après ce ticket (jamais remis à zéro), cumul_abs : idem en valeur absolue.
                            hash_precedent, hash : chaînage SHA-256 ; signature : HMAC-SHA256 interne ; sceau_* : signature ECDSA externe.
 csv/lignes_tickets.csv     Détail ligne par ligne : libellé, quantité, prix unitaire TTC, remise (%), montant TTC et HT, taux de TVA.
-csv/paiements.csv          Moyens de paiement de chaque ticket (mode : especes, cb, titre_resto, cheque, autre ; montant).
+csv/paiements.csv          Moyens de paiement de chaque ticket (mode : especes, cb, titre_resto, cheque, autre, compte, en_ligne ; montant ;
+                           trop_percu : part d'un titre-restaurant papier au-dessus de la note, non rendue, hors du total de la vente).
 csv/tva_tickets.csv        Ventilation de chaque ticket par taux de TVA (HT, TVA, TTC).
 csv/clotures.csv           Clôtures journalières (Z), mensuelles et annuelles : totaux de la période, grand_total_periode (depuis le début
                            de l'exercice), total_perpetuel ; totaux : détail complet (JSON) ; chaînage et signatures.
@@ -190,10 +191,50 @@ elles n'entrent jamais dans ces fichiers ni dans les totaux fiscaux.
 `.replace(/\n/g, '\r\n');
 }
 
-// appel : fonction qui renvoie le dossier (JSON) depuis le serveur ; retourne { nom, archives, ok, sceau }
+const CHAINES = ['ticket', 'journal', 'cloture', 'archive', 'export'];
+// Vérification d'intégrité page par page (caisse_v32.sql) : chaque page repart de l'empreinte précédente lue dans la base
+export async function verifierParMorceaux(morceau, max = {}, suivi) {
+  const nb = {}, ruptures = [];
+  for (const ch of [...CHAINES, 'sceaux']) {
+    nb[ch] = 0;
+    for (let apres = 0; apres != null;) {
+      const p = await morceau({ p_partie: 'verif:' + ch, p_debut: null, p_fin: null, p_apres: apres, p_max: max[ch] ?? null });
+      nb[ch] += p.nb; ruptures.push(...p.ruptures); apres = p.suite;
+      suivi?.(`Vérification… ${Object.values(nb).reduce((a, b) => a + b, 0)}`);
+    }
+  }
+  const f = await morceau({ p_partie: 'verif:fin', p_debut: null, p_fin: null, p_apres: 0, p_max: null });
+  ruptures.push(...f.ruptures);
+  return { ok: !ruptures.length, resultat: ruptures.length ? 'CHAÎNE ROMPUE' : 'CHAÎNE INTÈGRE', tickets: nb.ticket, evenements: nb.journal, clotures: nb.cloture, archives: nb.archive, exports: nb.export,
+    sceaux: nb.sceaux, non_scelles: f.non_scelles, erreurs: ruptures.map(r => r.message), ruptures, alertes: f.alertes, environnement: f.environnement, verifie_le: f.verifie_le };
+}
+
+// Dossier complet assemblé sur l'appareil : la base coupe toute demande trop longue, donc jamais plus d'une seconde par morceau
+export async function dossierParMorceaux(morceau, debut, fin, { suivi, archives = true, sceaux = true } = {}) {
+  const lire = (partie, apres = 0, max = null) => morceau({ p_partie: partie, p_debut: debut || null, p_fin: fin || null, p_apres: apres, p_max: max });
+  const tout = async (partie, max, nom) => {
+    const l = [];
+    for (let apres = 0; apres != null;) { const p = await lire(partie, apres, max); l.push(...p.lignes); apres = p.suite; suivi?.(`${nom}… ${l.length}`); }
+    return l;
+  };
+  suivi?.('Préparation…');
+  const d = await lire('entete');
+  const max = d.max || {}; delete d.max;
+  d.export.tickets = await tout('tickets', max.ticket, 'Tickets');
+  d.export.journal = await tout('journal', max.journal, 'Journal');
+  if (sceaux) d.sceaux = await tout('sceaux', null, 'Signatures');
+  if (archives) d.archives = await tout('archive', max.archive, 'Archives');
+  d.verification = await verifierParMorceaux(morceau, max, suivi);
+  d.export.verification = d.verification;
+  return d;
+}
+
+// appel : ancienne fonction, qui renvoie le dossier entier d'un coup (base sans caisse_v32.sql) ; morceau : lecture par morceaux ; retourne { nom, archives, ok, sceau }
 // sceller(nom, empreinte, nbFichiers, debut, fin) → { id, numero } ; sceau(id) → fichier de sceau (avec la signature ECDSA quand elle est prête)
-export async function telechargerDossierControle(appel, { debut, fin, enseigne, sceller, sceau } = {}) {
-  const d = await appel(debut || null, fin || null);
+export async function telechargerDossierControle(appel, { debut, fin, enseigne, sceller, sceau, morceau, noter, suivi } = {}) {
+  let d;
+  try { d = await dossierParMorceaux(morceau, debut, fin, { suivi }); }
+  catch (e) { if (morceau && !/Could not find the function/i.test(e.message)) throw e; d = await appel(debut || null, fin || null); noter = null; }
   const p = d.periode || {};
   const fichiers = [];
   fichiers.push({ nom: '1-export-complet.json', contenu: JSON.stringify(d.export, null, 1) });
@@ -209,6 +250,8 @@ export async function telechargerDossierControle(appel, { debut, fin, enseigne, 
   fichiers.unshift({ nom: 'README_STRUCTURE.txt', contenu: readmeStructure(d) });
   const empreintes = [];
   for (const f of fichiers) empreintes.push(`${await sha256(f.contenu)}  ${f.nom}`);
+  if (noter) await noter('dossier_controle', { debut: p.debut, fin: p.fin, tickets: d.export.tickets.length, ruptures: d.verification.ruptures, empreinte: await sha256(fichiers.find(f => f.nom === '1-export-complet.json').contenu) });
+  suivi?.('Fichier .zip…');
   fichiers.unshift({ nom: 'LISEZ-MOI.txt', contenu: lisezMoi(d, enseigne) });
   fichiers.push({ nom: 'empreintes-sha256.txt', contenu: empreintes.join('\r\n') + '\r\n' });
   const nom = `controle-fiscal-caisse-${p.debut}-au-${p.fin}-${new Date().toISOString().slice(11, 19).replace(/:/g, '')}.zip`;
