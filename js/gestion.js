@@ -1095,7 +1095,10 @@ async function vueReglages() {
 
   ${blocPostes(dis)}
 
-  ${G.admin ? html`<form class="bloc" id="f-fid"><h2>Liaison Les Fidèles du Bistrot</h2>
+  ${G.admin && fid?.locale ? html`<section class="bloc"><h2>Les Fidèles du Bistrot</h2>
+    <p>État : ${brut('<b class="ok">liée directement ✓</b>')}${fid?.erreurs_7j ? html` · <span class="erreur">${fid.erreurs_7j} échec(s) sur 7 jours</span>` : ''}</p>
+    <p class="muted small">Même base que la caisse : aucune clé ni code à saisir, et les points marchent sans passer par internet entre deux applis.</p></section>` : ''}
+  ${G.admin && !fid?.locale ? html`<form class="bloc" id="f-fid"><h2>Liaison Les Fidèles du Bistrot</h2>
     <p class="muted small">Relie la caisse à l'appli fidélité : scan de la carte client, points crédités à chaque encaissement (retirés en cas d'avoir), café de l'abonnement et cadeaux offerts sur la note.</p>
     <p>État : ${fid?.actif && fid?.cle_api && fid?.code ? brut('<b class="ok">liée ✓</b>') : brut('<b class="erreur">non liée</b>')}${fid?.erreurs_7j ? html` · <span class="erreur">${fid.erreurs_7j} échec(s) sur 7 jours</span>` : ''}</p>
     <label>Adresse du projet fidélité<input name="url" value="${fid?.url || 'https://aypsqrhjmobxduqogqvh.supabase.co'}" required></label>

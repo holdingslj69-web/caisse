@@ -33,3 +33,5 @@ jobs:
         run: GARDER=1 bash tests/fiscal/lancer.sh
       - name: Scellement ECDSA de bout en bout (service de signature)
         run: node tests/fiscal/scellement.mjs && node tests/calculs.mjs && node tests/boissons.mjs
+      - name: Les Fidèles sur la base commune (deux restaurants)
+        run: git clone -q --depth 1 https://github.com/holdingslj69-web/schedule.git /tmp/schedule && SCHEDULE=/tmp/schedule bash tests/fideles/lancer.sh

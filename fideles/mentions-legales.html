@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1f2a24">
+<title>Mentions légales — Les Fidèles du Bistrot</title>
+<style>
+  :root { --vert:#1f2a24; --creme:#f5efe4; --or:#c8a45c; --gris:#5a6660; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, sans-serif; background:var(--creme); color:var(--vert); line-height:1.6; }
+  header { background:var(--vert); color:var(--creme); padding:20px 18px 16px; text-align:center; }
+  header .sur { font-size:12px; letter-spacing:2px; text-transform:uppercase; color:var(--or); }
+  header h1 { font-family: Georgia, serif; font-size:24px; font-weight:400; margin:4px 0 0; }
+  main { max-width:720px; margin:0 auto; padding:20px 18px 40px; }
+  h2 { font-size:19px; margin:28px 0 8px; }
+  h3 { font-size:16px; margin:18px 0 6px; }
+  p, li { font-size:15px; }
+  .maj { color:var(--gris); font-size:13px; }
+  .a-completer { background:#fde8a8; padding:0 4px; border-radius:4px; }
+  table { border-collapse:collapse; width:100%; font-size:14px; margin:8px 0; background:#fff; }
+  th, td { border:1px solid #e3dccd; padding:8px; text-align:left; vertical-align:top; }
+  th { background:#efe8da; }
+  a { color:var(--vert); }
+  .retour { display:inline-block; margin-top:24px; }
+  footer { text-align:center; font-size:12px; color:var(--gris); padding:0 18px 30px; }
+</style>
+</head>
+<body>
+<header><div class="sur">Le Bistrot</div><h1>Mentions légales</h1></header>
+<main>
+<p class="maj">Dernière mise à jour : 3 décembre 2026</p>
+<h2>Éditeur de l'application</h2>
+<p>L'application « Les Fidèles du Bistrot » (fideles-du-seze.pages.dev) est éditée par :</p>
+<p><strong><span class="a-completer">[Dénomination de la société exploitante]</span></strong>, <span class="a-completer">[forme : SAS]</span>
+au capital de <span class="a-completer">[montant]</span> €<br>
+Siège social : <span class="a-completer">[adresse du siège]</span><br>
+RCS <span class="a-completer">[ville et numéro]</span> — SIRET <span class="a-completer">[numéro]</span><br>
+N° de TVA intracommunautaire : <span class="a-completer">[numéro]</span><br>
+Établissement : Le Bistrot, 10 rue de Sèze, 69006 Lyon<br>
+Contact : <span class="a-completer">[email de contact]</span> — <span class="a-completer">[téléphone]</span></p>
+<p>Directeur de la publication : <span class="a-completer">[nom du président de la société]</span>.</p>
+
+<h2>Hébergement</h2>
+<p><strong>Site et application</strong> : Cloudflare, Inc., 101 Townsend Street, San Francisco, CA 94107, États-Unis — cloudflare.com.</p>
+<p><strong>Base de données et comptes clients</strong> : Supabase, Inc. — supabase.com. Les données sont stockées dans un centre de
+données situé dans l'Union européenne (Irlande).</p>
+
+<h2>Propriété intellectuelle</h2>
+<p>Les textes, logos, visuels et éléments de l'application sont la propriété de l'éditeur ou utilisés avec autorisation.
+Toute reproduction sans accord préalable est interdite.</p>
+
+<h2>Données personnelles</h2>
+<p>Le traitement de vos données est décrit dans la <a href='confidentialite.html'>politique de confidentialité</a>.</p>
+
+<h2>Médiation de la consommation</h2>
+<p>En cas de litige non résolu avec nous, vous pouvez recourir gratuitement au médiateur de la consommation :
+<span class="a-completer">[nom, adresse et site du médiateur]</span>. Voir aussi l'article 11 des <a href='cgv.html'>CGV</a>.</p>
+<a class="retour" href="./">← Retour à l'appli</a>
+</main>
+<footer><a href='reglement.html'>Règlement</a> · <a href='confidentialite.html'>Confidentialité</a> ·
+<a href='cgv.html'>CGV abonnement</a> · <a href='mentions-legales.html'>Mentions légales</a></footer>
+<script>
+// Garde le restaurant dans les liens. Textes propres au Bistrot : un autre restaurant doit avoir les siens avant d'ouvrir son programme.
+(function () { var r = /^[a-z0-9-]{3,40}$/.exec(new URLSearchParams(location.search).get("r") || ""); if (!r) return;
+  document.querySelectorAll("a[href]").forEach(function (a) { var h = a.getAttribute("href"); if (/^(\.\/|[a-z-]+\.html)$/.test(h)) a.href = h + "?r=" + r[0]; }); })();
+</script>
+</body>
+</html>
